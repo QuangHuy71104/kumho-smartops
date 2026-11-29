@@ -8,6 +8,7 @@ import { decodeStoredOrders } from "../../../app/don-hang/_lib/orders.ts";
 import { decodeCreatedContractRequests } from "../../../app/hop-dong/_lib/contract-data.ts";
 import { decodePaidInvoiceIds } from "../../../app/tai-chinh/_lib/finance.ts";
 import { OPERATING_TIME_ZONE } from "../../../app/_lib/operating-time.ts";
+import { LATE_BMT_TRIP } from "../../../app/ve-xe/_lib/ticket-data.ts";
 import type { WorkspaceStateKey } from "../../workspace-state.ts";
 import { getWorkspacePool } from "./workspace-pool.ts";
 
@@ -155,21 +156,31 @@ async function readDrivers(queryable: Queryable) {
 }
 
 async function ensureDailyTicketTrips(queryable: Queryable) {
+  const night = LATE_BMT_TRIP;
   await queryable.query(`
     WITH clock AS (SELECT (clock_timestamp() AT TIME ZONE $1)::date AS today),
-    slots AS (
-      SELECT DISTINCT ON (trip.route_id, trip.departure_time) trip.*
+    existing_slots AS (
+      SELECT DISTINCT ON (trip.route_id, trip.departure_time)
+             trip.route_id, trip.departure_time, trip.arrival_time, trip.vehicle_display, trip.service_class,
+             trip.pickup_point, trip.dropoff_point, trip.seat_capacity, trip.ticket_price
       FROM public.ticket_trips trip
       JOIN public.ticket_routes route ON route.id = trip.route_id AND route.status = 'active'
       WHERE trip.status <> 'cancelled'
       ORDER BY trip.route_id, trip.departure_time, trip.service_date DESC, trip.id
+    ), slots AS (
+      SELECT * FROM existing_slots
+      UNION ALL
+      SELECT route.id, $3::time, $4::time, $5::varchar, $6::varchar, $7::varchar, $8::varchar, $9::int, $10::bigint
+        FROM public.ticket_routes route WHERE route.id = $2 AND route.status = 'active'
+         AND NOT EXISTS (SELECT 1 FROM existing_slots WHERE route_id = $2 AND departure_time = $3::time)
     )
     INSERT INTO public.ticket_trips (
       id, route_id, service_date, departure_time, arrival_time, vehicle_display, service_class,
       pickup_point, dropoff_point, seat_capacity, ticket_price, status
     )
     SELECT 'TRP-' || to_char(clock.today + day_offset, 'YYMMDD') || '-' ||
-           upper(substr(md5(slots.route_id || ':' || slots.departure_time::text), 1, 10)),
+           CASE WHEN slots.route_id = $2 AND slots.departure_time = $3::time THEN $11::text
+                ELSE upper(substr(md5(slots.route_id || ':' || slots.departure_time::text), 1, 10)) END,
            slots.route_id, clock.today + day_offset, slots.departure_time, slots.arrival_time,
            slots.vehicle_display, slots.service_class, slots.pickup_point, slots.dropoff_point,
            slots.seat_capacity, slots.ticket_price, 'scheduled'
@@ -179,7 +190,10 @@ async function ensureDailyTicketTrips(queryable: Queryable) {
          WHERE trip.route_id = slots.route_id AND trip.departure_time = slots.departure_time
            AND trip.service_date = clock.today + day_offset)
      ORDER BY day_offset, slots.route_id, slots.departure_time
-    ON CONFLICT (route_id, service_date, departure_time) DO NOTHING`, [OPERATING_TIME_ZONE]);
+    ON CONFLICT DO NOTHING`, [
+    OPERATING_TIME_ZONE, night.routeId, night.departure, night.arrival, night.vehicle, night.serviceClass,
+    night.pickupPoint, night.dropoffPoint, night.capacity, night.price, night.key,
+  ]);
 }
 
 export async function readTicketCatalog(queryable: Queryable = getWorkspacePool()) {

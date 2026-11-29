@@ -41,20 +41,21 @@ function decodeCart(value: unknown): CartItem[] {
   }).slice(0, 5);
 }
 
-function TripCard({ trip, route, inCart, available, closed, locked, onChoose }: {
-  trip: TicketTrip; route: TicketRoute; inCart: number; available: number; closed: boolean; locked: boolean; onChoose: () => void;
+function TripCard({ trip, route, inCart, available, closed, scheduleOnly, locked, onChoose }: {
+  trip: TicketTrip; route: TicketRoute; inCart: number; available: number; closed: boolean; scheduleOnly: boolean; locked: boolean; onChoose: () => void;
 }) {
+  const saleLabel = closed ? "Đã đóng đặt vé" : scheduleOnly ? "Tạm ngừng đặt vé" : inCart ? `Đã chọn ${inCart} ghế` : "Chọn ghế";
   return <article className={styles.tripCard} aria-label={`Chuyến ${trip.departure}`}>
     <div className={styles.tripHeader}><strong>{trip.vehicle}</strong><span>{trip.serviceClass}</span></div>
     <div className={styles.timeline}>
       <div><time>{trip.departure}</time><span>{route.origin}</span></div>
       <div className={styles.duration}><span>{route.duration}</span><i aria-hidden="true" /></div>
-      <div><time>{trip.arrival}</time><span>{route.destination}</span></div>
+      <div><time>{trip.arrival}</time><span>{route.destination}{trip.arrival < trip.departure ? " · Ngày hôm sau" : ""}</span></div>
     </div>
     <div className={styles.tripFare}>
       <div><strong>{formatDemoPrice(trip.price)}</strong><span> / vé</span></div>
-      <p className={!closed && available ? styles.available : styles.soldOut}>{closed ? "Đang đón khách" : available ? `Còn ${available} ghế` : "Hết ghế"}</p>
-      <button className={styles.action} type="button" disabled={closed || !available || locked} onClick={onChoose}>{closed ? "Đã đóng đặt vé" : inCart ? `Đã chọn ${inCart} ghế` : "Chọn ghế"}</button>
+      <p className={!closed && !scheduleOnly && available ? styles.available : styles.soldOut}>{closed ? "Giờ đón khách" : scheduleOnly ? "Chưa kiểm tra được ghế trống" : available ? `Còn ${available} ghế` : "Hết ghế"}</p>
+      <button className={styles.action} type="button" disabled={closed || scheduleOnly || !available || locked} onClick={onChoose}>{saleLabel}</button>
     </div>
     <details className={styles.tripDetails}>
       <summary>Điểm đón và trả khách</summary>
@@ -67,7 +68,7 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
   user: AppUser | null;
   authConfigured: boolean;
   catalog: BookingCatalog;
-  catalogState: "sample" | "connected" | "unavailable";
+  catalogState: "sample" | "connected" | "schedule-only";
   search: BookingSearch;
   today: string;
   serverTime: number;
@@ -86,6 +87,8 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
   const [now, setNow] = useState(serverTime);
   const seatDialog = useRef<HTMLDialogElement>(null);
   const canBook = catalogState === "connected" && authConfigured;
+  const scheduleOnly = catalogState === "schedule-only";
+  const activeSort = scheduleOnly && sort === "available" ? "departure" : sort;
   const route = catalog.routes.find((item) => item.id === search.routeId);
   const selectedTrip = catalog.trips.find((trip) => trip.id === selectedTripId);
   const selectedRoute = catalog.routes.find((item) => item.id === selectedTrip?.routeId);
@@ -141,13 +144,14 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
   const activeWindow = DEPARTURE_WINDOWS.find((item) => item.id === departureWindow) ?? DEPARTURE_WINDOWS[0];
   const matches = allTrips.filter(({ trip, available, sale }) => {
     const hour = Number(trip.departure.slice(0, 2));
-    return (sale === "closed" || includeSoldOut || available > 0) && hour >= activeWindow.range[0] && hour < activeWindow.range[1];
+    return (scheduleOnly || sale === "closed" || includeSoldOut || available > 0) && hour >= activeWindow.range[0] && hour < activeWindow.range[1];
   }).sort((first, second) => {
     const byDeparture = first.trip.departure.localeCompare(second.trip.departure);
-    if (sort === "price") return first.trip.price - second.trip.price || byDeparture;
-    if (sort === "available") return second.available - first.available || byDeparture;
+    if (activeSort === "price") return first.trip.price - second.trip.price || byDeparture;
+    if (activeSort === "available") return second.available - first.available || byDeparture;
     return byDeparture;
   });
+  const nextDate = catalog.trips.find((trip) => trip.routeId === search.routeId && trip.date > search.date && tripSaleState(trip, now) === "open")?.date;
 
   const cartDetails = cart.map((item) => {
     const trip = catalog.trips.find((entry) => entry.id === item.tripId);
@@ -171,7 +175,7 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
   }
 
   function chooseTrip(trip: TicketTrip) {
-    if (!hydrated || tripSaleState(trip, now) !== "open") return;
+    if (!hydrated || scheduleOnly || tripSaleState(trip, now) !== "open") return;
     setSelectedTripId(trip.id);
     setSelectedSeats(cart.find((item) => item.tripId === trip.id)?.seats.filter((code) => !trip.reservedSeats.includes(code)) ?? []);
   }
@@ -226,6 +230,7 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
 
     <div className={`${publicStyles.frame} ${styles.bookingFrame}`}>
       <div className={styles.catalogNotice}><p>Đặt vé chậm nhất {BOOKING_CUTOFF_MINUTES} phút trước giờ khởi hành.</p><a href={kumhoSamco.featuredRouteUrl}>Lịch nhà xe công bố ↗</a></div>
+      {scheduleOnly ? <div className={styles.catalogNotice} role="status"><p>Đang hiển thị lịch dự kiến. Đặt vé trực tuyến tạm gián đoạn.</p><button className={styles.outline} type="button" disabled={pending} onClick={() => startTransition(() => router.refresh())}>{pending ? "Đang tải…" : "Thử tải lại"}</button></div> : null}
       <div className={styles.workspace}>
         <section className={styles.results} aria-labelledby="trip-results" aria-busy={pending}>
           {route ? <nav className={styles.dateRail} aria-label="Chọn ngày đi">
@@ -238,8 +243,9 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
 
           <div className={styles.resultsHeading}>
             <div><h2 id="trip-results">{route ? `${route.origin} → ${route.destination}` : "Kết quả tìm chuyến"}</h2><p aria-live="polite">{matches.length} chuyến · {formatTravelDate(search.date)}</p></div>
-            {allTrips.length ? <label className={styles.sort}><span>Sắp xếp</span><select value={sort} onChange={(event) => setSort(event.target.value as Sort)}>
-              <option value="departure">Giờ đi sớm nhất</option><option value="price">Giá thấp nhất</option><option value="available">Nhiều ghế trống nhất</option>
+            {allTrips.length ? <label className={styles.sort}><span>Sắp xếp</span><select value={activeSort} onChange={(event) => setSort(event.target.value as Sort)}>
+              <option value="departure">Giờ đi sớm nhất</option><option value="price">Giá thấp nhất</option>
+              {!scheduleOnly ? <option value="available">Nhiều ghế trống nhất</option> : null}
             </select></label> : null}
           </div>
 
@@ -247,15 +253,16 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
             <fieldset><legend>Giờ khởi hành</legend><div className={styles.timeFilters}>{DEPARTURE_WINDOWS.map((item) => (
               <button key={item.id} type="button" aria-pressed={departureWindow === item.id} onClick={() => setDepartureWindow(item.id)}>{item.label}</button>
             ))}</div></fieldset>
-            <label className={styles.soldOutFilter}><input type="checkbox" checked={includeSoldOut} onChange={(event) => setIncludeSoldOut(event.target.checked)} /> Hiện chuyến hết ghế</label>
+            {!scheduleOnly ? <label className={styles.soldOutFilter}><input type="checkbox" checked={includeSoldOut} onChange={(event) => setIncludeSoldOut(event.target.checked)} /> Hiện chuyến hết ghế</label> : null}
           </div> : null}
 
           {route && matches.length ? <div className={styles.tripList}>{matches.map(({ trip, available, sale }) => (
-            <TripCard key={trip.id} trip={trip} route={route} available={available} closed={sale === "closed"} locked={!hydrated || submitting} inCart={cart.find((item) => item.tripId === trip.id)?.seats.length ?? 0} onChoose={() => chooseTrip(trip)} />
+            <TripCard key={trip.id} trip={trip} route={route} available={available} closed={sale === "closed"} scheduleOnly={scheduleOnly} locked={!hydrated || submitting} inCart={cart.find((item) => item.tripId === trip.id)?.seats.length ?? 0} onChoose={() => chooseTrip(trip)} />
           ))}</div> : <div className={styles.empty}>
-            <h3>{catalogState === "unavailable" ? "Chưa tải được lịch chuyến" : allTrips.length ? "Không có chuyến theo bộ lọc" : "Chưa có chuyến trong ngày này"}</h3>
+            <h3>{allTrips.length ? "Không có chuyến theo bộ lọc" : search.date === today ? "Hôm nay không còn chuyến cho tuyến này" : "Chưa có chuyến trong ngày này"}</h3>
             {allTrips.length ? <button className={styles.outline} type="button" onClick={() => { setDepartureWindow("all"); setIncludeSoldOut(true); }}>Xem tất cả các chuyến</button>
-              : <p>{catalogState === "unavailable" ? "Bạn có thể xem lịch trên website nhà xe." : "Hãy chọn ngày đi hoặc hành trình khác."}</p>}
+              : nextDate ? <Link className={styles.outline} href={bookingSearchHref({ routeId: search.routeId, date: nextDate })}>Xem chuyến ngày {formatTravelDate(nextDate)} →</Link>
+                : <p>Hãy chọn ngày đi hoặc hành trình khác.</p>}
           </div>}
         </section>
 
@@ -263,10 +270,10 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
           <div className={styles.cartHeading}><h2 id="cart-title">Giỏ vé</h2><span>{cartCount} ghế</span></div>
           {cartDetails.length ? <ul className={styles.cartList}>{cartDetails.map((item) => (
             <li key={item.tripId}>
-              <strong>{item.route ? `${item.route.origin} → ${item.route.destination}` : "Chuyến đã đóng bán"}</strong>
+              <strong>{item.route ? `${item.route.origin} → ${item.route.destination}` : scheduleOnly ? "Chưa kiểm tra được chuyến" : "Chuyến đã đóng bán"}</strong>
               {item.trip ? <span>{item.trip.departure} · {formatTravelDate(item.trip.date)}</span> : null}
               <span>Ghế {item.seats.join(", ")}{item.available ? ` · ${formatDemoPrice(item.total)}` : ""}</span>
-              {!item.available ? <p className={styles.alert}>{item.closed ? "Chuyến đã đóng đặt vé. Vui lòng bỏ chuyến này khỏi giỏ." : "Ghế không còn trống. Vui lòng chọn lại hoặc bỏ chuyến này."}</p> : null}
+              {!item.available && !scheduleOnly ? <p className={styles.alert}>{item.closed ? "Chuyến đã đóng đặt vé. Vui lòng bỏ chuyến này khỏi giỏ." : "Ghế không còn trống. Vui lòng chọn lại hoặc bỏ chuyến này."}</p> : null}
               <button className={styles.remove} type="button" disabled={submitting} onClick={() => setCart((current) => current.filter((entry) => entry.tripId !== item.tripId))} aria-label={`Bỏ chuyến ${item.trip?.departure ?? item.tripId} khỏi giỏ`}>×</button>
             </li>
           ))}</ul> : <p className={styles.cartEmpty}>Chọn ghế từ danh sách chuyến để thêm vé vào giỏ.</p>}

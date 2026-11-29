@@ -31,9 +31,20 @@ test("booking search accepts catalog routes and real dates from shareable URLs",
   assert.deepEqual(selected, { routeId: "RT-SG-VT", date: "2026-12-01" });
   assert.equal(bookingSearchHref(selected), "/dat-ve?tuyen=RT-SG-VT&ngay=2026-12-01");
   for (const date of ["2026-02-30", "2026-13-01", "2026-11-28", ["2026-12-01"]]) {
-    assert.deepEqual(resolveBookingSearch(catalog, "unknown", date, today), { routeId: "RT-SG-BMT", date: "2026-12-02" });
+    assert.deepEqual(resolveBookingSearch(catalog, "unknown", date, today), { routeId: "RT-SG-BMT", date: today });
   }
   assert.deepEqual(nearbyTravelDates("2026-12-01", today).map(({ date }) => date), [today, "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03"]);
+});
+
+test("the evening timetable still has a trip for today's search at 20:17", () => {
+  const today = "2026-11-29";
+  const time = Date.parse(`${today}T20:17:00+07:00`);
+  const trips = buildTicketTrips(today).filter((trip) => tripSaleState(trip, time) !== "departed");
+  const search = resolveBookingSearch({ routes: [{ id: "RT-SG-VT" }, { id: "RT-SG-BMT" }], trips }, undefined, undefined, today);
+  assert.deepEqual(search, { routeId: "RT-SG-BMT", date: today });
+  const remaining = trips.filter((trip) => trip.date === today && trip.routeId === search.routeId);
+  assert.deepEqual(remaining.map((trip) => trip.departure), ["22:30"]);
+  assert.equal(tripSaleState(remaining[0], Date.parse(`${today}T22:00:00+07:00`)), "closed");
 });
 
 test("daily trips roll forward and close exactly 30 minutes before departure in Vietnam", () => {

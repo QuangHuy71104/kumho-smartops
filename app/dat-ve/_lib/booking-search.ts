@@ -13,11 +13,12 @@ export function isTravelDate(value: unknown): value is string {
 }
 
 export function resolveBookingSearch(catalog: BookingCatalog, routeId: unknown, date: unknown, today = operatingDate()): BookingSearch {
+  const selectedDate = isTravelDate(date) && date >= today ? date : today;
+  const suggestedTrip = catalog.trips.find((trip) => trip.date === selectedDate) ?? catalog.trips[0];
   const route = catalog.routes.find((item) => item.id === routeId)
-    ?? catalog.routes.find((item) => item.id === catalog.trips[0]?.routeId)
+    ?? catalog.routes.find((item) => item.id === suggestedTrip?.routeId)
     ?? catalog.routes[0];
-  const firstDay = catalog.trips.find((trip) => trip.routeId === route?.id && trip.date >= today)?.date;
-  return { routeId: route?.id ?? "", date: isTravelDate(date) && date >= today ? date : firstDay ?? today };
+  return { routeId: route?.id ?? "", date: selectedDate };
 }
 
 export function bookingSearchHref({ routeId, date }: BookingSearch) {
