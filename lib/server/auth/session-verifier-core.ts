@@ -5,6 +5,7 @@ export type VerifiedAuth0Session = Readonly<{
   auth0OrganizationId: string | null;
   sessionId: string | null;
   authenticatedAt: number | null;
+  verifiedEmail?: string | null;
 }>;
 
 /** Implementations must read a session cryptographically verified by the IdP SDK. */
@@ -41,6 +42,7 @@ export class Auth0SdkSessionVerifier implements Auth0SessionVerifier {
       ...(session.auth0OrganizationId === null ? {} : { org_id: session.auth0OrganizationId }),
       ...(session.sessionId === null ? {} : { sid: session.sessionId }),
       ...(session.authenticatedAt === null ? {} : { auth_time: session.authenticatedAt }),
+      ...(session.verifiedEmail ? { email: session.verifiedEmail, email_verified: true } : {}),
     });
   }
 }

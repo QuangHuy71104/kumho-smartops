@@ -1,8 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getWorkspacePool } from "../../../../lib/server/db/workspace-pool.ts";
 import { createSupabaseRouteClient } from "../../../../lib/supabase/route-client.ts";
+import { profileRole } from "../../../../lib/supabase/server.ts";
+import { requireSameHostMutation } from "../../../../lib/work-center.ts";
+import { errorProblemResponse } from "../../../../lib/server/http/problem.ts";
 
 export async function POST(request: NextRequest) {
+  try {
+    requireSameHostMutation(request);
+  } catch (error) {
+    return errorProblemResponse(error);
+  }
   const routeClient = createSupabaseRouteClient(request);
   if (!routeClient) {
     return NextResponse.redirect(new URL("/quan-tri/dang-nhap?error=auth-config", request.url), 303);
@@ -18,13 +25,9 @@ export async function POST(request: NextRequest) {
   if (error || !data.user) {
     return NextResponse.redirect(new URL("/quan-tri/dang-nhap?error=credentials", request.url), 303);
   }
-  const profile = await getWorkspacePool().query(
-    "SELECT role FROM public.app_user_profiles WHERE auth_user_id = $1",
-    [data.user.id],
-  );
-  if (profile.rows[0]?.role !== "admin") {
+  if (await profileRole(data.user) !== "manager") {
     await routeClient.client.auth.signOut();
     return routeClient.applyCookies(NextResponse.redirect(new URL("/quan-tri/dang-nhap?error=forbidden", request.url), 303));
   }
-  return routeClient.applyCookies(NextResponse.redirect(new URL("/", request.url), 303));
+  return routeClient.applyCookies(NextResponse.redirect(new URL("/quan-tri", request.url), 303));
 }

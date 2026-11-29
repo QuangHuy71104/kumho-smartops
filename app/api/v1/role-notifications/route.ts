@@ -8,8 +8,8 @@ import { requestIdFromHeaders, REQUEST_ID_HEADER } from "../../../../lib/server/
 import {
   decodeNotificationReadBody,
   requireSameHostMutation,
-  requireWorkCenterRole,
 } from "../../../../lib/work-center.ts";
+import { requireManager } from "../../../../lib/supabase/server.ts";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -18,20 +18,17 @@ function responseHeaders(requestId: string) {
   return {
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
-    vary: "x-ksops-role",
     [REQUEST_ID_HEADER]: requestId,
   };
 }
 
 function responsePayload(
   data: Awaited<ReturnType<typeof listRoleNotifications>>,
-  role: ReturnType<typeof requireWorkCenterRole>,
   requestId: string,
 ) {
   return {
     data,
     meta: {
-      role,
       count: data.length,
       unreadCount: data.filter((notification) => notification.readAt === null).length,
       requestId,
@@ -42,10 +39,10 @@ function responsePayload(
 export async function GET(request: Request) {
   const requestId = requestIdFromHeaders(request.headers);
   try {
-    const role = requireWorkCenterRole(request.headers);
-    const notifications = await listRoleNotifications(role);
+    await requireManager();
+    const notifications = await listRoleNotifications();
     return Response.json(
-      responsePayload(notifications, role, requestId),
+      responsePayload(notifications, requestId),
       { headers: responseHeaders(requestId) },
     );
   } catch (error) {
@@ -57,11 +54,11 @@ export async function PUT(request: Request) {
   const requestId = requestIdFromHeaders(request.headers);
   try {
     requireSameHostMutation(request);
-    const role = requireWorkCenterRole(request.headers);
+    await requireManager();
     const input = decodeNotificationReadBody(await readBoundedJson(request));
-    const notifications = await markRoleNotificationsRead(role, input);
+    const notifications = await markRoleNotificationsRead(input);
     return Response.json(
-      responsePayload(notifications, role, requestId),
+      responsePayload(notifications, requestId),
       { headers: responseHeaders(requestId) },
     );
   } catch (error) {

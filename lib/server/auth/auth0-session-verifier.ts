@@ -30,6 +30,7 @@ class Auth0EncryptedSessionReader implements VerifiedAuth0SessionReader {
       auth0OrganizationId: session.user.org_id ?? null,
       sessionId: session.internal.sid ?? null,
       authenticatedAt: session.internal.createdAt ?? null,
+      verifiedEmail: session.user.email_verified === true && typeof session.user.email === "string" ? session.user.email : null,
     });
   }
 }

@@ -1,21 +1,14 @@
 import type { Metadata } from "next";
-import PortalShell from "./_components/PortalShell";
-import DashboardOverview from "./_components/dashboard/DashboardOverview";
+import CustomerBookingSite from "./dat-ve/CustomerBookingSite";
+import { publicBookingProps } from "./dat-ve/_lib/public-booking";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Bàn điều hành bán vé · KSOps",
-  description: "Theo dõi bán vé, lấp đầy và chuyến xe trong một không gian vận hành.",
+  title: "KumhoGo — Đặt vé xe khách",
+  description: "Tra cứu chuyến xe, chọn ghế và gửi yêu cầu hỗ trợ đặt vé.",
 };
 
-export default function HomePage() {
-  return (
-    <PortalShell
-      activePath="/"
-      eyebrow="Trung tâm bán vé & điều hành"
-      title="Bàn điều hành"
-      subtitle="Một tài khoản, toàn bộ công việc trong ca."
-    >
-      <DashboardOverview />
-    </PortalShell>
-  );
+export default async function HomePage() {
+  return <CustomerBookingSite {...await publicBookingProps()} />;
 }

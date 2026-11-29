@@ -1,6 +1,6 @@
 import {
   createAssignedWorkItem,
-  listWorkItemsForRole,
+  listWorkItemsForManager,
 } from "../../../../lib/server/db/work-center-repository.ts";
 import { readBoundedJson } from "../../../../lib/server/http/json-body.ts";
 import { errorProblemResponse } from "../../../../lib/server/http/problem.ts";
@@ -8,9 +8,8 @@ import { requestIdFromHeaders, REQUEST_ID_HEADER } from "../../../../lib/server/
 import {
   decodeCreateWorkItemBody,
   requireSameHostMutation,
-  requireWorkCenterRole,
-  resolveWorkCenterActor,
 } from "../../../../lib/work-center.ts";
+import { requireManager } from "../../../../lib/supabase/server.ts";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -19,7 +18,6 @@ function responseHeaders(requestId: string) {
   return {
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
-    vary: "x-ksops-role",
     [REQUEST_ID_HEADER]: requestId,
   };
 }
@@ -27,13 +25,12 @@ function responseHeaders(requestId: string) {
 export async function GET(request: Request) {
   const requestId = requestIdFromHeaders(request.headers);
   try {
-    const role = requireWorkCenterRole(request.headers);
-    const result = await listWorkItemsForRole(role);
+    await requireManager();
+    const result = await listWorkItemsForManager();
     return Response.json(
       {
         data: result.items,
         meta: {
-          role,
           count: result.items.length,
           summary: result.summary,
           requestId,
@@ -50,12 +47,12 @@ export async function POST(request: Request) {
   const requestId = requestIdFromHeaders(request.headers);
   try {
     requireSameHostMutation(request);
-    const actor = resolveWorkCenterActor(request.headers);
+    const actor = await requireManager();
     const data = decodeCreateWorkItemBody(await readBoundedJson(request));
     const item = await createAssignedWorkItem({
-      actorRole: actor.role,
-      actorLabel: actor.actorLabel,
-      data,
+      actorRole: "operations-manager",
+      actorLabel: actor.displayName.slice(0, 120),
+      data: { ...data, assignedRole: data.workKind === "audit" ? "auditor" : "operations-manager" },
     });
     return Response.json(
       { data: item, meta: { requestId } },

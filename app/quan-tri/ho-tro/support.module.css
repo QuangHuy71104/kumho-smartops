@@ -1,0 +1,6 @@
+.inbox { display: grid; gap: 1rem; padding: 0; list-style: none; }
+.inbox li { border: 1px solid #ccd8e2; border-radius: 12px; padding: 1.25rem; }
+.inbox h2 { margin: 0; font-size: 1.1rem; }
+.inbox a { text-decoration: underline; }
+.inbox button { padding: .5rem .75rem; border-radius: 8px; border: 1px solid #acbbcc; cursor: pointer; }
+.message { white-space: pre-wrap; overflow-wrap: anywhere; }

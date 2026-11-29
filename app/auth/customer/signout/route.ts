@@ -4,6 +4,6 @@ import { createSupabaseRouteClient } from "../../../../lib/supabase/route-client
 export async function POST(request: NextRequest) {
   const routeClient = createSupabaseRouteClient(request);
   if (routeClient) await routeClient.client.auth.signOut();
-  const response = NextResponse.redirect(new URL("/dat-ve", request.url), 303);
+  const response = NextResponse.redirect(new URL("/", request.url), 303);
   return routeClient ? routeClient.applyCookies(response) : response;
 }

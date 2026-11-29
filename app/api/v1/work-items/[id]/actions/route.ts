@@ -7,8 +7,8 @@ import {
   decodeWorkItemActionBody,
   decodeWorkItemId,
   requireSameHostMutation,
-  resolveWorkCenterActor,
 } from "../../../../../../lib/work-center.ts";
+import { requireManager } from "../../../../../../lib/supabase/server.ts";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -19,7 +19,6 @@ function responseHeaders(requestId: string) {
   return {
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
-    vary: "x-ksops-role",
     [REQUEST_ID_HEADER]: requestId,
   };
 }
@@ -28,14 +27,13 @@ export async function POST(request: Request, context: RouteContext) {
   const requestId = requestIdFromHeaders(request.headers);
   try {
     requireSameHostMutation(request);
-    const actor = resolveWorkCenterActor(request.headers);
+    const actor = await requireManager();
     const id = decodeWorkItemId((await context.params).id);
     if (!id) throw new ApplicationError("NOT_FOUND", "Không tìm thấy công việc.");
     const body = decodeWorkItemActionBody(await readBoundedJson(request));
     const item = await performWorkItemAction({
       id,
-      actorRole: actor.role,
-      actorLabel: actor.actorLabel,
+      actorLabel: actor.displayName.slice(0, 120),
       action: body.action,
       note: body.note,
     });

@@ -58,8 +58,15 @@ state even when Cron is unavailable.
 
 Migration `0009_customer_booking_portal.sql` adds Supabase Auth profiles, passenger
 booking orders, and order items for the KumhoGo website. New Google identities are
-created as `customer`; email/password accounts become administrators only after the
-migration owner runs `SELECT public.promote_user_to_admin('admin@example.com');`.
+created as `customer`; create an email/password account in Supabase Auth, then
+run `SELECT public.promote_user_to_manager('manager@example.com');` as the migration owner.
+Apply `0010_manager_portal.sql` before enabling the combined customer/manager site.
+It preserves previously issued accounts, links shared seat inventory with individual
+bookings, and creates the manager support inbox. Configure `NEXT_PUBLIC_SUPABASE_URL`,
+`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `DATABASE_URL`, and enable Google in Supabase Auth
+with the deployed site's `/auth/customer/callback` on the redirect allowlist.
+The optional Cargo pilot continues to require a verified Auth0 session with
+the same email as the Manager account and an active internal permission mapping.
 The application also requires `NEXT_PUBLIC_SUPABASE_URL` and
 `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Configure Google in Supabase Auth and allow
 `/auth/customer/callback` for the deployed site URL before accepting bookings.

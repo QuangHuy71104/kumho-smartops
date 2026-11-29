@@ -14,6 +14,7 @@ import {
   type WorkItemStatus,
   type WorkItemSummary,
   planWorkItemTransition,
+  managerWorkflowGroup,
 } from "../../work-center.ts";
 import { getWorkspacePool } from "./workspace-pool.ts";
 
@@ -180,19 +181,17 @@ export function summarizeWorkItems(items: readonly WorkItem[]): WorkItemSummary 
   });
 }
 
-export async function listWorkItemsForRole(role: WorkCenterRoleId) {
+export async function listWorkItemsForManager() {
   const result = await getWorkspacePool().query<WorkItemRow>(
     `SELECT *
        FROM public.work_items
-      WHERE assigned_role = $1
-         OR ($1 = 'operations-manager' AND status = 'waiting_approval')
-         OR ($1 = 'auditor' AND work_kind = 'audit')
+      WHERE organization_id = $1
       ORDER BY
         CASE WHEN status = 'completed' THEN 1 ELSE 0 END,
         CASE priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END,
         due_at,
         id`,
-    [role],
+    [ORGANIZATION_ID],
   );
   const items = await hydrateWorkItems(getWorkspacePool(), result.rows);
   return Object.freeze({ items: Object.freeze(items), summary: summarizeWorkItems(items) });
@@ -226,7 +225,6 @@ async function readWorkItemById(queryable: Queryable, id: string) {
 
 export async function performWorkItemAction(input: Readonly<{
   id: string;
-  actorRole: WorkCenterRoleId;
   actorLabel: string;
   action: WorkItemAction;
   note?: string;
@@ -235,18 +233,19 @@ export async function performWorkItemAction(input: Readonly<{
   try {
     await client.query("BEGIN");
     const selected = await client.query<WorkItemRow>(
-      "SELECT * FROM public.work_items WHERE id = $1 FOR UPDATE",
-      [input.id],
+      "SELECT * FROM public.work_items WHERE id = $1 AND organization_id = $2 FOR UPDATE",
+      [input.id, ORGANIZATION_ID],
     );
     const current = selected.rows[0];
     if (!current) throw new ApplicationError("NOT_FOUND", "Không tìm thấy công việc.");
-    const plan = planWorkItemTransition({
+    const subject = {
       assignedRole: current.assigned_role,
       originRole: current.origin_role,
       assignedTo: current.assigned_to,
       status: current.status,
       workKind: current.work_kind,
-    }, input.actorRole, input.actorLabel, input.action);
+    };
+    const plan = planWorkItemTransition(subject, managerWorkflowGroup(subject, input.action), input.actorLabel, input.action);
     const updated = await client.query<WorkItemRow>(
       `UPDATE public.work_items
           SET status = $2::varchar(24),
@@ -271,14 +270,14 @@ export async function performWorkItemAction(input: Readonly<{
         `INSERT INTO public.work_item_comments
            (work_item_id, author_role, author_label, body)
          VALUES ($1, $2, $3, $4)`,
-        [input.id, input.actorRole, input.actorLabel, input.note],
+        [input.id, MANAGER_ROLE, input.actorLabel, input.note],
       );
     }
     await client.query(
       `INSERT INTO public.work_item_events
          (work_item_id, action, from_status, to_status, actor_role, actor_label, note)
        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [input.id, input.action, current.status, plan.status, input.actorRole, input.actorLabel, input.note ?? ""],
+      [input.id, input.action, current.status, plan.status, MANAGER_ROLE, input.actorLabel, input.note ?? ""],
     );
     for (const recipientRole of new Set(plan.notificationRoles)) {
       await insertNotification(client, input.id, recipientRole, input.action, input.actorLabel);
@@ -352,19 +351,19 @@ export async function createAssignedWorkItem(input: Readonly<{
   }
 }
 
-export async function listRoleNotifications(role: WorkCenterRoleId) {
+export async function listRoleNotifications() {
   const result = await getWorkspacePool().query(
     `SELECT id, recipient_role, work_item_id, title, message, read_at, created_at
        FROM public.role_notifications
-      WHERE recipient_role = $1
+      WHERE work_item_id IN (SELECT id FROM public.work_items WHERE organization_id = $1)
       ORDER BY (read_at IS NULL) DESC, created_at DESC, id DESC
       LIMIT 100`,
-    [role],
+    [ORGANIZATION_ID],
   );
   return Object.freeze(result.rows.map(mapNotification));
 }
 
-export async function markRoleNotificationsRead(role: WorkCenterRoleId, input: NotificationReadInput) {
+export async function markRoleNotificationsRead(input: NotificationReadInput) {
   const client: PoolClient = await getWorkspacePool().connect();
   try {
     await client.query("BEGIN");
@@ -372,24 +371,24 @@ export async function markRoleNotificationsRead(role: WorkCenterRoleId, input: N
       await client.query(
         `UPDATE public.role_notifications
             SET read_at = COALESCE(read_at, now())
-          WHERE recipient_role = $1`,
-        [role],
+          WHERE work_item_id IN (SELECT id FROM public.work_items WHERE organization_id = $1)`,
+        [ORGANIZATION_ID],
       );
     } else {
       await client.query(
         `UPDATE public.role_notifications
             SET read_at = COALESCE(read_at, now())
-          WHERE recipient_role = $1 AND id = ANY($2::bigint[])`,
-        [role, input.ids],
+          WHERE work_item_id IN (SELECT id FROM public.work_items WHERE organization_id = $1) AND id = ANY($2::bigint[])`,
+        [ORGANIZATION_ID, input.ids],
       );
     }
     const result = await client.query(
       `SELECT id, recipient_role, work_item_id, title, message, read_at, created_at
          FROM public.role_notifications
-        WHERE recipient_role = $1
+        WHERE work_item_id IN (SELECT id FROM public.work_items WHERE organization_id = $1)
         ORDER BY (read_at IS NULL) DESC, created_at DESC, id DESC
         LIMIT 100`,
-      [role],
+      [ORGANIZATION_ID],
     );
     await client.query("COMMIT");
     return Object.freeze(result.rows.map(mapNotification));

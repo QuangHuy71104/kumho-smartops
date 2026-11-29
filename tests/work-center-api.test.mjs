@@ -214,7 +214,7 @@ test("repository enforces transactional, optimistic role workflows", async () =>
   for (const table of ["work_items", "work_item_comments", "work_item_events", "role_notifications"]) {
     assert.match(repository, new RegExp(`public\\.${table}`));
   }
-  assert.match(repository, /SELECT \* FROM public\.work_items WHERE id = \$1 FOR UPDATE/u);
+  assert.match(repository, /SELECT \* FROM public\.work_items WHERE id = \$1 AND organization_id = \$2 FOR UPDATE/u);
   assert.match(repository, /version = version \+ 1/u);
   assert.match(repository, /WHERE id = \$1 AND version = \$6/u);
   assert.match(repository, /status = \$2::varchar\(24\)/u);

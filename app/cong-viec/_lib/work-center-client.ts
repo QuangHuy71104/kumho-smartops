@@ -103,23 +103,11 @@ export type CreateWorkItemInput = {
   dueAt: string;
 };
 
-type AccessIdentity = {
-  roleId: string;
-  roleLabel: string;
-};
-
 type ApiErrorShape = {
   error?: string | { message?: string };
   message?: string;
   detail?: string;
 };
-
-function accessHeaders(identity: AccessIdentity): HeadersInit {
-  return {
-    "x-ksops-role": identity.roleId,
-    "x-ksops-role-label": encodeURIComponent(identity.roleLabel),
-  };
-}
 
 async function readJson(response: Response): Promise<unknown> {
   const contentType = response.headers.get("content-type") ?? "";
@@ -139,10 +127,9 @@ function apiErrorMessage(payload: unknown, fallback: string) {
   return fallback;
 }
 
-export async function fetchWorkCenter(identity: AccessIdentity, signal?: AbortSignal): Promise<WorkCenterData> {
+export async function fetchWorkCenter(signal?: AbortSignal): Promise<WorkCenterData> {
   const response = await fetch("/api/v1/work-items", {
     cache: "no-store",
-    headers: accessHeaders(identity),
     signal,
   });
   const payload = await readJson(response);
@@ -165,7 +152,6 @@ export async function fetchWorkCenter(identity: AccessIdentity, signal?: AbortSi
 }
 
 export async function performWorkAction(
-  identity: AccessIdentity,
   itemId: string,
   action: WorkAction,
   note: string,
@@ -174,7 +160,6 @@ export async function performWorkAction(
   const response = await fetch(`/api/v1/work-items/${encodeURIComponent(itemId)}/actions`, {
     method: "POST",
     headers: {
-      ...accessHeaders(identity),
       "content-type": "application/json",
     },
     body: JSON.stringify({ action, ...(trimmedNote ? { note: trimmedNote } : {}) }),
@@ -183,11 +168,10 @@ export async function performWorkAction(
   if (!response.ok) throw new Error(apiErrorMessage(payload, "Không thể cập nhật công việc."));
 }
 
-export async function createWorkItem(identity: AccessIdentity, input: CreateWorkItemInput): Promise<void> {
+export async function createWorkItem(input: CreateWorkItemInput): Promise<void> {
   const response = await fetch("/api/v1/work-items", {
     method: "POST",
     headers: {
-      ...accessHeaders(identity),
       "content-type": "application/json",
     },
     body: JSON.stringify(input),
@@ -197,12 +181,10 @@ export async function createWorkItem(identity: AccessIdentity, input: CreateWork
 }
 
 export async function fetchRoleNotifications(
-  identity: AccessIdentity,
   signal?: AbortSignal,
 ): Promise<RoleNotification[]> {
   const response = await fetch("/api/v1/role-notifications", {
     cache: "no-store",
-    headers: accessHeaders(identity),
     signal,
   });
   const payload = await readJson(response);
@@ -218,12 +200,11 @@ export async function fetchRoleNotifications(
   return [];
 }
 
-export async function markNotificationsRead(identity: AccessIdentity, ids: number[]): Promise<void> {
+export async function markNotificationsRead(ids: number[]): Promise<void> {
   if (!ids.length) return;
   const response = await fetch("/api/v1/role-notifications", {
     method: "PUT",
     headers: {
-      ...accessHeaders(identity),
       "content-type": "application/json",
     },
     body: JSON.stringify({ ids }),

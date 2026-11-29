@@ -8,6 +8,7 @@ import { getAuth0SessionVerifier } from "./auth0-session-verifier.ts";
 import { mapInternalPrincipal, mapVerifiedAuth0Claims, toServerPrincipal } from "./mapping.ts";
 import { getInternalPrincipalDirectory } from "./postgres-directory.ts";
 import { createSubjectLookupKey } from "./subject-key.ts";
+import { requireManager } from "../../supabase/server.ts";
 
 export type PrincipalBoundaryDependencies = Readonly<{
   verifier: Auth0SessionVerifier;
@@ -22,10 +23,15 @@ export type PrincipalBoundaryDependencies = Readonly<{
 export async function resolvePrincipal(
   request: Request,
   dependencies: PrincipalBoundaryDependencies,
+  managerEmail?: string,
 ): Promise<Principal | null> {
   const config = requirePilotConfig();
   const claims = await dependencies.verifier.getVerifiedClaims(request);
   if (!claims) return null;
+  if (managerEmail !== undefined && (!managerEmail || claims.email_verified !== true
+    || typeof claims.email !== "string" || claims.email.toLowerCase() !== managerEmail.toLowerCase())) {
+    throw new ApplicationError("FORBIDDEN", "Địa chỉ email đã xác minh trong phiên Cargo phải khớp với tài khoản quản lý.");
+  }
 
   const identity = mapVerifiedAuth0Claims(claims, config.auth0.issuer);
   const lookupKey = createSubjectLookupKey(
@@ -44,10 +50,12 @@ export async function resolvePrincipal(
  * never consulted.
  */
 export async function requireServerPrincipal(request: Request): Promise<ServerPrincipal> {
+  requirePilotConfig();
+  const manager = await requireManager();
   const principal = await resolvePrincipal(request, {
     verifier: getAuth0SessionVerifier(),
     directory: getInternalPrincipalDirectory(),
-  });
+  }, manager.email);
   if (!principal) {
     throw new ApplicationError(
       "AUTHENTICATION_REQUIRED",

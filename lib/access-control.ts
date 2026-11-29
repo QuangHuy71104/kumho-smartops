@@ -55,7 +55,7 @@ export type PortalSectionId = (typeof PORTAL_SECTIONS)[number]["id"];
 
 export const PORTAL_ROUTES = [
   {
-    path: "/",
+    path: "/quan-tri",
     section: "operations",
     short: "TQ",
     label: "Tổng quan",
@@ -145,6 +145,13 @@ export const PORTAL_ROUTES = [
     label: "Báo cáo",
     viewPermission: "report:read",
     primaryActionPermission: "report:export",
+  },
+  {
+    path: "/quan-tri/ho-tro",
+    section: "commercial",
+    short: "HT",
+    label: "Hỗ trợ khách hàng",
+    viewPermission: "customer:read",
   },
 ] as const satisfies readonly {
   path: string;
@@ -290,8 +297,8 @@ export const DEMO_ROLES = {
   },
   "operations-manager": {
     id: "operations-manager",
-    label: "Nhân viên vận hành",
-    short: "NV",
+    label: "Quản lý vận hành",
+    short: "QL",
     department: "Trung tâm bán vé & điều hành",
     scopeLabel: "Toàn bộ nghiệp vụ trong ca",
     permissions: PERMISSIONS,
@@ -348,5 +355,5 @@ export function accessiblePortalRoutes(roleId: DemoRoleId) {
 }
 
 export function firstAccessiblePortalPath(roleId: DemoRoleId): PortalPath {
-  return accessiblePortalRoutes(roleId)[0]?.path ?? "/";
+  return accessiblePortalRoutes(roleId)[0]?.path ?? "/quan-tri";
 }

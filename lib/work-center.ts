@@ -166,6 +166,12 @@ export type WorkItemTransitionPlan = Readonly<{
   notificationRoles: readonly WorkCenterRoleId[];
 }>;
 
+export function managerWorkflowGroup(item: WorkItemPolicySubject, action: WorkItemAction): WorkCenterRoleId {
+  if (action === "approve" || action === "reject") return "operations-manager";
+  if (action === "request-evidence") return "auditor";
+  return item.assignedRole;
+}
+
 const utf8 = new TextEncoder();
 const WORK_ITEM_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{1,31}$/u;
 const RESOURCE_TYPE_PATTERN = /^[a-z][a-z0-9_-]{1,39}$/u;

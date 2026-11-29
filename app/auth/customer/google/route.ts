@@ -1,13 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseRouteClient } from "../../../../lib/supabase/route-client.ts";
-
-function safeNext(value: string | null) {
-  return value?.startsWith("/dat-ve") ? value : "/dat-ve";
-}
+import { customerReturn } from "../../../../lib/supabase/customer-return.ts";
 
 export async function GET(request: NextRequest) {
   const routeClient = createSupabaseRouteClient(request);
-  const next = safeNext(request.nextUrl.searchParams.get("next"));
+  const next = customerReturn(request.nextUrl.searchParams.get("next"));
   if (!routeClient) {
     return NextResponse.redirect(new URL("/dat-ve/dang-nhap?error=auth-config", request.url));
   }

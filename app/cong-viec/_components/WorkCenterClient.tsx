@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEMO_ROLES, type DemoRoleId } from "../../../lib/access-control";
-import { workItemActionsFor, type WorkCenterRoleId } from "../../../lib/work-center";
-import { useDemoAccess } from "../../_components/access/DemoAccessProvider";
+import { managerWorkflowGroup, workItemActionsFor, type WorkCenterRoleId } from "../../../lib/work-center";
 import {
   createWorkItem,
   fetchRoleNotifications,
@@ -35,7 +34,6 @@ type AssignmentDraft = {
   title: string;
   description: string;
   module: string;
-  assignedRole: DemoRoleId;
   priority: WorkItemPriority;
   dueAt: string;
 };
@@ -44,7 +42,6 @@ const EMPTY_ASSIGNMENT: AssignmentDraft = {
   title: "",
   description: "",
   module: "dispatch",
-  assignedRole: "dispatcher",
   priority: "normal",
   dueAt: "",
 };
@@ -172,17 +169,18 @@ function matchesQueue(item: WorkItem, queue: QueueFilter, now: number) {
   return item.status === "completed" || item.status === "rejected";
 }
 
-function availableActions(item: WorkItem, roleId: DemoRoleId): WorkAction[] {
+function availableActions(item: WorkItem): WorkAction[] {
   const order: WorkAction[] = [
     "claim", "start", "complete", "submit-approval", "approve", "reject",
     "request-evidence", "resolve-evidence", "escalate", "comment",
   ];
-  return [...workItemActionsFor({
+  const subject = {
     assignedRole: item.assignedRole as WorkCenterRoleId,
     originRole: item.originRole as WorkCenterRoleId,
     status: item.status,
     workKind: item.workKind,
-  }, roleId)].sort((left, right) => order.indexOf(left) - order.indexOf(right));
+  };
+  return order.filter((action) => workItemActionsFor(subject, managerWorkflowGroup(subject, action)).includes(action));
 }
 
 function intentFor(item: WorkItem, action: WorkAction): ActionIntent {
@@ -287,8 +285,6 @@ function Timeline({ item }: { item: WorkItem }) {
 }
 
 export default function WorkCenterClient() {
-  const { roleId, role } = useDemoAccess();
-  const identity = useMemo(() => ({ roleId, roleLabel: role.label }), [role.label, roleId]);
   const [items, setItems] = useState<WorkItem[]>([]);
   const [summary, setSummary] = useState(EMPTY_SUMMARY);
   const [notifications, setNotifications] = useState<RoleNotification[]>([]);
@@ -333,8 +329,8 @@ export default function WorkCenterClient() {
     setError("");
 
     const [workResult, notificationResult] = await Promise.allSettled([
-      fetchWorkCenter(identity, signal),
-      fetchRoleNotifications(identity, signal),
+      fetchWorkCenter(signal),
+      fetchRoleNotifications(signal),
     ]);
 
     if (workResult.status === "rejected") {
@@ -353,7 +349,7 @@ export default function WorkCenterClient() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [identity]);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -433,7 +429,7 @@ export default function WorkCenterClient() {
     setBusyItemId(item.id);
     setNoteError("");
     try {
-      await performWorkAction(identity, item.id, action, actionNote);
+      await performWorkAction(item.id, action, actionNote);
       setIntent(null);
       setNote("");
       setAnnouncement(`${ACTION_LABELS[action]} thành công cho “${item.title}”.`);
@@ -471,7 +467,7 @@ export default function WorkCenterClient() {
 
   async function handleMarkNotificationsRead(ids: number[]) {
     try {
-      await markNotificationsRead(identity, ids);
+      await markNotificationsRead(ids);
       const readAt = new Date().toISOString();
       setNotifications((current) => current.map((notification) => ids.includes(notification.id)
         ? { ...notification, readAt }
@@ -515,21 +511,20 @@ export default function WorkCenterClient() {
     setCreatingAssignment(true);
     setAssignmentError("");
     try {
-      const assignedRole = DEMO_ROLES[assignment.assignedRole];
-      await createWorkItem(identity, {
+      await createWorkItem({
         module: assignment.module,
-        workKind: assignment.assignedRole === "auditor" ? "audit" : "standard",
+        workKind: assignment.module === "audit" ? "audit" : "standard",
         title: assignment.title.trim(),
         description: assignment.description.trim(),
         resourceType: "work_assignment",
         resourceId: null,
         routePath: moduleMeta(assignment.module).route,
         priority: assignment.priority,
-        assignedRole: assignment.assignedRole,
+        assignedRole: assignment.module === "audit" ? "auditor" : "operations-manager",
         dueAt: dueAt.toISOString(),
       });
       setAssignmentOpen(false);
-      setAnnouncement(`Đã giao “${assignment.title.trim()}” cho ${assignedRole.label}.`);
+      setAnnouncement(`Đã tạo công việc “${assignment.title.trim()}”.`);
       await load(undefined, true);
     } catch (createError) {
       setAssignmentError(createError instanceof Error ? createError.message : "Không thể giao công việc.");
@@ -595,14 +590,12 @@ export default function WorkCenterClient() {
           <header className={styles.panelHeading}>
             <div>
               <h2 id="queue-heading">Danh sách ưu tiên</h2>
-              <p>{summary.total} việc · {role.label}</p>
+              <p>{summary.total} việc</p>
             </div>
             <div className={styles.headingActions}>
-              {roleId === "operations-manager" ? (
-                <button className={styles.assignButton} type="button" onClick={openAssignmentDialog}>
-                  <span aria-hidden="true">＋</span> Giao công việc
-                </button>
-              ) : null}
+              <button className={styles.assignButton} type="button" onClick={openAssignmentDialog}>
+                <span aria-hidden="true">＋</span> Tạo công việc
+              </button>
               <button className={styles.refreshButton} type="button" disabled={refreshing} onClick={() => void load(undefined, true)}>
                 <span aria-hidden="true">↻</span>{refreshing ? "Đang cập nhật" : "Cập nhật"}
               </button>
@@ -734,7 +727,7 @@ export default function WorkCenterClient() {
               <dl className={styles.detailGrid}>
                 <div><dt>Phân hệ</dt><dd>{moduleMeta(selectedItem.module).label}</dd></div>
                 <div><dt>Hồ sơ</dt><dd><code>{selectedItem.resourceId ?? "Chưa liên kết"}</code></dd></div>
-                <div><dt>Vai trò xử lý</dt><dd>{roleLabel(selectedItem.assignedRole)}</dd></div>
+                <div><dt>Nhóm xử lý</dt><dd>{roleLabel(selectedItem.assignedRole)}</dd></div>
                 <div><dt>Khởi tạo bởi</dt><dd>{roleLabel(selectedItem.originRole)}</dd></div>
                 <div><dt>Người nhận</dt><dd>{selectedItem.assignedTo || "Chưa có người nhận"}</dd></div>
                 <div><dt>Hạn xử lý</dt><dd>{formatDateTime(selectedItem.dueAt)}</dd></div>
@@ -752,7 +745,7 @@ export default function WorkCenterClient() {
                   {busyItemId === selectedItem.id ? <small role="status">Đang ghi nhận…</small> : null}
                 </div>
                 <div className={styles.actions}>
-                  {availableActions(selectedItem, roleId).map((action) => (
+                  {availableActions(selectedItem).map((action) => (
                     <button
                       className={actionTone(action)}
                       key={action}
@@ -862,14 +855,6 @@ export default function WorkCenterClient() {
                   <span>Phân hệ</span>
                   <select value={assignment.module} onChange={(event) => setAssignment((current) => ({ ...current, module: event.target.value }))}>
                     {Object.entries(MODULE_META).map(([module, meta]) => <option key={module} value={module}>{meta.label}</option>)}
-                  </select>
-                </label>
-                <label>
-                  <span>Giao cho</span>
-                  <select value={assignment.assignedRole} onChange={(event) => setAssignment((current) => ({ ...current, assignedRole: event.target.value as DemoRoleId }))}>
-                    {Object.values(DEMO_ROLES).filter(({ id }) => id !== "operations-manager").map((candidate) => (
-                      <option key={candidate.id} value={candidate.id}>{candidate.label}</option>
-                    ))}
                   </select>
                 </label>
                 <label>

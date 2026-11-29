@@ -2,31 +2,21 @@
 
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useDemoAccess } from "../../_components/access/DemoAccessProvider";
-import { useWorkspaceState } from "../../_hooks/useWorkspaceState";
 import {
   availableSeatCount,
   bookingForSeat,
-  BOOKING_STORAGE_KEY,
   BOOKING_CHANNELS,
-  createDemoBooking,
-  decodeDemoBookings,
-  DEFAULT_ROUTE_ID,
   DEFAULT_TRAVEL_DATE,
   formatDemoPrice,
   formatTravelDate,
-  INITIAL_BOOKINGS,
   PAYMENT_METHODS,
   PAYMENT_STATUSES,
-  routeForTrip,
   routeLabel,
   seatsFor,
-  ticketRoutes,
-  ticketTrips,
-  tripsFor,
-  withSeatBookingFixtures,
   type BookingDetails,
   type DemoBooking,
   type TicketTrip,
+  type TicketRoute,
 } from "../_lib/ticket-data";
 import styles from "../Tickets.module.css";
 
@@ -38,6 +28,21 @@ const INITIAL_BOOKING_DETAILS: BookingDetails = {
   paymentMethod: "Chưa chọn",
 };
 
+type BookingWorkspace = { bookings: DemoBooking[]; routes: TicketRoute[]; trips: TicketTrip[] };
+const EMPTY_WORKSPACE: BookingWorkspace = { bookings: [], routes: [], trips: [] };
+
+async function bookingRequest(method = "GET", data?: unknown) {
+  const response = await fetch("/api/manager/bookings", {
+    method,
+    cache: "no-store",
+    ...(data ? { headers: { "content-type": "application/json" }, body: JSON.stringify(data) } : {}),
+  });
+  if (response.status === 204) return null;
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.detail ?? "Không thể tải dữ liệu bán vé.");
+  return result;
+}
+
 function contactHref(phone: string) {
   const normalized = phone.replace(/[^\d+]/g, "");
   return normalized.replace(/\D/g, "").length >= 7 ? `tel:${normalized}` : undefined;
@@ -47,32 +52,27 @@ export default function TicketBookingClient() {
   const { can } = useDemoAccess();
   const canCreateBooking = can("booking:create");
   const canCancelBooking = can("booking:cancel");
-  const initialTrips = tripsFor(DEFAULT_ROUTE_ID, DEFAULT_TRAVEL_DATE);
-  const [routeDraft, setRouteDraft] = useState(DEFAULT_ROUTE_ID);
-  const [dateDraft, setDateDraft] = useState(DEFAULT_TRAVEL_DATE);
-  const [search, setSearch] = useState({ routeId: DEFAULT_ROUTE_ID, date: DEFAULT_TRAVEL_DATE });
-  const [selectedTripId, setSelectedTripId] = useState(initialTrips[0]?.id ?? "");
+  const canRecordPayment = can("invoice:record-payment");
+  const [workspace, setWorkspace] = useState(EMPTY_WORKSPACE);
+  const { bookings: visibleBookings, routes: ticketRoutes, trips: ticketTrips } = workspace;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [routeDraft, setRouteDraft] = useState("");
+  const [dateDraft, setDateDraft] = useState("");
+  const [search, setSearch] = useState<{ routeId: string; date: string } | null>(null);
+  const [selectedTripId, setSelectedTripId] = useState("");
   const [selectedSeats, setSelectedSeats] = useState<string[]>([]);
   const [bookingDetails, setBookingDetails] = useState<BookingDetails>(INITIAL_BOOKING_DETAILS);
   const [bookingSearch, setBookingSearch] = useState("");
   const [selectedBooking, setSelectedBooking] = useState<DemoBooking | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const bookingDialogRef = useRef<HTMLDialogElement>(null);
-  const [bookings, setBookings, resetBookings] = useWorkspaceState({
-    stateKey: "bookings",
-    cacheKey: BOOKING_STORAGE_KEY,
-    initialValue: INITIAL_BOOKINGS,
-    decode: decodeDemoBookings,
-  });
-
-  const visibleBookings = useMemo(() => withSeatBookingFixtures(bookings), [bookings]);
-  const matchingTrips = useMemo(() => tripsFor(search.routeId, search.date), [search]);
+  const defaultRoute = ticketTrips[0]?.routeId ?? ticketRoutes[0]?.id ?? "";
+  const activeSearch = search ?? { routeId: defaultRoute, date: ticketTrips[0]?.date ?? DEFAULT_TRAVEL_DATE };
+  const matchingTrips = ticketTrips.filter((trip) => trip.routeId === activeSearch.routeId && trip.date === activeSearch.date);
   const selectedTrip = matchingTrips.find((trip) => trip.id === selectedTripId) ?? matchingTrips[0] ?? null;
-  const seatRows = useMemo(() => {
-    if (!selectedTrip) return [];
-    const seats = seatsFor(selectedTrip, visibleBookings);
-    return Array.from({ length: Math.ceil(seats.length / 4) }, (_, index) => seats.slice(index * 4, index * 4 + 4));
-  }, [selectedTrip, visibleBookings]);
+  const seats = selectedTrip ? seatsFor(selectedTrip) : [];
+  const seatRows = Array.from({ length: Math.ceil(seats.length / 4) }, (_, index) => seats.slice(index * 4, index * 4 + 4));
   const contactReady = bookingDetails.customerName.trim().length >= 2
     && (bookingDetails.customerPhone.match(/\d/g)?.length ?? 0) >= 7;
   const filteredBookings = useMemo(() => {
@@ -84,8 +84,25 @@ export default function TicketBookingClient() {
       booking.customerPhone,
       booking.routeLabel,
       booking.bookingChannel,
+      booking.customerOrderId ?? "",
     ].some((value) => value.toLocaleLowerCase("vi").includes(keyword)));
   }, [bookingSearch, visibleBookings]);
+
+  useEffect(() => {
+    let active = true;
+    void bookingRequest().then((result: BookingWorkspace) => {
+      if (active) setWorkspace(result);
+    }).catch(() => { if (active) setError("Không thể tải dữ liệu bán vé."); });
+    return () => { active = false; };
+  }, []);
+
+  async function reloadBookings() {
+    try {
+      setWorkspace(await bookingRequest());
+    } catch {
+      setError("Không thể cập nhật danh sách vé. Hãy thử làm mới.");
+    }
+  }
 
   useEffect(() => {
     const dialog = bookingDialogRef.current;
@@ -96,8 +113,10 @@ export default function TicketBookingClient() {
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const results = tripsFor(routeDraft, dateDraft);
-    setSearch({ routeId: routeDraft, date: dateDraft });
+    const routeId = routeDraft || activeSearch.routeId;
+    const date = dateDraft || activeSearch.date;
+    const results = ticketTrips.filter((trip) => trip.routeId === routeId && trip.date === date);
+    setSearch({ routeId, date });
     setSelectedTripId(results[0]?.id ?? "");
     setSelectedSeats([]);
     setAnnouncement(results.length > 0 ? `Đã tìm thấy ${results.length} chuyến phù hợp.` : "Không có chuyến phù hợp.");
@@ -110,11 +129,11 @@ export default function TicketBookingClient() {
   }
 
   function toggleSeat(code: string) {
-    setSelectedSeats((current) => current.includes(code) ? current.filter((seat) => seat !== code) : [...current, code]);
+    setSelectedSeats((current) => current.includes(code) ? current.filter((seat) => seat !== code) : current.length < 10 ? [...current, code] : current);
     setAnnouncement(`Đã cập nhật lựa chọn ghế ${code}.`);
   }
 
-  function confirmBooking() {
+  async function confirmBooking() {
     if (!canCreateBooking) {
       setAnnouncement("Vai trò hiện tại không có quyền tạo đặt chỗ.");
       return;
@@ -127,38 +146,47 @@ export default function TicketBookingClient() {
       setAnnouncement("Hãy nhập họ tên và số điện thoại hợp lệ để có thể liên hệ hành khách.");
       return;
     }
-    const booking = createDemoBooking(selectedTrip, selectedSeats, Date.now(), bookingDetails);
-    setBookings((current) => [booking, ...current].slice(0, 20));
-    setSelectedSeats([]);
-    setBookingDetails(INITIAL_BOOKING_DETAILS);
-    setAnnouncement(`Đã tạo ${booking.id} cho ${booking.customerName}.`);
+    setBusy(true);
+    setError("");
+    try {
+      const booking = await bookingRequest("POST", { ...bookingDetails, tripId: selectedTrip.id, seats: selectedSeats });
+      setSelectedSeats([]);
+      setBookingDetails(INITIAL_BOOKING_DETAILS);
+      setAnnouncement(`Đã tạo vé ${booking.id}.`);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Không thể giữ chỗ.");
+    } finally {
+      await reloadBookings();
+      setBusy(false);
+    }
   }
 
-  function cancelBooking(id: string) {
-    if (!canCancelBooking) {
-      setAnnouncement("Vai trò hiện tại không có quyền hủy đặt chỗ.");
+  async function updateBooking(id: string, action: "cancel" | "record-payment") {
+    if (!(action === "cancel" ? canCancelBooking : canRecordPayment)) {
+      setAnnouncement("Tài khoản chưa được cấp quyền thực hiện thao tác này.");
       return;
     }
-    const target = visibleBookings.find((booking) => booking.id === id);
-    if (!target) return;
-    setBookings((current) => current.some((booking) => booking.id === id)
-      ? current.map((booking) => booking.id === id ? { ...booking, status: "Đã hủy" } : booking)
-      : [{ ...target, status: "Đã hủy" as const }, ...current].slice(0, 100));
-    setAnnouncement(`Đã hủy bản ghi đặt chỗ ${id}.`);
+    setBusy(true);
+    setError("");
+    try {
+      await bookingRequest("PATCH", { id, action });
+      setSelectedBooking(null);
+      setAnnouncement(action === "cancel" ? `Đã hủy đặt chỗ ${id}.` : `Đã ghi nhận thanh toán cho vé ${id}.`);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Không thể cập nhật vé.");
+    } finally {
+      await reloadBookings();
+      setBusy(false);
+    }
   }
 
-  function clearBookingHistory() {
-    resetBookings();
-    setAnnouncement("Đã làm mới danh sách đặt chỗ gần đây.");
-  }
-
-  const selectedRoute = selectedTrip ? routeForTrip(selectedTrip) : ticketRoutes.find((route) => route.id === search.routeId) ?? ticketRoutes[0];
+  const selectedRoute = ticketRoutes.find((route) => route.id === activeSearch.routeId);
   const estimate = selectedTrip ? selectedTrip.price * selectedSeats.length : 0;
   const unpaidCount = visibleBookings.filter((booking) => booking.status === "Đã giữ chỗ" && booking.paymentStatus === "Chưa thanh toán").length;
 
   return (
     <div className={styles.module}>
-      <p className="sr-only" aria-atomic="true" aria-live="polite">{announcement}</p>
+      {error ? <p role="alert">{error}</p> : <p role="status">{announcement}</p>}
 
       <section className={styles.hero} aria-labelledby="ticket-search-title">
         <div>
@@ -174,23 +202,23 @@ export default function TicketBookingClient() {
       </section>
 
       <form className={styles.searchPanel} onSubmit={submitSearch}>
-        <label><span>Tuyến hành trình</span><select value={routeDraft} onChange={(event) => setRouteDraft(event.target.value)}>{ticketRoutes.map((route) => <option key={route.id} value={route.id}>{routeLabel(route)}</option>)}</select></label>
-        <label><span>Ngày khởi hành</span><input required type="date" value={dateDraft} onChange={(event) => setDateDraft(event.target.value)} /></label>
+        <label><span>Tuyến hành trình</span><select value={routeDraft || defaultRoute} onChange={(event) => setRouteDraft(event.target.value)}>{ticketRoutes.map((route) => <option key={route.id} value={route.id}>{routeLabel(route)}</option>)}</select></label>
+        <label><span>Ngày khởi hành</span><input required type="date" value={dateDraft || activeSearch.date} onChange={(event) => setDateDraft(event.target.value)} /></label>
         <button type="submit">Tra cứu chuyến</button>
       </form>
 
       <div className={styles.bookingGrid}>
         <section className={styles.tripPanel} aria-labelledby="trip-list-title">
           <div className={styles.panelHeading}>
-            <div><span>Kết quả tra cứu</span><h2 id="trip-list-title">{routeLabel(selectedRoute)}</h2></div>
-            <strong>{formatTravelDate(search.date)} · {matchingTrips.length} chuyến</strong>
+            <div><span>Kết quả tra cứu</span><h2 id="trip-list-title">{selectedRoute ? routeLabel(selectedRoute) : "Chưa có tuyến"}</h2></div>
+            <strong>{formatTravelDate(activeSearch.date)} · {matchingTrips.length} chuyến</strong>
           </div>
           <div className={styles.tripList}>
             {matchingTrips.map((trip) => (
               <button className={selectedTrip?.id === trip.id ? styles.tripActive : styles.trip} aria-pressed={selectedTrip?.id === trip.id} key={trip.id} onClick={() => selectTrip(trip)} type="button">
                 <span className={styles.tripTime}><strong>{trip.departure}</strong><small>{trip.arrival}</small></span>
-                <span className={styles.tripRoute}><strong>{trip.vehicle}</strong><small>{trip.serviceClass} · {selectedRoute.duration}</small></span>
-                <span className={styles.tripAvailability}><strong>{availableSeatCount(trip, visibleBookings)} ghế</strong><small>{formatDemoPrice(trip.price)}</small></span>
+                <span className={styles.tripRoute}><strong>{trip.vehicle}</strong><small>{trip.serviceClass} · {selectedRoute?.duration}</small></span>
+                <span className={styles.tripAvailability}><strong>{availableSeatCount(trip)} ghế</strong><small>{formatDemoPrice(trip.price)}</small></span>
               </button>
             ))}
             {matchingTrips.length === 0 ? <div className={styles.empty}><strong>Chưa có chuyến cho lựa chọn này</strong><p>Hãy thử ngày khác hoặc một tuyến khai thác khác.</p></div> : null}
@@ -280,7 +308,7 @@ export default function TicketBookingClient() {
                   <label>
                     <span>Hình thức đặt vé</span>
                     <select value={bookingDetails.bookingChannel} onChange={(event) => setBookingDetails((current) => ({ ...current, bookingChannel: event.target.value as BookingDetails["bookingChannel"] }))}>
-                      {BOOKING_CHANNELS.map((channel) => <option key={channel}>{channel}</option>)}
+                      {BOOKING_CHANNELS.filter((channel) => channel !== "Website").map((channel) => <option key={channel}>{channel}</option>)}
                     </select>
                   </label>
                   <label>
@@ -301,7 +329,7 @@ export default function TicketBookingClient() {
                 <div><span>Ghế đã chọn</span><strong>{selectedSeats.length ? [...selectedSeats].sort().join(", ") : "Chưa chọn"}</strong></div>
                 <div><span>Tạm tính</span><strong>{formatDemoPrice(estimate)}</strong></div>
                 <button
-                  disabled={selectedSeats.length === 0 || !contactReady || !canCreateBooking}
+                  disabled={selectedSeats.length === 0 || !contactReady || !canCreateBooking || busy}
                   title={!canCreateBooking
                     ? "Vai trò hiện tại không có quyền tạo đặt chỗ."
                     : !contactReady
@@ -324,7 +352,7 @@ export default function TicketBookingClient() {
           <div><span>DANH SÁCH KHÁCH</span><h2 id="booking-history-title">Hành khách đã đặt vé</h2><p>{visibleBookings.length} đặt chỗ · {unpaidCount} chưa thanh toán</p></div>
           <div className={styles.historyControls}>
             <label><span className="sr-only">Tìm hành khách</span><input placeholder="Tìm tên, SĐT, mã vé..." type="search" value={bookingSearch} onChange={(event) => setBookingSearch(event.target.value)} /></label>
-            <button type="button" onClick={clearBookingHistory}>Khôi phục mẫu</button>
+            <button type="button" disabled={busy} onClick={reloadBookings}>Làm mới</button>
           </div>
         </div>
         {filteredBookings.length > 0 ? (
@@ -341,7 +369,7 @@ export default function TicketBookingClient() {
                   <div className={styles.bookingJourney}>
                     <strong>{booking.routeLabel}</strong>
                     <small>{formatTravelDate(booking.date)} · {booking.departure} · Ghế {booking.seats.join(", ")}</small>
-                    <span>{booking.bookingChannel} · Tạo lúc {booking.createdAt}</span>
+                    <span>{booking.bookingChannel}{booking.customerOrderId ? ` · ${booking.customerOrderId}` : ""} · Tạo lúc {booking.createdAt}</span>
                   </div>
                   <div className={styles.paymentInfo}>
                     <strong>{formatDemoPrice(booking.total)}</strong>
@@ -350,7 +378,7 @@ export default function TicketBookingClient() {
                   </div>
                   <div className={styles.bookingActions}>
                     {phoneLink ? <a href={phoneLink}>Gọi khách</a> : null}
-                    {booking.status === "Đã giữ chỗ" ? <button disabled={!canCancelBooking} title={canCancelBooking ? undefined : "Vai trò hiện tại không có quyền hủy đặt chỗ."} onClick={() => cancelBooking(booking.id)} type="button">Hủy vé</button> : <span data-status={booking.status}>{booking.status}</span>}
+                    {booking.status === "Đã giữ chỗ" ? <button disabled={!canCancelBooking || busy} onClick={() => updateBooking(booking.id, "cancel")} type="button">Hủy vé</button> : <span data-status={booking.status}>{booking.status}</span>}
                   </div>
                 </article>
               );
@@ -388,6 +416,9 @@ export default function TicketBookingClient() {
             </dl>
             <div className={styles.bookingDialogActions}>
               {contactHref(selectedBooking.customerPhone) ? <a href={contactHref(selectedBooking.customerPhone)}>Gọi khách hàng</a> : null}
+              {selectedBooking.status === "Đã giữ chỗ" && selectedBooking.paymentStatus === "Chưa thanh toán"
+                ? <button disabled={!canRecordPayment || busy} onClick={() => updateBooking(selectedBooking.id, "record-payment")} type="button">Ghi nhận đã thanh toán</button>
+                : null}
               <button onClick={() => setSelectedBooking(null)} type="button">Đóng</button>
             </div>
           </div>

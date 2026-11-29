@@ -7,7 +7,6 @@ import { decodeStoredDispatchTasks } from "../../../app/dieu-phoi/_lib/dispatch.
 import { decodeStoredOrders } from "../../../app/don-hang/_lib/orders.ts";
 import { decodeCreatedContractRequests } from "../../../app/hop-dong/_lib/contract-data.ts";
 import { decodePaidInvoiceIds } from "../../../app/tai-chinh/_lib/finance.ts";
-import { decodeDemoBookings } from "../../../app/ve-xe/_lib/ticket-data.ts";
 import type { WorkspaceStateKey } from "../../workspace-state.ts";
 import { getWorkspacePool } from "./workspace-pool.ts";
 
@@ -154,15 +153,18 @@ async function readDrivers(queryable: Queryable) {
   }));
 }
 
-async function readTicketCatalog(queryable: Queryable) {
+export async function readTicketCatalog(queryable: Queryable = getWorkspacePool()) {
   const [routeRows, tripRows, seatRows] = await Promise.all([
     rows(queryable, "SELECT * FROM public.ticket_routes WHERE status = 'active' ORDER BY id"),
-    rows(queryable, "SELECT * FROM public.ticket_trips WHERE status <> 'cancelled' ORDER BY service_date, departure_time, id"),
-    rows(queryable, "SELECT * FROM public.trip_reserved_seats WHERE reservation_type = 'operational' ORDER BY trip_id, seat_code"),
+    rows(queryable, `SELECT * FROM public.ticket_trips
+      WHERE status IN ('scheduled', 'boarding')
+        AND service_date + departure_time > now() AT TIME ZONE 'Asia/Ho_Chi_Minh'
+      ORDER BY service_date, departure_time, id`),
+    rows(queryable, "SELECT trip_id, seat_code FROM public.trip_reserved_seats ORDER BY trip_id, seat_code"),
   ]);
   return {
     routes: routeRows.map((row) => ({ id: row.id, origin: row.origin, destination: row.destination, duration: row.duration_label })),
-    trips: tripRows.map((row) => ({
+    trips: tripRows.filter((row) => routeRows.some((route) => route.id === row.route_id)).map((row) => ({
       id: row.id,
       routeId: row.route_id,
       date: isoDate(row.service_date),
@@ -179,7 +181,7 @@ async function readTicketCatalog(queryable: Queryable) {
   };
 }
 
-async function readBookings(queryable: Queryable) {
+export async function readBookings(queryable: Queryable = getWorkspacePool()) {
   const [bookingRows, seatRows] = await Promise.all([
     rows(queryable, "SELECT * FROM public.ticket_bookings ORDER BY created_at DESC, id"),
     rows(queryable, "SELECT * FROM public.booking_seats ORDER BY booking_id, seat_code"),
@@ -197,6 +199,7 @@ async function readBookings(queryable: Queryable) {
     customerName: row.customer_name,
     customerPhone: row.customer_phone,
     bookingChannel: row.booking_channel,
+    customerOrderId: row.customer_order_id ?? undefined,
     paymentStatus: row.payment_status,
     paymentMethod: row.payment_method,
   }));
@@ -459,33 +462,6 @@ async function writeDispatch(client: PoolClient, data: unknown) {
   await client.query("DELETE FROM public.dispatch_tasks WHERE NOT (id = ANY($1::varchar[]))", [tasks.map((task) => task.id)]);
 }
 
-async function writeBookings(client: PoolClient, data: unknown) {
-  const bookings = decodeDemoBookings(data);
-  if (!bookings) throw new ApplicationError("BAD_REQUEST", "Danh sách đặt vé không hợp lệ.");
-  await client.query("DELETE FROM public.ticket_bookings");
-  for (const booking of bookings) {
-    const createdAt = Number.isNaN(Date.parse(booking.createdAt))
-      ? new Date().toISOString()
-      : booking.createdAt;
-    await client.query(
-      `INSERT INTO public.ticket_bookings
-         (id, trip_id, route_label, service_date, departure_time, total_amount, status, created_at,
-          customer_name, customer_phone, booking_channel, payment_status, payment_method)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-      [booking.id, booking.tripId, booking.routeLabel, booking.date, booking.departure,
-        booking.total, booking.status, createdAt, booking.customerName, booking.customerPhone,
-        booking.bookingChannel, booking.paymentStatus, booking.paymentMethod],
-    );
-    const unitPrice = booking.seats.length ? Math.round(booking.total / booking.seats.length) : 0;
-    for (const seat of booking.seats) {
-      await client.query(
-        "INSERT INTO public.booking_seats (booking_id, seat_code, unit_price) VALUES ($1, $2, $3)",
-        [booking.id, seat, unitPrice],
-      );
-    }
-  }
-}
-
 async function writeContracts(client: PoolClient, data: unknown) {
   const requests = decodeCreatedContractRequests(data);
   if (!requests) throw new ApplicationError("BAD_REQUEST", "Danh sách hợp đồng không hợp lệ.");
@@ -544,7 +520,6 @@ export async function writeRelationalWorkspaceState(key: WorkspaceStateKey, data
     switch (key) {
       case "orders": await writeOrders(client, data); break;
       case "dispatch": await writeDispatch(client, data); break;
-      case "bookings": await writeBookings(client, data); break;
       case "contracts": await writeContracts(client, data); break;
       case "maintenance-checklists": await writeChecklists(client, data); break;
       case "paid-invoices": await writePaidInvoices(client, data); break;

@@ -19,7 +19,7 @@ import {
 const root = process.cwd();
 
 const expectedPaths = [
-  "/",
+  "/quan-tri",
   "/cong-viec",
   "/don-hang",
   "/dieu-phoi",
@@ -31,10 +31,11 @@ const expectedPaths = [
   "/bao-duong",
   "/tai-chinh",
   "/bao-cao",
+  "/quan-tri/ho-tro",
 ];
 
 test("portal registry is complete, unique and permission-backed", () => {
-  assert.equal(PORTAL_ROUTES.length, 12);
+  assert.equal(PORTAL_ROUTES.length, 13);
   assert.deepEqual(PORTAL_ROUTES.map((route) => route.path), expectedPaths);
   assert.equal(new Set(PORTAL_ROUTES.map((route) => route.path)).size, PORTAL_ROUTES.length);
   assert.equal(new Set(PORTAL_SECTIONS.map((section) => section.id)).size, PORTAL_SECTIONS.length);
@@ -80,12 +81,12 @@ test("role decoder is an allowlist and falls back safely at the provider boundar
 
 test("role navigation matches the operating model", () => {
   const expectedByRole = {
-    dispatcher: ["/", "/cong-viec", "/don-hang", "/dieu-phoi", "/doi-xe", "/tai-xe", "/ve-xe", "/hop-dong", "/bao-duong"],
-    "cargo-agent": ["/", "/cong-viec", "/don-hang", "/dieu-phoi", "/khach-hang"],
-    "ticket-agent": ["/", "/cong-viec", "/ve-xe", "/khach-hang"],
-    "contract-sales": ["/", "/cong-viec", "/dieu-phoi", "/doi-xe", "/hop-dong", "/khach-hang"],
-    "maintenance-technician": ["/", "/cong-viec", "/dieu-phoi", "/doi-xe", "/bao-duong"],
-    "finance-officer": ["/", "/cong-viec", "/tai-chinh", "/bao-cao"],
+    dispatcher: ["/quan-tri", "/cong-viec", "/don-hang", "/dieu-phoi", "/doi-xe", "/tai-xe", "/ve-xe", "/hop-dong", "/bao-duong"],
+    "cargo-agent": ["/quan-tri", "/cong-viec", "/don-hang", "/dieu-phoi", "/khach-hang", "/quan-tri/ho-tro"],
+    "ticket-agent": ["/quan-tri", "/cong-viec", "/ve-xe", "/khach-hang", "/quan-tri/ho-tro"],
+    "contract-sales": ["/quan-tri", "/cong-viec", "/dieu-phoi", "/doi-xe", "/hop-dong", "/khach-hang", "/quan-tri/ho-tro"],
+    "maintenance-technician": ["/quan-tri", "/cong-viec", "/dieu-phoi", "/doi-xe", "/bao-duong"],
+    "finance-officer": ["/quan-tri", "/cong-viec", "/tai-chinh", "/bao-cao"],
     "operations-manager": expectedPaths,
     auditor: expectedPaths,
   };
@@ -96,7 +97,7 @@ test("role navigation matches the operating model", () => {
       expectedByRole[roleId],
       `unexpected navigation for ${roleId}`,
     );
-    assert.equal(firstAccessiblePortalPath(roleId), "/");
+    assert.equal(firstAccessiblePortalPath(roleId), "/quan-tri");
   }
 });
 

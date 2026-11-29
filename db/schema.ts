@@ -639,6 +639,16 @@ export const passengerBookingOrders = pgTable("passenger_booking_orders", {
   ...mutableTimestamps(),
 });
 
+export const customerSupportRequests = pgTable("customer_support_requests", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  authUserId: uuid("auth_user_id").notNull().references(() => appUserProfiles.authUserId),
+  subject: varchar("subject", { length: 120 }).notNull(),
+  message: varchar("message", { length: 2000 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  resolvedBy: uuid("resolved_by").references(() => appUserProfiles.authUserId),
+});
+
 export const passengerBookingOrderItems = pgTable("passenger_booking_order_items", {
   id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
   orderId: varchar("order_id", { length: 32 }).notNull().references(() => passengerBookingOrders.id),

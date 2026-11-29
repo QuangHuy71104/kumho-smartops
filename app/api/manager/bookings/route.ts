@@ -1,0 +1,60 @@
+import { z } from "zod";
+import { PAYMENT_METHODS, PAYMENT_STATUSES } from "../../../ve-xe/_lib/ticket-data.ts";
+import { bookingTransaction, cancelBooking, insertBooking, lockBookableTrips, priceBooking, recordBookingPayment } from "../../../../lib/server/db/passenger-bookings.ts";
+import { readBookings, readTicketCatalog } from "../../../../lib/server/db/relational-workspace-state.ts";
+import { readBoundedJson } from "../../../../lib/server/http/json-body.ts";
+import { errorProblemResponse } from "../../../../lib/server/http/problem.ts";
+import { requireManager } from "../../../../lib/supabase/server.ts";
+import { requireSameHostMutation } from "../../../../lib/work-center.ts";
+import { ApplicationError } from "../../../../modules/shared/application/errors.ts";
+
+const counterBooking = z.strictObject({
+  tripId: z.string().regex(/^TRP-[A-Z0-9-]{5,22}$/),
+  seats: z.array(z.string().regex(/^[A-D]\d{2}$/)).min(1).max(10),
+  customerName: z.string().trim().min(2).max(100),
+  customerPhone: z.string().trim().max(32).refine((phone) => (phone.match(/\d/g)?.length ?? 0) >= 7),
+  bookingChannel: z.enum(["Tại quầy", "Điện thoại", "Đại lý"]),
+  paymentStatus: z.enum(PAYMENT_STATUSES),
+  paymentMethod: z.enum(PAYMENT_METHODS),
+});
+
+export async function GET() {
+  try {
+    await requireManager();
+    const [catalog, bookings] = await Promise.all([readTicketCatalog(), readBookings()]);
+    return Response.json({ ...catalog, bookings }, { headers: { "cache-control": "no-store" } });
+  } catch (error) {
+    return errorProblemResponse(error);
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    await requireManager();
+    requireSameHostMutation(request);
+    const result = counterBooking.safeParse(await readBoundedJson(request));
+    if (!result.success) throw new ApplicationError("VALIDATION_FAILED", "Thông tin đặt chỗ không hợp lệ.");
+    const { tripId, seats, ...details } = result.data;
+    const id = await bookingTransaction(async (client) => {
+      const trips = await lockBookableTrips(client, [tripId]);
+      return insertBooking(client, priceBooking(trips.get(tripId), seats), details);
+    });
+    return Response.json({ id }, { status: 201 });
+  } catch (error) {
+    return errorProblemResponse(error);
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    await requireManager();
+    requireSameHostMutation(request);
+    const result = z.strictObject({ id: z.string().regex(/^[A-Z0-9-]{1,32}$/), action: z.enum(["cancel", "record-payment"]) }).safeParse(await readBoundedJson(request));
+    if (!result.success) throw new ApplicationError("VALIDATION_FAILED", "Mã vé không hợp lệ.");
+    const update = result.data.action === "cancel" ? cancelBooking : recordBookingPayment;
+    await bookingTransaction((client) => update(client, result.data.id));
+    return new Response(null, { status: 204 });
+  } catch (error) {
+    return errorProblemResponse(error);
+  }
+}

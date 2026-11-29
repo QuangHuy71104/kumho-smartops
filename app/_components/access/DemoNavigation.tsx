@@ -11,11 +11,11 @@ import styles from "../PortalShell.module.css";
 const OPERATOR_SECTIONS = [
   {
     label: "Bán vé & chuyến xe",
-    paths: ["/", "/ve-xe", "/dieu-phoi", "/khach-hang"],
+    paths: ["/ve-xe", "/dieu-phoi", "/quan-tri", "/khach-hang", "/quan-tri/ho-tro"],
   },
   {
     label: "Khai thác",
-    paths: ["/doi-xe", "/tai-xe", "/bao-cao"],
+    paths: ["/cong-viec", "/doi-xe", "/tai-xe", "/bao-duong", "/don-hang", "/hop-dong", "/tai-chinh", "/bao-cao"],
   },
 ] as const satisfies readonly { label: string; paths: readonly PortalPath[] }[];
 

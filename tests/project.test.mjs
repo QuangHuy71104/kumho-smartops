@@ -11,7 +11,7 @@ const read = (path) => readFile(join(root, path), "utf8");
 const execFileAsync = promisify(execFile);
 
 const routes = [
-  ["app/page.tsx", "/"],
+  ["app/quan-tri/page.tsx", "/quan-tri"],
   ["app/cong-viec/page.tsx", "/cong-viec"],
   ["app/don-hang/page.tsx", "/don-hang"],
   ["app/dieu-phoi/page.tsx", "/dieu-phoi"],
@@ -23,6 +23,7 @@ const routes = [
   ["app/bao-duong/page.tsx", "/bao-duong"],
   ["app/tai-chinh/page.tsx", "/tai-chinh"],
   ["app/bao-cao/page.tsx", "/bao-cao"],
+  ["app/quan-tri/ho-tro/page.tsx", "/quan-tri/ho-tro"],
 ];
 
 async function collectSourceFiles(directory) {
@@ -106,7 +107,7 @@ test("portal navigation exposes every transport module exactly once", async () =
   assert.equal(new Set(PORTAL_ROUTES.map((route) => route.path)).size, routes.length);
   assert.deepEqual(
     PORTAL_ROUTES.map((route) => route.label),
-    ["Tổng quan", "Công việc của tôi", "Đơn hàng", "Chuyến xe", "Đội xe", "Tài xế", "Bán vé", "Hợp đồng xe", "Hành khách", "Bảo dưỡng", "Tài chính", "Báo cáo"],
+    ["Tổng quan", "Công việc của tôi", "Đơn hàng", "Chuyến xe", "Đội xe", "Tài xế", "Bán vé", "Hợp đồng xe", "Hành khách", "Bảo dưỡng", "Tài chính", "Báo cáo", "Hỗ trợ khách hàng"],
   );
   assert.match(navigation, /OPERATOR_SECTIONS/);
   assert.match(navigation, /section\.paths\.map/);

@@ -276,38 +276,34 @@ try {
         [trip.id, trip.routeId, trip.date, trip.departure, trip.arrival, trip.vehicle,
           trip.serviceClass, trip.pickupPoint, trip.dropoffPoint, trip.capacity, trip.price],
       );
-      await client.query("DELETE FROM public.trip_reserved_seats WHERE trip_id = $1 AND reservation_type = 'operational'", [trip.id]);
-      for (const seat of trip.reservedSeats) {
-        await client.query(
-          "INSERT INTO public.trip_reserved_seats (trip_id, seat_code, reservation_type) VALUES ($1, $2, 'operational')",
-          [trip.id, seat],
-        );
-      }
     }
     for (const booking of currentBookings) {
       const createdAt = Number.isNaN(Date.parse(booking.createdAt))
         ? new Date().toISOString()
         : booking.createdAt;
-      await client.query(
+      const inserted = await client.query(
         `INSERT INTO public.ticket_bookings
            (id, trip_id, route_label, service_date, departure_time, total_amount, status, created_at,
             customer_name, customer_phone, booking_channel, payment_status, payment_method)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-         ON CONFLICT (id) DO UPDATE SET
-           trip_id = EXCLUDED.trip_id, route_label = EXCLUDED.route_label,
-           service_date = EXCLUDED.service_date, departure_time = EXCLUDED.departure_time,
-           total_amount = EXCLUDED.total_amount, status = EXCLUDED.status,
-           customer_name = EXCLUDED.customer_name, customer_phone = EXCLUDED.customer_phone,
-           booking_channel = EXCLUDED.booking_channel, payment_status = EXCLUDED.payment_status,
-           payment_method = EXCLUDED.payment_method, updated_at = now()
+         SELECT $1, $2::varchar, $3, $4::date, $5::time, $6::bigint, $7::varchar, $8::timestamptz, $9, $10, $11, $12, $13
+         WHERE $7::varchar = 'Đã hủy' OR NOT EXISTS (
+           SELECT 1 FROM public.trip_reserved_seats WHERE trip_id = $2::varchar AND seat_code = ANY($14::varchar[])
+         )
+         ON CONFLICT (id) DO NOTHING
          RETURNING id`,
         [booking.id, booking.tripId, booking.routeLabel, booking.date, booking.departure,
           booking.total, booking.status, createdAt, booking.customerName, booking.customerPhone,
-          booking.bookingChannel, booking.paymentStatus, booking.paymentMethod],
+          booking.bookingChannel, booking.paymentStatus, booking.paymentMethod, booking.seats],
       );
-      await client.query("DELETE FROM public.booking_seats WHERE booking_id = $1", [booking.id]);
+      if (!inserted.rowCount) continue;
       const unitPrice = booking.seats.length ? Math.round(booking.total / booking.seats.length) : 0;
       for (const seat of booking.seats) {
+        if (booking.status === "Đã giữ chỗ") {
+          await client.query(
+            "INSERT INTO public.trip_reserved_seats (trip_id, seat_code, reservation_type, booking_id) VALUES ($1, $2, 'booking', $3)",
+            [booking.tripId, seat, booking.id],
+          );
+        }
         await client.query(
           "INSERT INTO public.booking_seats (booking_id, seat_code, unit_price) VALUES ($1, $2, $3)",
           [booking.id, seat, unitPrice],

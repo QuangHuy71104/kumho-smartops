@@ -7,6 +7,7 @@ import { readBoundedJson } from "../../../../../lib/server/http/json-body.ts";
 import { errorProblemResponse } from "../../../../../lib/server/http/problem.ts";
 import { requestIdFromHeaders, REQUEST_ID_HEADER } from "../../../../../lib/server/http/request-id.ts";
 import { decodeWorkspaceStateKey, isJsonValue } from "../../../../../lib/workspace-state.ts";
+import { requireManager } from "../../../../../lib/supabase/server.ts";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -44,6 +45,7 @@ async function stateKey(context: RouteContext) {
 export async function GET(request: Request, context: RouteContext) {
   const requestId = requestIdFromHeaders(request.headers);
   try {
+    await requireManager();
     const key = await stateKey(context);
     const data = await readRelationalWorkspaceState(key);
     return Response.json(
@@ -58,6 +60,7 @@ export async function GET(request: Request, context: RouteContext) {
 export async function PUT(request: Request, context: RouteContext) {
   const requestId = requestIdFromHeaders(request.headers);
   try {
+    await requireManager();
     requireSameHost(request);
     const key = await stateKey(context);
     const body = await readBoundedJson(request);

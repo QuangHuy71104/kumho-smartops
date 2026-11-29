@@ -3,10 +3,12 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import type { User } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { getWorkspacePool } from "../server/db/workspace-pool.ts";
+import { ApplicationError } from "../../modules/shared/application/errors.ts";
 import { getSupabasePublicConfig } from "./config.ts";
 
-export type AppUserRole = "customer" | "admin";
+export type AppUserRole = "customer" | "manager";
 
 export type AppUser = {
   id: string;
@@ -17,9 +19,9 @@ export type AppUser = {
 };
 
 export async function createSupabaseServerClient() {
+  const cookieStore = await cookies();
   const config = getSupabasePublicConfig();
   if (!config) return null;
-  const cookieStore = await cookies();
 
   return createServerClient(config.url, config.publishableKey, {
     cookies: {
@@ -35,15 +37,16 @@ export async function createSupabaseServerClient() {
   });
 }
 
-async function profileRole(user: User): Promise<AppUserRole> {
+export async function profileRole(user: Pick<User, "id">): Promise<AppUserRole> {
   const result = await getWorkspacePool().query(
     "SELECT role FROM public.app_user_profiles WHERE auth_user_id = $1",
     [user.id],
   );
-  return result.rows[0]?.role === "admin" ? "admin" : "customer";
+  const storedRole = result.rows[0]?.role;
+  return storedRole === "manager" || storedRole === "admin" ? "manager" : "customer";
 }
 
-export async function getCurrentAppUser(): Promise<AppUser | null> {
+export const getCurrentAppUser = cache(async (): Promise<AppUser | null> => {
   const supabase = await createSupabaseServerClient();
   if (!supabase) return null;
   const { data, error } = await supabase.auth.getUser();
@@ -59,4 +62,11 @@ export async function getCurrentAppUser(): Promise<AppUser | null> {
     avatarUrl: typeof metadata.avatar_url === "string" ? metadata.avatar_url : null,
     role: await profileRole(data.user),
   };
+});
+
+export async function requireManager() {
+  const user = await getCurrentAppUser();
+  if (!user) throw new ApplicationError("AUTHENTICATION_REQUIRED", "Vui lòng đăng nhập tài khoản quản lý.");
+  if (user.role !== "manager") throw new ApplicationError("FORBIDDEN", "Tài khoản chưa được cấp quyền quản lý.");
+  return user;
 }

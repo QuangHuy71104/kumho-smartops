@@ -40,6 +40,7 @@ export type BookingDetails = {
 };
 
 export type DemoBooking = BookingDetails & {
+  customerOrderId?: string;
   id: string;
   tripId: string;
   routeLabel: string;

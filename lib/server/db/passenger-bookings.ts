@@ -1,0 +1,141 @@
+import "server-only";
+
+import { randomBytes } from "node:crypto";
+import type { PoolClient } from "pg";
+import { ApplicationError } from "../../../modules/shared/application/errors.ts";
+import type { BookingDetails } from "../../../app/ve-xe/_lib/ticket-data.ts";
+import { getWorkspacePool } from "./workspace-pool.ts";
+
+type Trip = {
+  id: string;
+  service_date: string;
+  departure_time: string;
+  seat_capacity: number;
+  ticket_price: string;
+  route_label: string;
+};
+
+export async function bookingTransaction<T>(run: (client: PoolClient) => Promise<T>) {
+  const client = await getWorkspacePool().connect();
+  try {
+    await client.query("BEGIN");
+    const result = await run(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    if ((error as { code?: string }).code === "23505") {
+      throw new ApplicationError("IDEMPOTENCY_CONFLICT", "Một ghế vừa được đặt. Vui lòng chọn lại.");
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function lockBookableTrips(client: PoolClient, tripIds: string[]) {
+  const result = await client.query<Trip>(
+    `SELECT trips.id, trips.service_date::text AS service_date,
+            to_char(trips.departure_time, 'HH24:MI') AS departure_time,
+            trips.seat_capacity, trips.ticket_price,
+            routes.origin || ' → ' || routes.destination AS route_label
+       FROM public.ticket_trips AS trips
+       JOIN public.ticket_routes AS routes ON routes.id = trips.route_id
+      WHERE trips.id = ANY($1::varchar[]) AND routes.status = 'active'
+        AND trips.status IN ('scheduled', 'boarding')
+        AND trips.service_date + trips.departure_time > now() AT TIME ZONE 'Asia/Ho_Chi_Minh'
+      ORDER BY trips.id
+      FOR UPDATE OF trips`,
+    [tripIds],
+  );
+  return new Map(result.rows.map((trip) => [trip.id, trip]));
+}
+
+export function priceBooking(trip: Trip | undefined, seats: string[]) {
+  if (!trip) throw new ApplicationError("NOT_FOUND", "Chuyến xe không còn nhận đặt chỗ.");
+  if (new Set(seats).size !== seats.length) {
+    throw new ApplicationError("VALIDATION_FAILED", "Danh sách ghế có ghế bị trùng.");
+  }
+  if (!seats.every((seat) => {
+    const row = Number(seat.slice(1));
+    return row > 0 && (row - 1) * 4 + seat.charCodeAt(0) - 64 <= trip.seat_capacity;
+  })) {
+    throw new ApplicationError("VALIDATION_FAILED", "Mã ghế không thuộc sơ đồ của chuyến xe.");
+  }
+  const unitPrice = Number(trip.ticket_price);
+  return { trip, seats, unitPrice, lineTotal: unitPrice * seats.length };
+}
+
+export async function insertBooking(
+  client: PoolClient,
+  item: ReturnType<typeof priceBooking>,
+  details: BookingDetails,
+  website?: { userId: string; orderId: string; bookingId: string },
+) {
+  const { trip, seats, unitPrice, lineTotal } = item;
+  const id = website?.bookingId ?? `BK-${randomBytes(10).toString("hex").toUpperCase()}`;
+  await client.query(
+    `INSERT INTO public.ticket_bookings
+       (id, trip_id, route_label, service_date, departure_time, total_amount, status,
+        customer_name, customer_phone, booking_channel, payment_status, payment_method,
+        customer_auth_user_id, customer_order_id, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, 'Đã giữ chỗ', $7, $8, $9, $10, $11, $12, $13, now())`,
+    [id, trip.id, trip.route_label, trip.service_date, trip.departure_time, lineTotal,
+      details.customerName, details.customerPhone, details.bookingChannel, details.paymentStatus,
+      details.paymentMethod, website?.userId ?? null, website?.orderId ?? null],
+  );
+  for (const seat of seats) {
+    await client.query(
+      "INSERT INTO public.trip_reserved_seats (trip_id, seat_code, reservation_type, booking_id) VALUES ($1, $2, 'booking', $3)",
+      [trip.id, seat, id],
+    );
+    await client.query(
+      "INSERT INTO public.booking_seats (booking_id, seat_code, unit_price) VALUES ($1, $2, $3)",
+      [id, seat, unitPrice],
+    );
+  }
+  return id;
+}
+
+async function lockBookingOrder(client: PoolClient, id: string) {
+  const booking = await client.query<{ customer_order_id: string | null }>(
+    "SELECT customer_order_id FROM public.ticket_bookings WHERE id = $1", [id],
+  );
+  if (!booking.rows[0]) throw new ApplicationError("NOT_FOUND", "Không tìm thấy vé.");
+  const orderId = booking.rows[0].customer_order_id;
+  if (orderId) {
+    await client.query("SELECT id FROM public.passenger_booking_orders WHERE id = $1 FOR UPDATE", [orderId]);
+  }
+  return orderId;
+}
+
+async function updateOrderStatus(client: PoolClient, orderId: string | null) {
+  if (!orderId) return;
+  await client.query(
+    `UPDATE public.passenger_booking_orders SET status = (
+       SELECT CASE
+         WHEN count(*) = 0 THEN 'Đã hủy'
+         WHEN bool_and(payment_status = 'Đã thanh toán') THEN 'Đã xác nhận'
+         ELSE 'Chờ thanh toán'
+       END FROM public.ticket_bookings WHERE customer_order_id = $1 AND status = 'Đã giữ chỗ'
+     ), updated_at = now() WHERE id = $1`,
+    [orderId],
+  );
+}
+
+export async function cancelBooking(client: PoolClient, id: string) {
+  const orderId = await lockBookingOrder(client, id);
+  await client.query("UPDATE public.ticket_bookings SET status = 'Đã hủy', updated_at = now() WHERE id = $1 AND status <> 'Đã hủy'", [id]);
+  await client.query("DELETE FROM public.trip_reserved_seats WHERE booking_id = $1", [id]);
+  await updateOrderStatus(client, orderId);
+}
+
+export async function recordBookingPayment(client: PoolClient, id: string) {
+  const orderId = await lockBookingOrder(client, id);
+  const updated = await client.query(
+    "UPDATE public.ticket_bookings SET payment_status = 'Đã thanh toán', updated_at = now() WHERE id = $1 AND status = 'Đã giữ chỗ'",
+    [id],
+  );
+  if (!updated.rowCount) throw new ApplicationError("INVALID_TRANSITION", "Vé đã hủy không thể ghi nhận thanh toán.");
+  await updateOrderStatus(client, orderId);
+}
