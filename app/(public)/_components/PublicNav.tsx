@@ -7,9 +7,9 @@ import styles from "../public.module.css";
 const pages = [
   { href: "/", label: "Trang chủ" },
   { href: "/dat-ve", label: "Đặt vé" },
-  { href: "/gioi-thieu", label: "Giới thiệu" },
-  { href: "/ho-tro", label: "Hỗ trợ" },
   { href: "/ve-cua-toi", label: "Vé của tôi" },
+  { href: "/ho-tro", label: "Hỗ trợ" },
+  { href: "/gioi-thieu", label: "Giới thiệu" },
 ];
 
 export default function PublicNav() {

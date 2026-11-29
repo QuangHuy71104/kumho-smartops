@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { customerReturn } from "../lib/supabase/customer-return.ts";
+import { bookingSearchHref, nearbyTravelDates, resolveBookingSearch } from "../app/dat-ve/_lib/booking-search.ts";
 
 const read = (path) => readFile(path, "utf8");
 
@@ -16,6 +17,21 @@ test("KumhoGo customer website exposes trip search, seat selection and a persist
   assert.match(client, /Thêm vào giỏ vé/);
   assert.match(client, /Đăng nhập Google để đặt vé/);
   assert.match(client, /\/api\/customer\/orders/);
+});
+
+test("booking search accepts catalog routes and real dates from shareable URLs", () => {
+  const today = "2026-11-29";
+  const catalog = {
+    routes: [{ id: "RT-SG-BMT" }, { id: "RT-SG-VT" }],
+    trips: [{ routeId: "RT-SG-BMT", date: "2026-12-02" }],
+  };
+  const selected = resolveBookingSearch(catalog, "RT-SG-VT", "2026-12-01", today);
+  assert.deepEqual(selected, { routeId: "RT-SG-VT", date: "2026-12-01" });
+  assert.equal(bookingSearchHref(selected), "/dat-ve?tuyen=RT-SG-VT&ngay=2026-12-01");
+  for (const date of ["2026-02-30", "2026-13-01", "2026-11-28", ["2026-12-01"]]) {
+    assert.deepEqual(resolveBookingSearch(catalog, "unknown", date, today), { routeId: "RT-SG-BMT", date: "2026-12-02" });
+  }
+  assert.deepEqual(nearbyTravelDates("2026-12-01", today).map(({ date }) => date), [today, "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03"]);
 });
 
 test("customer checkout authenticates server-side and revalidates seats in one transaction", async () => {
@@ -55,6 +71,9 @@ test("Google customers and issued manager credentials use separate sign-in route
   assert.equal(customerReturn("/#ho-tro"), "/ho-tro");
   assert.equal(customerReturn("/ho-tro"), "/ho-tro");
   assert.equal(customerReturn("/ve-cua-toi"), "/ve-cua-toi");
+  const itinerary = "/dat-ve?tuyen=RT-SG-BMT&ngay=2026-12-01#gio-ve";
+  assert.equal(customerReturn(itinerary), itinerary);
+  assert.equal(customerReturn(itinerary.replace("#gio-ve", "&next=//invalid.test#gio-ve")), "/");
   assert.equal(customerReturn("//invalid.test"), "/");
   assert.equal(customerReturn("/quan-tri"), "/");
 });

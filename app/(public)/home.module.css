@@ -1,0 +1,138 @@
+.hero,
+.aboutHero {
+  background: #f7f0ed;
+  border-bottom: 1px solid var(--stroke);
+}
+
+.heroInner {
+  display: grid;
+  grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr);
+  align-items: center;
+  gap: clamp(26px, 4.5vw, 68px);
+  padding-block: clamp(32px, 5vw, 70px) clamp(76px, 7vw, 102px);
+}
+
+.heroCopy h1,
+.aboutCopy h1 {
+  margin: 0;
+  font-size: clamp(2.55rem, 4.65vw, 4.3rem);
+  line-height: 1.06;
+  letter-spacing: -.065em;
+  text-wrap: balance;
+}
+.heroCopy h1 em { display: block; color: var(--wine); font-style: normal; }
+
+.heroCopy > p:last-child,
+.aboutCopy > p:not(:first-child) {
+  max-width: 46ch;
+  margin: 18px 0 0;
+  color: var(--subtle);
+  font-size: clamp(.96rem, 1.55vw, 1.12rem);
+}
+
+.heroMedia {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  margin: 0;
+  aspect-ratio: 1.8;
+  border-radius: 20px;
+  background: #ddd0c6;
+}
+
+.heroMedia img { object-fit: cover; }
+.heroMedia figcaption { position: absolute; right: 12px; bottom: 12px; border-radius: 6px; padding: 4px 8px; background: #261d20e6; color: white; font-size: .76rem; }
+
+.searchSection { position: relative; margin-top: -43px; }
+
+.searchForm,
+.searchFallback {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(150px, .65fr) auto;
+  align-items: end;
+  gap: 14px;
+  min-height: 100px;
+  border: 1px solid var(--stroke);
+  border-radius: 16px;
+  padding: 17px 20px;
+  background: var(--card);
+  box-shadow: 0 9px 22px #2d1d2010;
+}
+
+.searchFallback { grid-template-columns: 1fr auto; align-items: center; color: var(--subtle); }
+.searchFallback p { margin: 0; }
+.searchField { display: grid; gap: 5px; min-width: 0; color: var(--subtle); font-size: .82rem; font-weight: 700; }
+.searchField :is(select, input) { min-width: 0; width: 100%; min-height: 48px; border: 1px solid var(--stroke); border-radius: 9px; padding: 8px 11px; background: var(--card); color: var(--brown); font-size: .95rem; font-weight: 600; }
+.searchField select { cursor: pointer; text-overflow: ellipsis; }
+.searchButton { width: 100%; min-height: 48px; padding-inline: 24px; }
+.searchNote { margin: 12px 0 0; color: var(--subtle); font-size: .86rem; }
+.searchNote a { margin-left: 4px; color: var(--wine); text-decoration: underline; text-underline-offset: .18em; }
+
+.featured,
+.services { margin-top: clamp(34px, 5vw, 66px); }
+.sectionHeading h2 { margin: 0; font-size: clamp(1.55rem, 3vw, 2.15rem); letter-spacing: -.045em; }
+.sectionHeading p { margin: 6px 0 0; color: var(--subtle); }
+
+.featuredRoute {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: clamp(14px, 3vw, 32px);
+  align-items: center;
+  margin-top: 18px;
+  border: 1px solid var(--stroke);
+  border-radius: 14px;
+  padding: clamp(17px, 3.5vw, 34px);
+  background: var(--card);
+}
+
+.featuredRoute:hover,
+.quickLinks a:hover { border-color: var(--wine); }
+.routeStops { display: grid; grid-template-columns: auto minmax(28px, 94px) auto; width: fit-content; align-items: center; gap: clamp(10px, 2.5vw, 26px); font-size: clamp(1.12rem, 3vw, 1.85rem); font-weight: 800; letter-spacing: -.045em; }
+.routeLine { position: relative; display: block; height: 1px; margin-inline: 4px; background: var(--wine); }
+.routeLine::before, .routeLine::after { position: absolute; width: 7px; height: 7px; top: 50%; border: 1px solid var(--wine); border-radius: 50%; background: var(--card); content: ""; }
+.routeLine::before { left: 0; transform: translate(-50%, -50%); }
+.routeLine::after { right: 0; transform: translate(50%, -50%); }
+.routeAction { color: var(--wine); font-size: .88rem; font-weight: 800; }
+
+.quickLinks,
+.serviceCards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+.quickLinks a { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 17px 19px; border: 1px solid var(--stroke); border-radius: 12px; background: var(--card); }
+.quickLinks strong { font-size: 1rem; }
+.quickLinks span:nth-child(2) { grid-column: 1; font-size: .86rem; color: var(--subtle); }
+.quickLinks span:last-child { grid-row: 1 / 3; grid-column: 2; align-self: center; color: var(--wine); font-weight: 800; }
+
+.aboutGrid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); align-items: center; gap: clamp(22px, 5vw, 75px); padding-block: clamp(32px, 6vw, 82px); }
+.aboutCopy h1 { max-width: 14ch; }
+.aboutCopy > a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 12px; gap: 5px; }
+.aboutFacts { border: 1px solid var(--stroke); border-radius: 16px; padding: clamp(20px, 3vw, 30px); background: var(--card); }
+.aboutFacts h2 { margin: 0; font-size: 1.18rem; }
+.aboutFacts dl { display: grid; margin: 12px 0 8px; }
+.aboutFacts dl > div { display: grid; grid-template-columns: minmax(114px, .8fr) minmax(0, 1.2fr); gap: 12px; border-bottom: 1px solid var(--stroke); padding-block: 12px; }
+.aboutFacts dt { color: var(--subtle); font-size: .87rem; }
+.aboutFacts dd { margin: 0; font-size: .9rem; font-weight: 700; }
+.aboutFacts > a { display: inline-flex; align-items: center; min-height: 44px; gap: 5px; }
+.serviceCards { margin-top: 20px; }
+.serviceCards article { display: grid; grid-template-rows: auto 1fr auto; gap: 8px; border: 1px solid var(--stroke); border-radius: 14px; padding: clamp(17px, 3vw, 28px); background: var(--card); }
+.serviceCards h3 { margin: 0; font-size: 1.12rem; }
+.serviceCards p { margin: 0; color: var(--subtle); }
+.serviceCards a { display: inline-flex; align-items: center; width: fit-content; min-height: 44px; gap: 5px; color: var(--wine); font-size: .88rem; font-weight: 700; }
+.serviceCards a:hover, .featuredRoute:hover .routeAction { text-decoration: underline; text-underline-offset: .2em; }
+
+@media (max-width: 760px) {
+  .heroInner, .aboutGrid { grid-template-columns: 1fr; }
+  .heroInner { gap: 20px; padding-bottom: 66px; }
+  .heroCopy h1 { max-width: 18ch; font-size: clamp(2.35rem, 8vw, 3.7rem); }
+  .heroCopy > p:last-child { margin-top: 11px; }
+  .heroMedia { aspect-ratio: 2.25; border-radius: 14px; }
+  .searchSection { margin-top: -42px; }
+  .searchForm { grid-template-columns: minmax(0, 1fr) minmax(140px, .8fr); padding: 14px; }
+  .quickLinks, .serviceCards { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 500px) {
+  .heroInner { gap: 16px; }
+  .heroMedia { aspect-ratio: 2.5; }
+  .searchForm, .searchFallback { grid-template-columns: 1fr; gap: 10px; }
+  .searchFallback { justify-items: start; }
+  .featuredRoute { grid-template-columns: 1fr; }
+}

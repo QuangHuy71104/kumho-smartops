@@ -2,9 +2,10 @@
 
 import { useState, type FormEvent } from "react";
 import styles from "../public.module.css";
+import page from "../secondary.module.css";
 
 export default function SupportRequestForm() {
-  const [message, setMessage] = useState("");
+  const [feedback, setFeedback] = useState<{ text: string; success: boolean } | null>(null);
   const [sending, setSending] = useState(false);
 
   async function submitSupport(event: FormEvent<HTMLFormElement>) {
@@ -12,7 +13,7 @@ export default function SupportRequestForm() {
     const form = event.currentTarget;
     const fields = new FormData(form);
     setSending(true);
-    setMessage("");
+    setFeedback(null);
     try {
       const response = await fetch("/api/customer/support", {
         method: "POST",
@@ -22,18 +23,18 @@ export default function SupportRequestForm() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.detail ?? "Không thể gửi yêu cầu.");
       form.reset();
-      setMessage(`Đã gửi yêu cầu #${result.id}.`);
+      setFeedback({ text: `Đã gửi yêu cầu #${result.id}.`, success: true });
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Không thể gửi yêu cầu.");
+      setFeedback({ text: error instanceof Error ? error.message : "Không thể gửi yêu cầu.", success: false });
     } finally {
       setSending(false);
     }
   }
 
-  return <form className={styles.form} onSubmit={submitSupport}>
-    <label>Chủ đề<input name="subject" required minLength={3} maxLength={120} /></label>
-    <label>Nội dung<textarea name="message" required minLength={10} maxLength={2000} rows={4} /></label>
+  return <form className={page.form} aria-busy={sending} onSubmit={submitSupport}>
+    <label>Chủ đề<input name="subject" required minLength={3} maxLength={120} placeholder="Ví dụ: Hỏi về trạng thái đơn vé" /></label>
+    <label>Nội dung<textarea name="message" required minLength={10} maxLength={2000} rows={4} placeholder="Ghi mã đơn và nội dung cần hỗ trợ" /></label>
     <button className={styles.primary} type="submit" disabled={sending}>{sending ? "Đang gửi…" : "Gửi yêu cầu"}</button>
-    {message ? <p role="status">{message}</p> : null}
+    {feedback ? <p className={page.feedback} data-success={feedback.success} role={feedback.success ? "status" : "alert"}>{feedback.text}</p> : null}
   </form>;
 }
