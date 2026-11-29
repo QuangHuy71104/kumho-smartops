@@ -4,6 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { AppUser } from "../../lib/supabase/server.ts";
+import { customerLoginHref } from "../../lib/supabase/customer-return.ts";
+import { kumhoSamco } from "../../content/kumho-samco";
+import GoogleMark from "../(public)/_components/GoogleMark";
+import publicStyles from "../(public)/public.module.css";
 import {
   DEFAULT_TRAVEL_DATE,
   formatDemoPrice,
@@ -13,7 +17,6 @@ import {
   type TicketTrip,
 } from "../ve-xe/_lib/ticket-data.ts";
 import styles from "./customer-booking.module.css";
-import CustomerAccount from "./CustomerAccount";
 
 type CartItem = { tripId: string; seats: string[] };
 type Props = {
@@ -37,17 +40,6 @@ function decodeCart(value: unknown): CartItem[] {
   }).slice(0, 5);
 }
 
-function GoogleMark() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="#4285F4" d="M21.8 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.5a4.7 4.7 0 0 1-2 3.1v2.6h3.2c1.9-1.8 3.1-4.4 3.1-7.6Z" />
-      <path fill="#34A853" d="M12 22c2.7 0 5-.9 6.7-2.4l-3.2-2.6c-.9.6-2 1-3.5 1a5.9 5.9 0 0 1-5.5-4.1H3.2v2.6A10 10 0 0 0 12 22Z" />
-      <path fill="#FBBC05" d="M6.5 13.9A6 6 0 0 1 6.2 12c0-.7.1-1.3.3-1.9V7.5H3.2A10 10 0 0 0 2 12c0 1.6.4 3.1 1.2 4.5l3.3-2.6Z" />
-      <path fill="#EA4335" d="M12 6c1.6 0 3 .5 4.1 1.6l3-3A10 10 0 0 0 3.2 7.5l3.3 2.6A5.9 5.9 0 0 1 12 6Z" />
-    </svg>
-  );
-}
-
 export default function CustomerBookingSite({ user, authConfigured, catalog, catalogState }: Props) {
   const router = useRouter();
   const { routes: ticketRoutes, trips: ticketTrips } = catalog;
@@ -57,7 +49,6 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
   const [routeId, setRouteId] = useState(defaultRoute);
   const [travelDate, setTravelDate] = useState(defaultDate);
   const [search, setSearch] = useState({ routeId: defaultRoute, date: defaultDate });
-  const [orderVersion, setOrderVersion] = useState(0);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [selectedTrip, setSelectedTrip] = useState<TicketTrip | null>(null);
@@ -126,7 +117,6 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
       const payload = await response.json() as { order?: { id: string }; detail?: string };
       if (!response.ok || !payload.order) throw new Error(payload.detail ?? "Không thể giữ chỗ lúc này.");
       setCart([]);
-      setOrderVersion((version) => version + 1);
       setCheckoutState("success");
       setMessage(`Đặt vé thành công. Mã đơn của bạn là ${payload.order.id}.`);
     } catch (error) {
@@ -139,118 +129,93 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
 
   const selectedSeatInventory = selectedTrip ? seatsFor(selectedTrip) : [];
   const selectedRoute = ticketRoutes.find((route) => route.id === selectedTrip?.routeId);
+  const cartFull = cart.length >= 5 && !cart.some((item) => item.tripId === selectedTrip?.id);
 
   return (
-    <div className={styles.site}>
-      <header className={styles.header}>
-        <Link className={styles.brand} href="/#tim-chuyen" aria-label="KumhoGo - Trang đặt vé">
-          <span className={styles.brandMark}>K</span>
-          <span><strong>KumhoGo</strong><small>Đi đúng chuyến · Trọn hành trình</small></span>
-        </Link>
-        <nav aria-label="Điều hướng website khách hàng">
-          <a href="#tim-chuyen">Tìm chuyến</a><a href="#gioi-thieu">Giới thiệu</a><a href="#ho-tro">Hỗ trợ</a>
-          {user ? <a href="#ve-cua-toi">Vé của tôi</a> : null}
-        </nav>
-        <div className={styles.headerActions}>
-          <a className={styles.adminLink} href="/quan-tri/dang-nhap">Dành cho nhà xe</a>
-          {user ? (
-            <div className={styles.userMenu}>
-              <span>{user.displayName.slice(0, 1).toUpperCase()}</span><strong>{user.displayName}</strong>
-              <form action="/auth/customer/signout" method="post"><button type="submit">Đăng xuất</button></form>
-            </div>
-          ) : <a className={styles.loginButton} href="/dat-ve/dang-nhap"><GoogleMark /> Đăng nhập</a>}
-          <a className={styles.cartButton} href="#gio-ve" aria-label={`Giỏ vé có ${cartCount} vé`}>
-            <span aria-hidden="true">▣</span> Giỏ vé <b>{cartCount}</b>
-          </a>
-        </div>
-      </header>
+    <div className={publicStyles.frame}>
+      <section className={publicStyles.pageIntro}>
+        <p className={publicStyles.eyebrow}>Đặt vé KumhoGo</p>
+        <h1>Tìm chuyến xe</h1>
+        <p>Chọn tuyến, ngày đi và ghế còn trống.</p>
+      </section>
+      <div className={styles.catalogNotice}>
+        <p>Lịch và giá trên KumhoGo thuộc hệ thống mô phỏng.</p>
+        <a href={kumhoSamco.featuredRouteUrl}>Xem lịch từ nhà xe ↗</a>
+      </div>
+      <form className={styles.searchCard} onSubmit={(event) => { event.preventDefault(); setSearch({ routeId, date: travelDate }); }}>
+        <label><span>Tuyến đường</span><select required value={routeId} onChange={(event) => setRouteId(event.target.value)}>
+          {!ticketRoutes.length ? <option value="">Chưa có tuyến</option> : null}
+          {ticketRoutes.map((route) => <option key={route.id} value={route.id}>{route.origin} → {route.destination}</option>)}
+        </select></label>
+        <label><span>Ngày khởi hành</span><input type="date" required value={travelDate} onChange={(event) => setTravelDate(event.target.value)} /></label>
+        <button className={publicStyles.primary} type="submit" disabled={!ticketRoutes.length}>Tìm chuyến xe <span aria-hidden="true">→</span></button>
+      </form>
 
-      <main>
-        <section className={styles.hero} id="tim-chuyen">
-          <div className={styles.heroGlow} aria-hidden="true" />
-          <div className={styles.heroCopy}>
-            <h1>Đi xa thật nhẹ,<br /><em>đặt vé thật nhanh.</em></h1>
-            <p>Chọn chuyến, chọn ghế và quản lý hành trình trong một trải nghiệm duy nhất.</p>
+      <section className={styles.contentGrid}>
+        <div className={styles.results}>
+          <div className={styles.sectionHeading}>
+            <div><h2>{results.length} chuyến phù hợp</h2><p>{formatTravelDate(search.date)}</p></div>
+            {cartCount ? <a className={publicStyles.textLink} href="#gio-ve">Giỏ vé ({cartCount}) ↓</a> : null}
+            {catalogState === "unavailable" ? <p role="status">Lịch chuyến tạm thời không tải được.</p> : null}
           </div>
-          <div className={styles.routeArt} aria-hidden="true">
-            <div className={styles.sun} /><div className={styles.road} /><div className={styles.bus}>KUMHO<span>GO</span></div>
-          </div>
-          <form className={styles.searchCard} onSubmit={(event) => { event.preventDefault(); setSearch({ routeId, date: travelDate }); }}>
-            <label><span>Tuyến đường</span><select value={routeId} onChange={(event) => setRouteId(event.target.value)}>{ticketRoutes.map((route) => <option key={route.id} value={route.id}>{route.origin} → {route.destination}</option>)}</select></label>
-            <label><span>Ngày khởi hành</span><input type="date" required value={travelDate} onChange={(event) => setTravelDate(event.target.value)} /></label>
-            <button type="submit">Tìm chuyến xe</button>
-          </form>
-        </section>
-
-        <section className={styles.contentGrid}>
-          <div className={styles.results}>
-            <div className={styles.sectionHeading}>
-              <div><span>CHUYẾN PHÙ HỢP</span><h2>{results.length} chuyến đang mở bán</h2><p>{formatTravelDate(search.date)}</p></div>
-              {catalogState !== "connected" ? <p role="status">{catalogState === "sample" ? "Dữ liệu minh họa. Chưa mở đặt vé." : "Lịch chuyến tạm thời không tải được."}</p> : null}
-            </div>
-            {results.length ? results.map((trip) => {
-              const route = ticketRoutes.find((entry) => entry.id === trip.routeId);
-              if (!route) return null;
-              const available = trip.capacity - trip.reservedSeats.length;
-              const inCart = cart.find((item) => item.tripId === trip.id)?.seats.length ?? 0;
-              return (
-                <article className={styles.tripCard} key={trip.id}>
-                  <div className={styles.tripRibbon}>{trip.serviceClass}</div>
-                  <div className={styles.timeBlock}><strong>{trip.departure}</strong><span>{route.origin}</span></div>
-                  <div className={styles.journey}><span>{route.duration}</span><div><i /><b /><i /></div><small>Chạy thẳng</small></div>
-                  <div className={styles.timeBlock}><strong>{trip.arrival}</strong><span>{route.destination}</span></div>
-                  <div className={styles.tripMeta}><span>◫ {trip.vehicle}</span><span>⌁ {trip.serviceClass}</span><span>✓ Còn {available} ghế</span></div>
-                  <div className={styles.priceBlock}><small>Từ</small><strong>{formatDemoPrice(trip.price)}</strong><span>/ vé</span><button type="button" onClick={() => openSeats(trip)}>{inCart ? `Đã chọn ${inCart} ghế` : "Chọn ghế"}</button></div>
-                </article>
-              );
-            }) : <div className={styles.empty}>Chưa có chuyến phù hợp trong ngày đã chọn.</div>}
-          </div>
-
-          <aside className={styles.cartPanel} id="gio-ve">
-            <div className={styles.cartTitle}><span>Giỏ vé của bạn</span><b>{cartCount} vé</b></div>
-            {cartDetails.length ? <div className={styles.cartItems}>{cartDetails.map((item) => (
-              <article key={item.tripId}>
-                <button type="button" aria-label="Xóa chuyến khỏi giỏ" onClick={() => setCart((current) => current.filter((entry) => entry.tripId !== item.tripId))}>×</button>
-                <span>{item.route.origin} → {item.route.destination}</span>
-                <strong>{item.trip.departure} · {formatTravelDate(item.trip.date)}</strong>
-                <small>Ghế {item.seats.join(", ")} · {formatDemoPrice(item.total)}</small>
+          {results.length ? results.map((trip) => {
+            const route = ticketRoutes.find((entry) => entry.id === trip.routeId);
+            if (!route) return null;
+            const available = trip.capacity - trip.reservedSeats.length;
+            const inCart = cart.find((item) => item.tripId === trip.id)?.seats.length ?? 0;
+            return (
+              <article className={styles.tripCard} key={trip.id}>
+                <div className={styles.tripRibbon}>{trip.vehicle} <span>·</span> {trip.serviceClass}</div>
+                <div className={styles.timeBlock}><strong>{trip.departure}</strong><span>{route.origin}</span></div>
+                <div className={styles.journey}><span>{route.duration}</span><i aria-hidden="true" /></div>
+                <div className={styles.timeBlock}><strong>{trip.arrival}</strong><span>{route.destination}</span></div>
+                <div className={styles.tripMeta}>Còn {Math.max(0, available)} ghế</div>
+                <div className={styles.priceBlock}><strong>{formatDemoPrice(trip.price)}</strong><button type="button" disabled={available < 1} onClick={() => openSeats(trip)}>{inCart ? `Đã chọn ${inCart} ghế` : "Chọn ghế"}</button></div>
               </article>
-            ))}</div> : <div className={styles.cartEmpty}><span>▣</span><strong>Giỏ vé đang trống</strong><p>Chọn một chuyến xe và ghế ngồi phù hợp để bắt đầu.</p></div>}
+            );
+          }) : <div className={styles.empty}>Chưa có chuyến phù hợp trong ngày đã chọn.</div>}
+        </div>
 
-            {cartDetails.length ? (
-              <div className={styles.checkout}>
-                <label>Họ và tên<input value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="Nguyễn Văn A" /></label>
-                <label>Số điện thoại<input value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} inputMode="tel" placeholder="0901 234 567" /></label>
+        <aside className={styles.cartPanel} id="gio-ve">
+          <div className={styles.cartTitle}><h2>Giỏ vé</h2><b>{cartCount} vé</b></div>
+          {cartDetails.length ? <div className={styles.cartItems}>{cartDetails.map((item) => (
+            <article key={item.tripId}>
+              <button type="button" aria-label="Xóa chuyến khỏi giỏ" onClick={() => setCart((current) => current.filter((entry) => entry.tripId !== item.tripId))}>×</button>
+              <span>{item.route.origin} → {item.route.destination}</span>
+              <strong>{item.trip.departure} · {formatTravelDate(item.trip.date)}</strong>
+              <small>Ghế {item.seats.join(", ")} · {formatDemoPrice(item.total)}</small>
+            </article>
+          ))}</div> : <div className={styles.cartEmpty}><strong>Giỏ vé đang trống</strong><p>Chọn chuyến và thêm ghế vào giỏ.</p></div>}
+
+          {cartDetails.length ? (
+            <div className={styles.checkout}>
+              {canBook && user ? <>
+                <label>Họ và tên<input autoComplete="name" maxLength={100} value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="Nguyễn Văn A" /></label>
+                <label>Số điện thoại<input type="tel" autoComplete="tel" maxLength={32} value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} placeholder="0901 234 567" /></label>
                 <label>Phương thức dự kiến<select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)}><option>Chưa chọn</option><option>Chuyển khoản</option><option>Thẻ ngân hàng</option><option>Ví điện tử</option><option>Tiền mặt</option></select></label>
-                <div className={styles.total}><span>Tổng thanh toán</span><strong>{formatDemoPrice(cartTotal)}</strong></div>
-                {canBook && user ? <button className={styles.checkoutButton} type="button" disabled={checkoutState === "submitting" || customerName.trim().length < 2 || (customerPhone.match(/\d/g)?.length ?? 0) < 7} onClick={checkout}>{checkoutState === "submitting" ? "Đang giữ ghế..." : "Xác nhận đặt vé"}</button>
-                  : canBook ? <a className={styles.googleCheckout} href="/auth/customer/google?next=%2F%23gio-ve"><GoogleMark /> Đăng nhập Google để đặt vé</a> : <p>Đặt vé trực tuyến hiện chưa khả dụng.</p>}
-                <small className={styles.secure}>Đơn mới ở trạng thái chờ thanh toán.</small>
-              </div>
-            ) : null}
-            {message ? <p className={checkoutState === "success" ? styles.success : styles.error} role="status">{message}</p> : null}
-          </aside>
-        </section>
+              </> : null}
+              <div className={styles.total}><span>Tạm tính</span><strong>{formatDemoPrice(cartTotal)}</strong></div>
+              {canBook && user ? <button className={styles.checkoutButton} type="button" disabled={checkoutState === "submitting" || customerName.trim().length < 2 || (customerPhone.match(/\d/g)?.length ?? 0) < 7} onClick={checkout}>{checkoutState === "submitting" ? "Đang giữ ghế..." : "Xác nhận đặt vé"}</button>
+                : canBook ? <Link className={styles.googleCheckout} href={customerLoginHref("/dat-ve#gio-ve")}><GoogleMark /> Đăng nhập Google để đặt vé</Link> : <p>Đặt vé trực tuyến hiện chưa khả dụng.</p>}
+              {canBook && user ? <small className={styles.secure}>Đơn mới ở trạng thái chờ thanh toán.</small> : null}
+            </div>
+          ) : null}
+          {message ? <p className={checkoutState === "success" ? styles.success : styles.error} role="status">{message}</p> : null}
+          {checkoutState === "success" ? <Link className={styles.orderLink} href="/ve-cua-toi">Xem vé của tôi →</Link> : null}
+        </aside>
+      </section>
 
-        <section className={styles.publicSection} id="gioi-thieu">
-          <h2>Giới thiệu Kumho Samco Buslines</h2>
-          <p>Thành lập năm 2007, Kumho Samco Buslines hoạt động trong lĩnh vực vận tải hành khách liên tỉnh, vận chuyển hàng hóa và cho thuê xe theo hợp đồng.</p>
-        </section>
-        <CustomerAccount user={user} orderVersion={orderVersion} available={canBook} />
-      </main>
-
-      <footer className={styles.footer}><div><strong>KumhoGo</strong><p>Dự án mô phỏng đặt vé và điều hành vận tải.</p></div><a href="/quan-tri/dang-nhap">Đăng nhập quản lý</a></footer>
-
-      <dialog className={styles.seatDialog} ref={seatDialog} onClose={() => setSelectedSeats([])}>
+      <dialog className={styles.seatDialog} aria-labelledby="seat-dialog-title" ref={seatDialog} onClose={() => setSelectedSeats([])}>
         {selectedTrip ? <div className={styles.seatDialogInner}>
-          <div className={styles.dialogHeader}><div><span>CHỌN GHẾ</span><h2>{selectedTrip.departure} · {selectedRoute?.origin}</h2><p>{formatTravelDate(selectedTrip.date)} · {selectedTrip.vehicle}</p></div><button type="button" aria-label="Đóng" onClick={() => seatDialog.current?.close()}>×</button></div>
+          <div className={styles.dialogHeader}><div><h2 id="seat-dialog-title">Chọn ghế</h2><p>{selectedTrip.departure} · {selectedRoute?.origin} · {formatTravelDate(selectedTrip.date)}</p></div><button type="button" aria-label="Đóng" onClick={() => seatDialog.current?.close()}>×</button></div>
           <div className={styles.seatLegend}><span><i className={styles.availableSeat} /> Còn trống</span><span><i className={styles.selectedSeat} /> Đang chọn</span><span><i className={styles.unavailableSeat} /> Đã đặt</span></div>
           <div className={styles.seatMap}><div className={styles.driver}>Vô lăng</div>{Array.from({ length: Math.ceil(selectedSeatInventory.length / 4) }, (_, row) => <div className={styles.seatRow} key={row}>{selectedSeatInventory.slice(row * 4, row * 4 + 4).map((seat) => {
             const unavailable = seat.reserved;
             const selected = selectedSeats.includes(seat.code);
-            return <button type="button" key={seat.code} disabled={unavailable} className={selected ? styles.seatSelected : unavailable ? styles.seatUnavailable : ""} onClick={() => toggleSeat(seat.code, unavailable)}>{seat.code}</button>;
+            return <button type="button" key={seat.code} disabled={unavailable} aria-pressed={selected} className={selected ? styles.seatSelected : ""} onClick={() => toggleSeat(seat.code, unavailable)}>{seat.code}</button>;
           })}</div>)}</div>
-          <div className={styles.dialogFooter}><div><span>{selectedSeats.length} ghế</span><strong>{formatDemoPrice(selectedSeats.length * selectedTrip.price)}</strong></div><button type="button" disabled={!selectedSeats.length} onClick={addSelectedSeats}>Thêm vào giỏ vé</button></div>
+          {cartFull ? <p className={styles.error}>Giỏ vé chứa tối đa 5 chuyến. Hãy xóa một chuyến để thêm chuyến mới.</p> : null}
+          <div className={styles.dialogFooter}><div><span>{selectedSeats.length} ghế</span><strong>{formatDemoPrice(selectedSeats.length * selectedTrip.price)}</strong></div><button type="button" disabled={!selectedSeats.length || cartFull} onClick={addSelectedSeats}>Thêm vào giỏ vé</button></div>
         </div> : null}
       </dialog>
     </div>

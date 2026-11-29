@@ -7,7 +7,7 @@ const read = (path) => readFile(path, "utf8");
 
 test("KumhoGo customer website exposes trip search, seat selection and a persistent cart", async () => {
   const [page, client] = await Promise.all([
-    read("app/page.tsx"),
+    read("app/(public)/dat-ve/page.tsx"),
     read("app/dat-ve/CustomerBookingSite.tsx"),
   ]);
   assert.match(page, /KumhoGo/);
@@ -51,8 +51,10 @@ test("Google customers and issued manager credentials use separate sign-in route
   assert.match(admin, /profileRole\(data\.user\) !== "manager"/);
   assert.match(shell, /appUser\?\.role !== "manager"/);
   assert.match(shell, /quan-tri\/dang-nhap/);
-  assert.equal(customerReturn("/#gio-ve"), "/#gio-ve");
-  assert.equal(customerReturn("/#ho-tro"), "/#ho-tro");
+  assert.equal(customerReturn("/#gio-ve"), "/dat-ve#gio-ve");
+  assert.equal(customerReturn("/#ho-tro"), "/ho-tro");
+  assert.equal(customerReturn("/ho-tro"), "/ho-tro");
+  assert.equal(customerReturn("/ve-cua-toi"), "/ve-cua-toi");
   assert.equal(customerReturn("//invalid.test"), "/");
   assert.equal(customerReturn("/quan-tri"), "/");
 });
