@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { kumhoSamco } from "../../content/kumho-samco";
 import { operatingDate } from "../_lib/operating-time";
+import { BOOKING_CUTOFF_MINUTES, tripSaleState } from "../_lib/ticket-sale";
 import { publicBookingProps } from "../dat-ve/_lib/public-booking";
 import BookingRouteFields from "../dat-ve/_components/BookingRouteFields";
 import shared from "./public.module.css";
@@ -16,10 +17,10 @@ export const metadata: Metadata = {
 };
 
 async function QuickTripSearch() {
-  const { catalog } = await publicBookingProps();
+  const { catalog, serverTime } = await publicBookingProps();
   const route = catalog.routes.find(({ id }) => id === "RT-SG-BMT") ?? catalog.routes[0];
-  const today = operatingDate();
-  const firstTrip = catalog.trips.find((trip) => trip.routeId === route?.id && trip.date >= today);
+  const today = operatingDate(new Date(serverTime));
+  const firstTrip = catalog.trips.find((trip) => trip.routeId === route?.id && tripSaleState(trip, serverTime) === "open");
 
   if (!route) return <div className={styles.searchFallback}>
     <p>Danh sách tuyến đang tạm thời không khả dụng.</p>
@@ -55,7 +56,7 @@ export default function HomePage() {
       <Suspense fallback={<div className={styles.searchFallback} role="status">Đang tải tuyến xe…</div>}>
         <QuickTripSearch />
       </Suspense>
-      <p className={styles.searchNote}>Lịch và giá trên KumhoGo là dữ liệu mô phỏng. <a href={kumhoSamco.featuredRouteUrl}>Xem lịch nhà xe công bố <span aria-hidden="true">↗</span></a></p>
+      <p className={styles.searchNote}>Đặt vé chậm nhất {BOOKING_CUTOFF_MINUTES} phút trước giờ khởi hành.</p>
     </section>
 
     <section className={`${shared.frame} ${styles.featured}`} aria-labelledby="featured-route">

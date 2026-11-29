@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default async function CustomerBookingPage({ searchParams }: { searchParams: Promise<{ tuyen?: string | string[]; ngay?: string | string[] }> }) {
   const [bookingData, query] = await Promise.all([publicBookingProps(), searchParams]);
-  const today = operatingDate();
+  const today = operatingDate(new Date(bookingData.serverTime));
   const search = resolveBookingSearch(bookingData.catalog, query.tuyen, query.ngay, today);
   return <CustomerBookingSite {...bookingData} search={search} today={today} />;
 }

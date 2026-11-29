@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { customerReturn } from "../lib/supabase/customer-return.ts";
 import { bookingSearchHref, nearbyTravelDates, resolveBookingSearch } from "../app/dat-ve/_lib/booking-search.ts";
+import { BOOKING_CUTOFF_MS, tripDepartureAt, tripSaleState } from "../app/_lib/ticket-sale.ts";
+import { buildTicketTrips } from "../app/ve-xe/_lib/ticket-data.ts";
 
 const read = (path) => readFile(path, "utf8");
 
@@ -32,6 +34,21 @@ test("booking search accepts catalog routes and real dates from shareable URLs",
     assert.deepEqual(resolveBookingSearch(catalog, "unknown", date, today), { routeId: "RT-SG-BMT", date: "2026-12-02" });
   }
   assert.deepEqual(nearbyTravelDates("2026-12-01", today).map(({ date }) => date), [today, "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03"]);
+});
+
+test("daily trips roll forward and close exactly 30 minutes before departure in Vietnam", () => {
+  const trips = buildTicketTrips("2026-12-01");
+  const followingDays = buildTicketTrips("2026-12-02");
+  assert.equal(new Set(trips.map((trip) => trip.date)).size, 7);
+  assert.equal(new Set(trips.map((trip) => trip.id)).size, trips.length);
+  assert.equal(followingDays[0].id, trips.find((trip) => trip.date === "2026-12-02").id);
+  const afterMidnight = { date: "2026-12-01", departure: "00:10" };
+  const departure = tripDepartureAt(afterMidnight);
+  assert.equal(new Date(departure).toISOString(), "2026-11-30T17:10:00.000Z");
+  assert.equal(tripSaleState(afterMidnight, departure - BOOKING_CUTOFF_MS - 1), "open");
+  assert.equal(tripSaleState(afterMidnight, departure - BOOKING_CUTOFF_MS), "closed");
+  assert.equal(tripSaleState(afterMidnight, departure - 1), "closed");
+  assert.equal(tripSaleState(afterMidnight, departure), "departed");
 });
 
 test("customer checkout authenticates server-side and revalidates seats in one transaction", async () => {

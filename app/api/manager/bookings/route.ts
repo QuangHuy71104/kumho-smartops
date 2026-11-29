@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { tripSaleState } from "../../../_lib/ticket-sale.ts";
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from "../../../ve-xe/_lib/ticket-data.ts";
 import { bookingTransaction, cancelBooking, insertBooking, lockBookableTrips, priceBooking, recordBookingPayment } from "../../../../lib/server/db/passenger-bookings.ts";
 import { readBookings, readTicketCatalog } from "../../../../lib/server/db/relational-workspace-state.ts";
@@ -22,7 +23,9 @@ export async function GET() {
   try {
     await requireManager();
     const [catalog, bookings] = await Promise.all([readTicketCatalog(), readBookings()]);
-    return Response.json({ ...catalog, bookings }, { headers: { "cache-control": "no-store" } });
+    const now = Date.now();
+    const trips = catalog.trips.filter((trip) => tripSaleState(trip, now) === "open");
+    return Response.json({ ...catalog, trips, bookings }, { headers: { "cache-control": "no-store" } });
   } catch (error) {
     return errorProblemResponse(error);
   }

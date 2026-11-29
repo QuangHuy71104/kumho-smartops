@@ -12,6 +12,7 @@ export type TicketTrip = {
   routeId: string;
   date: string;
   departure: string;
+  departureAt?: number;
   arrival: string;
   vehicle: string;
   serviceClass: string;
@@ -82,11 +83,13 @@ const TRIP_TEMPLATES: TripTemplate[] = [
 
 export const TRAVEL_DATES = Array.from({ length: 7 }, (_, index) => addOperatingDays(DEFAULT_TRAVEL_DATE, index));
 
-export const ticketTrips: TicketTrip[] = TRAVEL_DATES.flatMap((date) => TRIP_TEMPLATES.map((template) => ({
-  ...template,
-  id: `TRP-${date.replaceAll("-", "").slice(2)}-${template.key}`,
-  date,
-})));
+export function buildTicketTrips(today = operatingDate()): TicketTrip[] {
+  return Array.from({ length: 7 }, (_, index) => addOperatingDays(today, index)).flatMap((date) =>
+    TRIP_TEMPLATES.map(({ key, ...template }) => ({ ...template, id: `TRP-${date.replaceAll("-", "").slice(2)}-${key}`, date })),
+  );
+}
+
+export const ticketTrips = buildTicketTrips(DEFAULT_TRAVEL_DATE);
 
 const FIXTURE_CUSTOMERS = [
   "Nguyễn Minh Anh",

@@ -7,6 +7,7 @@ import { decodeStoredDispatchTasks } from "../../../app/dieu-phoi/_lib/dispatch.
 import { decodeStoredOrders } from "../../../app/don-hang/_lib/orders.ts";
 import { decodeCreatedContractRequests } from "../../../app/hop-dong/_lib/contract-data.ts";
 import { decodePaidInvoiceIds } from "../../../app/tai-chinh/_lib/finance.ts";
+import { OPERATING_TIME_ZONE } from "../../../app/_lib/operating-time.ts";
 import type { WorkspaceStateKey } from "../../workspace-state.ts";
 import { getWorkspacePool } from "./workspace-pool.ts";
 
@@ -153,13 +154,43 @@ async function readDrivers(queryable: Queryable) {
   }));
 }
 
+async function ensureDailyTicketTrips(queryable: Queryable) {
+  await queryable.query(`
+    WITH clock AS (SELECT (clock_timestamp() AT TIME ZONE $1)::date AS today),
+    slots AS (
+      SELECT DISTINCT ON (trip.route_id, trip.departure_time) trip.*
+      FROM public.ticket_trips trip
+      JOIN public.ticket_routes route ON route.id = trip.route_id AND route.status = 'active'
+      WHERE trip.status <> 'cancelled'
+      ORDER BY trip.route_id, trip.departure_time, trip.service_date DESC, trip.id
+    )
+    INSERT INTO public.ticket_trips (
+      id, route_id, service_date, departure_time, arrival_time, vehicle_display, service_class,
+      pickup_point, dropoff_point, seat_capacity, ticket_price, status
+    )
+    SELECT 'TRP-' || to_char(clock.today + day_offset, 'YYMMDD') || '-' ||
+           upper(substr(md5(slots.route_id || ':' || slots.departure_time::text), 1, 10)),
+           slots.route_id, clock.today + day_offset, slots.departure_time, slots.arrival_time,
+           slots.vehicle_display, slots.service_class, slots.pickup_point, slots.dropoff_point,
+           slots.seat_capacity, slots.ticket_price, 'scheduled'
+      FROM slots CROSS JOIN clock CROSS JOIN generate_series(0, 6) AS days(day_offset)
+     WHERE clock.today + day_offset + slots.departure_time > clock_timestamp() AT TIME ZONE $1
+       AND NOT EXISTS (SELECT 1 FROM public.ticket_trips trip
+         WHERE trip.route_id = slots.route_id AND trip.departure_time = slots.departure_time
+           AND trip.service_date = clock.today + day_offset)
+     ORDER BY day_offset, slots.route_id, slots.departure_time
+    ON CONFLICT (route_id, service_date, departure_time) DO NOTHING`, [OPERATING_TIME_ZONE]);
+}
+
 export async function readTicketCatalog(queryable: Queryable = getWorkspacePool()) {
+  await ensureDailyTicketTrips(queryable);
   const [routeRows, tripRows, seatRows] = await Promise.all([
     rows(queryable, "SELECT * FROM public.ticket_routes WHERE status = 'active' ORDER BY id"),
-    rows(queryable, `SELECT * FROM public.ticket_trips
+    rows(queryable, `SELECT *, (extract(epoch FROM ((service_date + departure_time) AT TIME ZONE $1)) * 1000)::float8 AS departure_at
+      FROM public.ticket_trips
       WHERE status IN ('scheduled', 'boarding')
-        AND service_date + departure_time > now() AT TIME ZONE 'Asia/Ho_Chi_Minh'
-      ORDER BY service_date, departure_time, id`),
+        AND service_date + departure_time > clock_timestamp() AT TIME ZONE $1
+      ORDER BY service_date, departure_time, id`, [OPERATING_TIME_ZONE]),
     rows(queryable, "SELECT trip_id, seat_code FROM public.trip_reserved_seats ORDER BY trip_id, seat_code"),
   ]);
   return {
@@ -169,6 +200,7 @@ export async function readTicketCatalog(queryable: Queryable = getWorkspacePool(
       routeId: row.route_id,
       date: isoDate(row.service_date),
       departure: timeLabel(row.departure_time),
+      departureAt: Number(row.departure_at),
       arrival: timeLabel(row.arrival_time),
       vehicle: row.vehicle_display,
       serviceClass: row.service_class,

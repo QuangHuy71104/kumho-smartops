@@ -4,12 +4,15 @@ import { randomBytes } from "node:crypto";
 import type { PoolClient } from "pg";
 import { ApplicationError } from "../../../modules/shared/application/errors.ts";
 import type { BookingDetails } from "../../../app/ve-xe/_lib/ticket-data.ts";
+import { BOOKING_CUTOFF_MS, BOOKING_CUTOFF_MINUTES } from "../../../app/_lib/ticket-sale.ts";
+import { OPERATING_TIME_ZONE } from "../../../app/_lib/operating-time.ts";
 import { getWorkspacePool } from "./workspace-pool.ts";
 
 type Trip = {
   id: string;
   service_date: string;
   departure_time: string;
+  departure_at: number;
   seat_capacity: number;
   ticket_price: string;
   route_label: string;
@@ -37,17 +40,26 @@ export async function lockBookableTrips(client: PoolClient, tripIds: string[]) {
   const result = await client.query<Trip>(
     `SELECT trips.id, trips.service_date::text AS service_date,
             to_char(trips.departure_time, 'HH24:MI') AS departure_time,
+            (extract(epoch FROM ((trips.service_date + trips.departure_time) AT TIME ZONE $2)) * 1000)::float8 AS departure_at,
             trips.seat_capacity, trips.ticket_price,
             routes.origin || ' → ' || routes.destination AS route_label
        FROM public.ticket_trips AS trips
        JOIN public.ticket_routes AS routes ON routes.id = trips.route_id
       WHERE trips.id = ANY($1::varchar[]) AND routes.status = 'active'
         AND trips.status IN ('scheduled', 'boarding')
-        AND trips.service_date + trips.departure_time > now() AT TIME ZONE 'Asia/Ho_Chi_Minh'
       ORDER BY trips.id
       FOR UPDATE OF trips`,
-    [tripIds],
+    [tripIds, OPERATING_TIME_ZONE],
   );
+  // Measure time after acquiring locks, including any wait behind another booking.
+  if (result.rows.length) {
+    const { rows: [clock] } = await client.query<{ checked_at: number }>(
+      "SELECT (extract(epoch FROM clock_timestamp()) * 1000)::float8 AS checked_at",
+    );
+    if (result.rows.some((trip) => trip.departure_at - clock.checked_at <= BOOKING_CUTOFF_MS)) {
+      throw new ApplicationError("INVALID_TRANSITION", `Chuyến đã đóng đặt vé. Vui lòng đặt trước giờ khởi hành ít nhất ${BOOKING_CUTOFF_MINUTES} phút.`);
+    }
+  }
   return new Map(result.rows.map((trip) => [trip.id, trip]));
 }
 
