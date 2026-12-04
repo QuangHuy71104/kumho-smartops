@@ -13,6 +13,18 @@ function scheduledTrips(serverTime: number) {
   return { routes: ticketRoutes, trips: trips.filter((trip) => tripSaleState(trip, serverTime) !== "departed") };
 }
 
+function databaseFailureReason(error: unknown) {
+  if (!(error instanceof Error)) return "UNKNOWN";
+  const message = error.message.toLowerCase();
+  if (/tenant\s*(?:\/|or)\s*user.*not found/u.test(message)) return "POOLER_TENANT_NOT_FOUND";
+  if (message.includes("password authentication failed")) return "PASSWORD_AUTHENTICATION_FAILED";
+  if (message.includes("circuit breaker open")) return "POOLER_CIRCUIT_BREAKER_OPEN";
+  if (message.includes("max client connections reached")) return "POOLER_CONNECTION_LIMIT";
+  if (message.includes("failed to connect to database")) return "POOLER_UPSTREAM_CONNECTION_FAILED";
+  const code = "code" in error ? error.code : null;
+  return typeof code === "string" && /^[A-Z0-9_]{1,32}$/u.test(code) ? code : "UNKNOWN";
+}
+
 export async function publicBookingProps() {
   await connection();
   const userRequest = getCurrentAppUser().catch(() => null);
@@ -28,8 +40,7 @@ export async function publicBookingProps() {
     }
     console.warn("KumhoGo ticket catalog contains no active timetable.");
   } catch (error) {
-    const code = error && typeof error === "object" && "code" in error ? error.code : null;
-    console.warn("KumhoGo ticket catalog unavailable.", typeof code === "string" && /^[A-Z0-9_]{1,32}$/u.test(code) ? code : "UNKNOWN");
+    console.warn("KumhoGo ticket catalog unavailable.", databaseFailureReason(error));
   }
   const serverTime = Date.now();
   return { user: await userRequest, authConfigured, serverTime, catalog: scheduledTrips(serverTime), catalogState: "schedule-only" as const };
