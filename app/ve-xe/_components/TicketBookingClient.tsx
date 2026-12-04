@@ -2,6 +2,8 @@
 
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useDemoAccess } from "../../_components/access/DemoAccessProvider";
+import { SEAT_LAYOUTS, seatLayout } from "../_lib/seat-layout";
+import SeatDeckPicker from "./SeatDeckPicker";
 import {
   availableSeatCount,
   bookingForSeat,
@@ -71,8 +73,9 @@ export default function TicketBookingClient() {
   const activeSearch = search ?? { routeId: defaultRoute, date: ticketTrips[0]?.date ?? DEFAULT_TRAVEL_DATE };
   const matchingTrips = ticketTrips.filter((trip) => trip.routeId === activeSearch.routeId && trip.date === activeSearch.date);
   const selectedTrip = matchingTrips.find((trip) => trip.id === selectedTripId) ?? matchingTrips[0] ?? null;
+  const selectedLayout = seatLayout(selectedTrip?.seatLayout);
+  const selectedNoun = SEAT_LAYOUTS[selectedLayout].noun;
   const seats = selectedTrip ? seatsFor(selectedTrip) : [];
-  const seatRows = Array.from({ length: Math.ceil(seats.length / 4) }, (_, index) => seats.slice(index * 4, index * 4 + 4));
   const contactReady = bookingDetails.customerName.trim().length >= 2
     && (bookingDetails.customerPhone.match(/\d/g)?.length ?? 0) >= 7;
   const filteredBookings = useMemo(() => {
@@ -218,7 +221,7 @@ export default function TicketBookingClient() {
               <button className={selectedTrip?.id === trip.id ? styles.tripActive : styles.trip} aria-pressed={selectedTrip?.id === trip.id} key={trip.id} onClick={() => selectTrip(trip)} type="button">
                 <span className={styles.tripTime}><strong>{trip.departure}</strong><small>{trip.arrival}</small></span>
                 <span className={styles.tripRoute}><strong>{trip.vehicle}</strong><small>{trip.serviceClass} · {selectedRoute?.duration}</small></span>
-                <span className={styles.tripAvailability}><strong>{availableSeatCount(trip)} ghế</strong><small>{formatDemoPrice(trip.price)}</small></span>
+                <span className={styles.tripAvailability}><strong>{availableSeatCount(trip)} {SEAT_LAYOUTS[seatLayout(trip.seatLayout)].noun}</strong><small>{formatDemoPrice(trip.price)}</small></span>
               </button>
             ))}
             {matchingTrips.length === 0 ? <div className={styles.empty}><strong>Chưa có chuyến cho lựa chọn này</strong><p>Hãy thử ngày khác hoặc một tuyến khai thác khác.</p></div> : null}
@@ -229,15 +232,16 @@ export default function TicketBookingClient() {
           {selectedTrip ? (
             <>
               <div className={styles.panelHeading}>
-                <div><span>{selectedTrip.id}</span><h2 id="seat-map-title">Sơ đồ ghế</h2></div>
+                <div><span>{selectedTrip.id}</span><h2 id="seat-map-title">Sơ đồ {selectedNoun}</h2></div>
                 <strong>{selectedTrip.vehicle}</strong>
               </div>
-              <div className={styles.legend} aria-label="Chú giải ghế"><span><i data-state="available" />Còn trống</span><span><i data-state="selected" />Đang chọn</span><span><i data-state="reserved" />Đã giữ</span></div>
-              <div className={styles.coach}>
+              <div className={styles.legend} aria-label="Chú giải sơ đồ"><span><i data-state="available" />Còn trống</span><span><i data-state="selected" />Đang chọn</span><span><i data-state="reserved" />Đã giữ</span></div>
+              <SeatDeckPicker key={selectedTrip.id} layout={selectedLayout} seats={seats}>{(rows, columns, deck) => (
+              <div className={styles.coach} data-layout={selectedLayout}>
                 <div className={styles.driver}><span aria-hidden="true">◉</span><small>Đầu xe</small></div>
-                <div className={styles.seatMap} role="group" aria-label={`Chọn ghế cho chuyến ${selectedTrip.id}`}>
-                  {seatRows.map((row) => (
-                    <div className={styles.seatRow} key={row[0]?.row}>
+                <div className={styles.seatMap} role="group" aria-label={deck ?? `Sơ đồ ${selectedNoun}`}>
+                  {rows.map((row) => (
+                    <div className={styles.seatRow} data-columns={columns} key={row[0].row}>
                       {row.map((seat) => {
                         const selected = selectedSeats.includes(seat.code);
                         const reservation = seat.reserved
@@ -249,8 +253,9 @@ export default function TicketBookingClient() {
                             <button
                               aria-describedby={reservation ? tooltipId : undefined}
                               aria-haspopup={reservation ? "dialog" : undefined}
-                              aria-label={`Ghế ${seat.code}: ${seat.reserved ? `đã giữ${reservation ? ` bởi ${reservation.customerName}` : ""}` : selected ? "đang chọn" : "còn trống"}`}
+                              aria-label={`${selectedNoun} ${seat.code}: ${seat.reserved ? `đã giữ${reservation ? ` bởi ${reservation.customerName}` : ""}` : selected ? "đang chọn" : "còn trống"}`}
                               aria-pressed={seat.reserved ? undefined : selected}
+                              disabled={seat.reserved && !reservation}
                               className={styles.seat}
                               data-state={seat.reserved ? "reserved" : selected ? "selected" : "available"}
                               onClick={() => reservation ? setSelectedBooking(reservation) : toggleSeat(seat.code)}
@@ -274,6 +279,7 @@ export default function TicketBookingClient() {
                   ))}
                 </div>
               </div>
+              )}</SeatDeckPicker>
               <div className={styles.tripFacts}><div><span>Điểm đón</span><strong>{selectedTrip.pickupPoint}</strong></div><div><span>Điểm trả</span><strong>{selectedTrip.dropoffPoint}</strong></div></div>
               <div className={styles.customerForm}>
                 <div className={styles.customerFormHeading}>
@@ -343,7 +349,7 @@ export default function TicketBookingClient() {
                 <p>Thông tin liên hệ và thanh toán sẽ xuất hiện ngay trong danh sách khách đã đặt.</p>
               </div>
             </>
-          ) : <div className={styles.seatEmpty}><span aria-hidden="true">VX</span><strong>Chọn một chuyến</strong><p>Sơ đồ ghế sẽ xuất hiện sau khi có kết quả phù hợp.</p></div>}
+          ) : <div className={styles.seatEmpty}><span aria-hidden="true">VX</span><strong>Chọn một chuyến</strong><p>Sơ đồ chỗ sẽ xuất hiện sau khi có kết quả phù hợp.</p></div>}
         </section>
       </div>
 

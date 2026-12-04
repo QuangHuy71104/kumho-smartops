@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { tripSaleState } from "../../../_lib/ticket-sale.ts";
+import { SEAT_CODE } from "../../../ve-xe/_lib/seat-layout.ts";
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from "../../../ve-xe/_lib/ticket-data.ts";
 import { bookingTransaction, cancelBooking, insertBooking, lockBookableTrips, priceBooking, recordBookingPayment } from "../../../../lib/server/db/passenger-bookings.ts";
 import { readBookings, readTicketCatalog } from "../../../../lib/server/db/relational-workspace-state.ts";
@@ -11,7 +12,7 @@ import { ApplicationError } from "../../../../modules/shared/application/errors.
 
 const counterBooking = z.strictObject({
   tripId: z.string().regex(/^TRP-[A-Z0-9-]{5,22}$/),
-  seats: z.array(z.string().regex(/^[A-D]\d{2}$/)).min(1).max(10),
+  seats: z.array(z.string().regex(SEAT_CODE)).min(1).max(10),
   customerName: z.string().trim().min(2).max(100),
   customerPhone: z.string().trim().max(32).refine((phone) => (phone.match(/\d/g)?.length ?? 0) >= 7),
   bookingChannel: z.enum(["Tại quầy", "Điện thoại", "Đại lý"]),

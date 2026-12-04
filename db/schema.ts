@@ -612,6 +612,7 @@ export const relationalTicketTrips = pgTable("ticket_trips", {
   routeId: varchar("route_id", { length: 24 }).notNull().references(() => relationalTicketRoutes.id),
   serviceDate: date("service_date").notNull(),
   seatCapacity: integer("seat_capacity").notNull(),
+  seatLayout: varchar("seat_layout", { length: 16 }).notNull().default("seated"),
   ticketPrice: bigint("ticket_price", { mode: "number" }).notNull(),
   status: varchar("status", { length: 20 }).notNull().default("scheduled"),
   ...mutableTimestamps(),

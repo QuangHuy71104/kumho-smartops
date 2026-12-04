@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import type { PoolClient } from "pg";
 import { ApplicationError } from "../../../modules/shared/application/errors.ts";
 import type { BookingDetails } from "../../../app/ve-xe/_lib/ticket-data.ts";
+import { seatLayout, seatPositions } from "../../../app/ve-xe/_lib/seat-layout.ts";
 import { BOOKING_CUTOFF_MS, BOOKING_CUTOFF_MINUTES } from "../../../app/_lib/ticket-sale.ts";
 import { OPERATING_TIME_ZONE } from "../../../app/_lib/operating-time.ts";
 import { getWorkspacePool } from "./workspace-pool.ts";
@@ -14,6 +15,7 @@ type Trip = {
   departure_time: string;
   departure_at: number;
   seat_capacity: number;
+  seat_layout: string;
   ticket_price: string;
   route_label: string;
 };
@@ -41,7 +43,7 @@ export async function lockBookableTrips(client: PoolClient, tripIds: string[]) {
     `SELECT trips.id, trips.service_date::text AS service_date,
             to_char(trips.departure_time, 'HH24:MI') AS departure_time,
             (extract(epoch FROM ((trips.service_date + trips.departure_time) AT TIME ZONE $2)) * 1000)::float8 AS departure_at,
-            trips.seat_capacity, trips.ticket_price,
+            trips.seat_capacity, trips.seat_layout, trips.ticket_price,
             routes.origin || ' → ' || routes.destination AS route_label
        FROM public.ticket_trips AS trips
        JOIN public.ticket_routes AS routes ON routes.id = trips.route_id
@@ -68,10 +70,8 @@ export function priceBooking(trip: Trip | undefined, seats: string[]) {
   if (new Set(seats).size !== seats.length) {
     throw new ApplicationError("VALIDATION_FAILED", "Danh sách ghế có ghế bị trùng.");
   }
-  if (!seats.every((seat) => {
-    const row = Number(seat.slice(1));
-    return row > 0 && (row - 1) * 4 + seat.charCodeAt(0) - 64 <= trip.seat_capacity;
-  })) {
+  const validSeats = new Set(seatPositions(seatLayout(trip.seat_layout), trip.seat_capacity).map((seat) => seat.code));
+  if (!seats.every((seat) => validSeats.has(seat))) {
     throw new ApplicationError("VALIDATION_FAILED", "Mã ghế không thuộc sơ đồ của chuyến xe.");
   }
   const unitPrice = Number(trip.ticket_price);

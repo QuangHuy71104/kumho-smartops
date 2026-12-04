@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { SEAT_CODE } from "../../../ve-xe/_lib/seat-layout.ts";
 import { getWorkspacePool } from "../../../../lib/server/db/workspace-pool.ts";
 import { bookingTransaction, insertBooking, lockBookableTrips, priceBooking } from "../../../../lib/server/db/passenger-bookings.ts";
 import { readBoundedJson } from "../../../../lib/server/http/json-body.ts";
@@ -17,7 +18,7 @@ const checkoutSchema = z.object({
   paymentMethod: z.enum(["Tiền mặt", "Chuyển khoản", "Thẻ ngân hàng", "Ví điện tử", "Chưa chọn"]),
   items: z.array(z.object({
     tripId: z.string().regex(/^TRP-[A-Z0-9-]{5,22}$/),
-    seats: z.array(z.string().regex(/^[A-D]\d{2}$/)).min(1).max(10),
+    seats: z.array(z.string().regex(SEAT_CODE)).min(1).max(10),
   })).min(1).max(5),
 }).strict();
 

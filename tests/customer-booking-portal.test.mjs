@@ -4,7 +4,8 @@ import test from "node:test";
 import { customerReturn } from "../lib/supabase/customer-return.ts";
 import { bookingSearchHref, nearbyTravelDates, resolveBookingSearch } from "../app/dat-ve/_lib/booking-search.ts";
 import { BOOKING_CUTOFF_MS, tripDepartureAt, tripSaleState } from "../app/_lib/ticket-sale.ts";
-import { buildTicketTrips, ticketRoutes } from "../app/ve-xe/_lib/ticket-data.ts";
+import { buildTicketTrips, seatsFor, ticketRoutes } from "../app/ve-xe/_lib/ticket-data.ts";
+import { SEAT_CODE, SEAT_LAYOUTS } from "../app/ve-xe/_lib/seat-layout.ts";
 
 const read = (path) => readFile(path, "utf8");
 
@@ -75,6 +76,27 @@ test("each route has distinct daily timetables and more departures on peak days"
   const sundayBmt = trips.filter((trip) => trip.routeId === "RT-SG-BMT" && trip.date === "2026-12-06");
   assert.deepEqual(sundayBmt.find(({ departure }) => departure === "17:00")?.arrival, "23:15");
   assert.deepEqual(sundayBmt.find(({ departure }) => departure === "22:30")?.arrival, "04:45");
+});
+
+test("vehicle layouts use distinct seat codes on each deck and preserve legacy seats", () => {
+  const trips = buildTicketTrips("2026-12-04");
+  for (const [layout, config] of Object.entries(SEAT_LAYOUTS)) {
+    const trip = trips.find((entry) => entry.seatLayout === layout);
+    assert.ok(trip, `${layout} has a bookable trip`);
+    const seats = seatsFor(trip);
+    assert.equal(seats.length, trip.capacity);
+    assert.equal(new Set(seats.map((seat) => seat.code)).size, trip.capacity);
+    assert.equal(new Set(seats.map((seat) => seat.deck)).size, config.decks);
+    assert.ok(seats.every((seat) => SEAT_CODE.test(seat.code) && seat.position.charCodeAt(0) - 64 <= config.columns));
+    assert.deepEqual(seats.filter((seat) => seat.reserved).map((seat) => seat.code), trip.reservedSeats);
+  }
+  const cabin = trips.find((trip) => trip.seatLayout === "cabin" && trip.capacity === 22);
+  const cabinSeats = seatsFor(cabin);
+  assert.equal(cabinSeats.filter((seat) => seat.deck === 0).length, 11);
+  assert.equal(cabinSeats.filter((seat) => seat.deck === 1).length, 11);
+  assert.equal(cabinSeats.some((seat) => seat.code === "B06"), false);
+  const legacy = seatsFor({ ...trips[0], seatLayout: undefined, capacity: 4 });
+  assert.deepEqual(legacy.map((seat) => seat.code), ["A01", "B01", "C01", "D01"]);
 });
 
 test("customer checkout authenticates server-side and revalidates seats in one transaction", async () => {

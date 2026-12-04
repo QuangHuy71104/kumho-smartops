@@ -1,0 +1,3 @@
+.deckPicker { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 10px; }
+.deckPicker button { min-height: 44px; padding: 6px 12px; border: 1px solid #dbcdd1; border-radius: 8px; background: #fff; color: #302528; font-size: .85rem; font-weight: 700; cursor: pointer; }
+.deckPicker button[aria-pressed="true"] { border-color: var(--wine, #a51b29); background: var(--wine, #a51b29); color: #fff; }

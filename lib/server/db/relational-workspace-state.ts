@@ -9,6 +9,7 @@ import { decodeCreatedContractRequests } from "../../../app/hop-dong/_lib/contra
 import { decodePaidInvoiceIds } from "../../../app/tai-chinh/_lib/finance.ts";
 import { OPERATING_TIME_ZONE } from "../../../app/_lib/operating-time.ts";
 import { buildTicketTrips } from "../../../app/ve-xe/_lib/ticket-data.ts";
+import { seatLayout } from "../../../app/ve-xe/_lib/seat-layout.ts";
 import type { WorkspaceStateKey } from "../../workspace-state.ts";
 import { getWorkspacePool } from "./workspace-pool.ts";
 
@@ -159,13 +160,14 @@ async function ensureDailyTicketTrips(queryable: Queryable) {
   await queryable.query(`
     INSERT INTO public.ticket_trips (
       id, route_id, service_date, departure_time, arrival_time, vehicle_display, service_class,
-      pickup_point, dropoff_point, seat_capacity, ticket_price, status
+      pickup_point, dropoff_point, seat_capacity, ticket_price, seat_layout, status
     )
     SELECT plan.id, plan."routeId", plan."date", plan.departure, plan.arrival, plan.vehicle,
-           plan."serviceClass", plan."pickupPoint", plan."dropoffPoint", plan.capacity, plan.price, 'scheduled'
+           plan."serviceClass", plan."pickupPoint", plan."dropoffPoint", plan.capacity, plan.price, plan."seatLayout", 'scheduled'
       FROM jsonb_to_recordset($2::jsonb) AS plan (
         id varchar, "routeId" varchar, "date" date, departure time, arrival time, vehicle varchar,
-        "serviceClass" varchar, "pickupPoint" varchar, "dropoffPoint" varchar, capacity integer, price bigint
+        "serviceClass" varchar, "pickupPoint" varchar, "dropoffPoint" varchar, capacity integer, price bigint,
+        "seatLayout" varchar
       )
       JOIN public.ticket_routes route ON route.id = plan."routeId" AND route.status = 'active'
      WHERE plan."date" + plan.departure > statement_timestamp() AT TIME ZONE $1
@@ -197,6 +199,7 @@ export async function readTicketCatalog(queryable: Queryable = getWorkspacePool(
       departureAt: Number(row.departure_at),
       arrival: timeLabel(row.arrival_time),
       vehicle: row.vehicle_display,
+      seatLayout: seatLayout(row.seat_layout),
       serviceClass: row.service_class,
       pickupPoint: row.pickup_point,
       dropoffPoint: row.dropoff_point,

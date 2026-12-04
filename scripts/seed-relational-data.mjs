@@ -265,16 +265,11 @@ try {
       await client.query(
         `INSERT INTO public.ticket_trips
            (id, route_id, service_date, departure_time, arrival_time, vehicle_display,
-            service_class, pickup_point, dropoff_point, seat_capacity, ticket_price)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-         ON CONFLICT (id) DO UPDATE SET
-           route_id = EXCLUDED.route_id, service_date = EXCLUDED.service_date,
-           departure_time = EXCLUDED.departure_time, arrival_time = EXCLUDED.arrival_time,
-           vehicle_display = EXCLUDED.vehicle_display, service_class = EXCLUDED.service_class,
-           pickup_point = EXCLUDED.pickup_point, dropoff_point = EXCLUDED.dropoff_point,
-           seat_capacity = EXCLUDED.seat_capacity, ticket_price = EXCLUDED.ticket_price, updated_at = now()`,
+            service_class, pickup_point, dropoff_point, seat_capacity, ticket_price, seat_layout)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+         ON CONFLICT DO NOTHING`,
         [trip.id, trip.routeId, trip.date, trip.departure, trip.arrival, trip.vehicle,
-          trip.serviceClass, trip.pickupPoint, trip.dropoffPoint, trip.capacity, trip.price],
+          trip.serviceClass, trip.pickupPoint, trip.dropoffPoint, trip.capacity, trip.price, trip.seatLayout],
       );
     }
     for (const booking of currentBookings) {
@@ -286,9 +281,10 @@ try {
            (id, trip_id, route_label, service_date, departure_time, total_amount, status, created_at,
             customer_name, customer_phone, booking_channel, payment_status, payment_method)
          SELECT $1, $2::varchar, $3, $4::date, $5::time, $6::bigint, $7::varchar, $8::timestamptz, $9, $10, $11, $12, $13
-         WHERE $7::varchar = 'Đã hủy' OR NOT EXISTS (
+         WHERE EXISTS (SELECT 1 FROM public.ticket_trips WHERE id = $2::varchar)
+           AND ($7::varchar = 'Đã hủy' OR NOT EXISTS (
            SELECT 1 FROM public.trip_reserved_seats WHERE trip_id = $2::varchar AND seat_code = ANY($14::varchar[])
-         )
+         ))
          ON CONFLICT (id) DO NOTHING
          RETURNING id`,
         [booking.id, booking.tripId, booking.routeLabel, booking.date, booking.departure,

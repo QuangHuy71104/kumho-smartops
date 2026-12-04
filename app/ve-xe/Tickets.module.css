@@ -46,12 +46,20 @@
 .driver small { font-size: 0.75rem; }
 .seatMap { display: grid; gap: 7px; padding-top: 12px; }
 .seatRow { display: grid; grid-template-columns: repeat(2,1fr) 18px repeat(2,1fr); gap: 7px; }
-.seatRow .seatCell:nth-child(3) { grid-column: 4; }
+.seatRow[data-columns="4"] > :nth-child(3), .seatRow[data-columns="3"] > :nth-child(3) { grid-column: 4; }
+.seatRow[data-columns="3"] { grid-template-columns: repeat(2, minmax(0, 1fr)) 18px minmax(0, 1fr); }
+.seatRow[data-columns="2"] { grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr); }
+.seatRow[data-columns="2"] > :nth-child(2) { grid-column: 3; }
+.coach:is([data-layout="sleeper"], [data-layout="bunk"]) .seatRow { grid-template-columns: minmax(0, 1fr) 8px minmax(0, 1fr) 8px minmax(0, 1fr); }
+.coach:is([data-layout="sleeper"], [data-layout="bunk"]) .seatRow > :nth-child(2) { grid-column: 3; }
+.coach:is([data-layout="sleeper"], [data-layout="bunk"]) .seatRow > :nth-child(3) { grid-column: 5; }
+.coach:is([data-layout="sleeper"], [data-layout="bunk"], [data-layout="cabin"]) .seat { min-height: 47px; }
 .seatCell { position: relative; min-width: 0; }
 .seat { width: 100%; min-height: 44px; border: 1px solid #d8dde4; border-radius: 7px 7px 5px 5px; background: #fff; color: #5f6978; font-family: var(--font-mono),monospace; font-size: 0.8125rem; font-weight: 700; cursor: pointer; }
 .seat[data-state="selected"] { border-color: #c91524; background: #c91524; color: #fff; box-shadow: 0 4px 9px rgba(201,21,36,.18); }
 .seat[data-state="reserved"] { border-color: #d3d9e0; background: #e9ebee; color: #4f5a68; cursor: pointer; }
-.seat[data-state="reserved"]:hover { border-color: #8e98a6; background: #dfe3e8; color: #222d3b; }
+.seat[data-state="reserved"]:not(:disabled):hover { border-color: #8e98a6; background: #dfe3e8; color: #222d3b; }
+.seat:disabled { cursor: not-allowed; }
 .seat:focus-visible { outline: 3px solid rgba(201,21,36,.22); outline-offset: 2px; }
 .seatTooltip { position: absolute; z-index: 20; left: 50%; bottom: calc(100% + 9px); width: 225px; display: grid; padding: 12px 13px; border: 1px solid #303846; border-radius: 10px; background: #171d28; color: #fff; box-shadow: 0 14px 30px rgba(16,24,40,.24); opacity: 0; pointer-events: none; transform: translate(-50%,5px); visibility: hidden; transition: opacity .14s ease,transform .14s ease,visibility .14s ease; }
 .seatTooltip::after { position: absolute; top: 100%; left: 50%; width: 10px; height: 10px; background: #171d28; content: ""; transform: translate(-50%,-5px) rotate(45deg); }
