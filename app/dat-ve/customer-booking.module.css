@@ -21,7 +21,6 @@
 .bookingFrame { padding-top: 18px; }
 .catalogNotice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 18px; min-height: 40px; margin-bottom: 18px; padding: 8px 13px; border: 1px solid #eddecd; border-radius: 8px; background: #fcf7ef; color: #654b32; font-size: .83rem; }
 .catalogNotice p { margin: 0; }
-.catalogNotice a { color: #673b26; text-decoration: underline; text-underline-offset: .18em; font-weight: 700; }
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(290px, 330px); align-items: start; gap: clamp(16px, 2.2vw, 28px); }
 .results { min-width: 0; }
 .dateRail { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-bottom: 23px; padding: 5px; border: 1px solid var(--stroke); border-radius: 12px; background: var(--card); }

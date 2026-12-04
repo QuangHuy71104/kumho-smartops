@@ -17,7 +17,6 @@ export default function AboutPage() {
           <p className={shared.eyebrow}>Giới thiệu doanh nghiệp</p>
           <h1 id="about-title">Kumho Samco Buslines</h1>
           <p>{kumhoSamco.name} được thành lập năm {kumhoSamco.founded} với sự góp vốn của Tổng công ty SAMCO và Tập đoàn Kumho.</p>
-          <a className={shared.textLink} href={kumhoSamco.profileUrl}>Đọc hồ sơ chính thức <span aria-hidden="true">↗</span></a>
         </div>
         <aside className={styles.aboutFacts} aria-labelledby="about-facts-title">
           <h2 id="about-facts-title">Thông tin doanh nghiệp</h2>
@@ -34,9 +33,9 @@ export default function AboutPage() {
       <section className={styles.services} aria-labelledby="services-title">
         <div className={styles.sectionHeading}><h2 id="services-title">Lĩnh vực hoạt động</h2></div>
         <div className={styles.serviceCards}>
-          <article><h3>Vận tải hành khách</h3><p>Vận chuyển hành khách liên tỉnh theo tuyến cố định và vận tải bằng xe buýt.</p><a href={kumhoSamco.featuredRouteUrl}>Xem tuyến nhà xe công bố <span aria-hidden="true">↗</span></a></article>
-          <article><h3>Thuê xe hợp đồng</h3><p>Xe có tài xế dành cho đoàn du lịch, trường học và doanh nghiệp.</p><a href={kumhoSamco.rentalUrl}>Xem dịch vụ <span aria-hidden="true">↗</span></a></article>
-          <article><h3>Vận tải hàng hóa</h3><p>Dịch vụ vận chuyển hàng hóa bằng đường bộ.</p><a href={kumhoSamco.contactUrl}>Liên hệ nhà xe <span aria-hidden="true">↗</span></a></article>
+          <article><h3>Vận tải hành khách</h3><p>Vận chuyển hành khách liên tỉnh theo tuyến cố định và vận tải bằng xe buýt.</p><Link href="/dat-ve">Xem lịch chuyến <span aria-hidden="true">→</span></Link></article>
+          <article><h3>Thuê xe hợp đồng</h3><p>Xe có tài xế dành cho đoàn du lịch, trường học và doanh nghiệp.</p><Link href="/ho-tro">Liên hệ thuê xe <span aria-hidden="true">→</span></Link></article>
+          <article><h3>Vận tải hàng hóa</h3><p>Dịch vụ vận chuyển hàng hóa bằng đường bộ.</p><Link href="/ho-tro">Liên hệ gửi hàng <span aria-hidden="true">→</span></Link></article>
         </div>
       </section>
     </div>

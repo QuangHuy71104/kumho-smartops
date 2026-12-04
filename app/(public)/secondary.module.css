@@ -41,7 +41,7 @@
   letter-spacing: -.028em;
 }
 
-.officialPanel { border-top: 3px solid var(--wine); }
+.contactPanel { border-top: 3px solid var(--wine); }
 .sidePanel { background: color-mix(in srgb, var(--wine) 4%, var(--card)); }
 
 .callout, .stateBox {

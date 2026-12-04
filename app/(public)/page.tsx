@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import Form from "next/form";
 import Image from "next/image";
 import Link from "next/link";
-import { kumhoSamco } from "../../content/kumho-samco";
 import { operatingDate } from "../_lib/operating-time";
 import { BOOKING_CUTOFF_MINUTES, tripSaleState } from "../_lib/ticket-sale";
 import { publicBookingProps } from "../dat-ve/_lib/public-booking";
@@ -61,15 +60,14 @@ export default function HomePage() {
 
     <section className={`${shared.frame} ${styles.featured}`} aria-labelledby="featured-route">
       <div className={styles.sectionHeading}>
-        <h2 id="featured-route">Tuyến nhà xe công bố</h2>
-        <p>Lịch, giá vé và điểm đón trả chính thức trên website Kumho Samco.</p>
+        <h2 id="featured-route">Tuyến nổi bật</h2>
       </div>
-      <a className={styles.featuredRoute} href={kumhoSamco.featuredRouteUrl}>
+      <Link className={styles.featuredRoute} href={{ pathname: "/dat-ve", query: { tuyen: "RT-SG-BMT" } }}>
         <div className={styles.routeStops}>
-          <span>TP.HCM</span><span className={styles.routeLine} aria-hidden="true"/><span className={shared.srOnly}>đi và về</span><span>Buôn Ma Thuột</span>
+          <span>TP.HCM</span><span className={styles.routeLine} aria-hidden="true"/><span className={shared.srOnly}>đến</span><span>Buôn Ma Thuột</span>
         </div>
-        <span className={styles.routeAction}>Xem lịch nhà xe <span aria-hidden="true">↗</span></span>
-      </a>
+        <span className={styles.routeAction}>Xem lịch chuyến <span aria-hidden="true">→</span></span>
+      </Link>
     </section>
 
     <section className={`${shared.frame} ${styles.quickLinks}`} aria-label="Thông tin hành khách">

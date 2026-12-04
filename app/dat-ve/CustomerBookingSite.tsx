@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { AppUser } from "../../lib/supabase/server.ts";
 import { customerLoginHref } from "../../lib/supabase/customer-return.ts";
-import { kumhoSamco } from "../../content/kumho-samco";
 import { addOperatingDays } from "../_lib/operating-time";
 import { BOOKING_CUTOFF_MINUTES, BOOKING_CUTOFF_MS, tripDepartureAt, tripSaleState } from "../_lib/ticket-sale";
 import GoogleMark from "../(public)/_components/GoogleMark";
@@ -240,7 +239,7 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
     </div>
 
     <div className={`${publicStyles.frame} ${styles.bookingFrame}`}>
-      <div className={styles.catalogNotice}><p>Đặt vé chậm nhất {BOOKING_CUTOFF_MINUTES} phút trước giờ khởi hành.</p><a href={kumhoSamco.featuredRouteUrl}>Lịch nhà xe công bố ↗</a></div>
+      <div className={styles.catalogNotice}><p>Đặt vé chậm nhất {BOOKING_CUTOFF_MINUTES} phút trước giờ khởi hành.</p></div>
       {scheduleOnly ? <div className={styles.catalogNotice} role="status"><p>Đang hiển thị lịch dự kiến. Đặt vé trực tuyến tạm gián đoạn.</p><button className={styles.outline} type="button" disabled={pending} onClick={() => startTransition(() => router.refresh())}>{pending ? "Đang tải…" : "Thử tải lại"}</button></div> : null}
       <div className={styles.workspace}>
         <section className={styles.results} aria-labelledby="trip-results" aria-busy={pending}>
