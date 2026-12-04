@@ -1,4 +1,6 @@
-const customerReturns = new Set(["/", "/dat-ve", "/dat-ve#gio-ve", "/ho-tro", "/ve-cua-toi"]);
+const customerReturns = new Set([
+  "/", "/dat-ve", "/dat-ve#gio-ve", "/ho-tro", "/ve-cua-toi", "/lien-he", "/tra-cuu-ve", "/hoa-don",
+]);
 
 export function customerReturn(value: string | null) {
   if (value === "/#gio-ve") return "/dat-ve#gio-ve";

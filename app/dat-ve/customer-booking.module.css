@@ -89,8 +89,8 @@
 .empty h3 { margin: 0 0 8px; font-size: 1.12rem; }
 .empty p { margin: 0; color: var(--subtle); }
 
-.sidebar { position: sticky; top: 93px; display: grid; gap: 12px; min-width: 0; }
-.cartPanel { max-height: max(320px, calc(100svh - 268px)); overflow: auto; scroll-margin-top: 93px; border: 1px solid var(--stroke); border-radius: 13px; background: var(--card); }
+.sidebar { position: sticky; top: var(--header-offset); display: grid; gap: 12px; min-width: 0; }
+.cartPanel { max-height: max(320px, calc(100svh - var(--header-offset) - 175px)); overflow: auto; scroll-margin-top: var(--header-offset); border: 1px solid var(--stroke); border-radius: 13px; background: var(--card); }
 .cartHeading { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 15px 17px; background: #241727; color: #fffdf9; }
 .cartHeading h2 { margin: 0; font-size: 1.22rem; }
 .cartHeading > span { padding: 3px 8px; border-radius: 5px; background: #f5c776; color: #241727; font-size: .81rem; font-weight: 800; white-space: nowrap; }
@@ -100,7 +100,7 @@
 .bookingNotes p + p { margin-top: 8px; }
 .bookingNotes a { color: var(--wine-deep); font-weight: 750; text-decoration: underline; text-underline-offset: .16em; }
 .bookingNotes a[href^="tel:"] { white-space: nowrap; }
-.bookingGuide { display: grid; grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr); margin-top: clamp(30px, 5vw, 64px); overflow: hidden; scroll-margin-top: 101px; border: 1px solid var(--stroke); border-radius: 16px; background: var(--card); }
+.bookingGuide { display: grid; grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr); margin-top: clamp(30px, 5vw, 64px); overflow: hidden; scroll-margin-top: var(--header-offset); border: 1px solid var(--stroke); border-radius: 16px; background: var(--card); }
 .guidePicture { position: relative; min-height: 245px; margin: 0; background: #241727; }
 .guidePicture img { object-fit: cover; }
 .guidePicture figcaption { position: absolute; right: 10px; bottom: 10px; border-radius: 5px; padding: 4px 8px; background: #241727df; color: #fffdf9; font-size: .75rem; }

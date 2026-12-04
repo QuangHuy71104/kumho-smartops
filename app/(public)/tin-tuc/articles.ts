@@ -1,0 +1,117 @@
+import { buonMaThuotService, kumhoSamco } from "../../../content/kumho-samco";
+import { BOOKING_CUTOFF_MINUTES } from "../../_lib/ticket-sale";
+
+export const newsTopics = {
+  "cam-nang": "Cẩm nang hành khách",
+  "dich-vu": "Đội xe và dịch vụ",
+};
+
+type NewsArticle = {
+  slug: string;
+  topic: keyof typeof newsTopics;
+  title: string;
+  summary: string;
+  image: string;
+  imageAlt: string;
+  sections: { title: string; body: string }[];
+  action: { label: string; href: string };
+};
+
+// Route, fleet and baggage details checked against the operator's published TP.HCM – Buôn Ma Thuột guide.
+// https://kumhosamco.com.vn/xe-khach-sai-gon-buon-ma-thuot/
+const [hcmStop, buonMaThuotStop] = buonMaThuotService.stops;
+
+export const newsArticles: [NewsArticle, ...NewsArticle[]] = [
+  {
+    slug: "chuan-bi-chuyen-di-buon-ma-thuot",
+    topic: "cam-nang",
+    title: "Đi Buôn Ma Thuột bằng xe khách cần chuẩn bị gì?",
+    summary: "Chọn khung giờ, kiểm tra nơi đón và lưu thông tin vé trước khi ra bến.",
+    image: "/kumhogo-highlands.webp",
+    imageAlt: "Đồi cà phê phủ sương với hoa trắng ở tiền cảnh",
+    sections: [
+      {
+        title: "Chọn giờ đi theo thời gian cần có mặt",
+        body: `Kumho Samco công bố tuyến TP.HCM – Buôn Ma Thuột có chuyến ngày và chuyến đêm. Thời gian di chuyển ${buonMaThuotService.duration.toLowerCase()}, tùy điều kiện giao thông và thời tiết. Nếu có hẹn ở nơi đến, hãy chừa thêm thời gian để di chuyển từ điểm trả khách.`,
+      },
+      {
+        title: "Xác nhận điểm đón khi xem chuyến",
+        body: `Hai đầu tuyến nhà xe công bố là ${hcmStop.terminal} tại ${hcmStop.address} và ${buonMaThuotStop.terminal.toLowerCase()} tại ${buonMaThuotStop.address}. Mở chi tiết chuyến để kiểm tra địa chỉ đón trả. Nếu muốn lên xe ở điểm dọc đường, gọi ${kumhoSamco.bookingLine.label} để xác nhận điểm đón.`,
+      },
+      {
+        title: "Giữ mã đơn và giấy tờ trong tầm tay",
+        body: `Sau khi đặt, mở Tra cứu vé để kiểm tra ngày đi, giờ xe chạy, số ghế và trạng thái của đơn. Mang giấy tờ tùy thân nếu cần đối chiếu tại quầy. KumhoGo nhận đặt online chậm nhất ${BOOKING_CUTOFF_MINUTES} phút trước giờ khởi hành.`,
+      },
+    ],
+    action: { label: "Tìm chuyến đi Buôn Ma Thuột", href: "/dat-ve?tuyen=RT-SG-BMT" },
+  },
+  {
+    slug: "chon-giuong-nam-hay-phong-rieng",
+    topic: "dich-vu",
+    title: "Chọn giường nằm hay phòng riêng cho chuyến đêm?",
+    summary: "So sánh xe 34 giường, 22 phòng và 24 phòng trên tuyến TP.HCM – Buôn Ma Thuột.",
+    image: "/kumhogo-sleeper-interior.webp",
+    imageAlt: "Khoang xe khách với giường nằm và rèm che",
+    sections: [
+      {
+        title: "Xe 34 giường",
+        body: "Đây là dòng giường nằm tiêu chuẩn trên tuyến. Mỗi khách có một giường riêng, kèm chăn và gối. Đây là lựa chọn phù hợp nếu bạn muốn nằm nghỉ với giá vé thấp hơn các dòng phòng riêng.",
+      },
+      {
+        title: "Xe 22 phòng và 24 phòng",
+        body: "Cả hai dòng có khoang nằm riêng. Theo thông tin Kumho Samco công bố, xe 24 phòng có thêm rèm che và ổ sạc từng khoang. Trên tuyến, nhà xe cũng công bố có Wi-Fi, nước uống và khăn lạnh.",
+      },
+      {
+        title: "Kiểm tra đúng dòng xe trước khi chọn chỗ",
+        body: "Xem loại xe trên thẻ chuyến và mở sơ đồ chỗ. Chọn tầng phù hợp khi xe có nhiều tầng. Giá và chỗ còn trống được hiển thị theo chuyến bạn đang mở trên KumhoGo.",
+      },
+    ],
+    action: { label: "Xem các dòng xe", href: "/ve-chung-toi#fleet-title" },
+  },
+  {
+    slug: "hanh-ly-va-trung-chuyen-buon-ma-thuot",
+    topic: "cam-nang",
+    title: "Hành lý và trung chuyển trên tuyến Buôn Ma Thuột",
+    summary: "Xem mức hành lý ký gửi và cách báo trước khi cần trung chuyển.",
+    image: "/kumhogo-coach-office.webp",
+    imageAlt: "Xe khách đỗ trước khu vực đón khách",
+    sections: [
+      {
+        title: "Sắp xếp hành lý trước chuyến",
+        body: `Theo công bố của Kumho Samco, tuyến TP.HCM – Buôn Ma Thuột miễn phí ${buonMaThuotService.includedBaggage}. Khi mang đồ quá cân hoặc cồng kềnh, hãy gọi tổng đài ${kumhoSamco.bookingLine.label} để hỏi khả năng tiếp nhận trước khi ra bến.`,
+      },
+      {
+        title: "Báo trước nhu cầu trung chuyển tại Buôn Ma Thuột",
+        body: "Kumho Samco công bố có hỗ trợ trung chuyển nội thành trong bán kính khoảng 10 km, tùy khả năng sắp xếp. Báo địa chỉ cụ thể khi đặt vé để tổng đài xác nhận điểm và giờ đón.",
+      },
+      {
+        title: "Hỗ trợ hành khách đi khám tại TP.HCM",
+        body: "Chiều Buôn Ma Thuột – TP.HCM có hỗ trợ đưa đến bệnh viện cho khách đi khám, chữa bệnh. Khi đặt vé, cung cấp tên bệnh viện cho tổng đài để hỏi cách sắp xếp.",
+      },
+    ],
+    action: { label: "Xem hỗ trợ hành lý và trung chuyển", href: "/lien-he#hanh-ly-trung-chuyen" },
+  },
+  {
+    slug: "chuan-bi-thue-xe-cho-doan",
+    topic: "dich-vu",
+    title: "Thuê xe cho đoàn cần chuẩn bị thông tin gì?",
+    summary: "Xác định số người, điểm đón trả và lịch trình trước khi hỏi loại xe và giá thuê.",
+    image: "/kumhogo-coach-hero.webp",
+    imageAlt: "Xe khách liên tỉnh trên đường qua vùng đồi xanh",
+    sections: [
+      {
+        title: "Ước lượng số khách và hành lý",
+        body: "Kumho Samco công bố các dòng xe hợp đồng 29 chỗ, 45 chỗ và xe giường nằm 34 chỗ có tài xế. Cho bộ phận tư vấn biết số người và lượng hành lý dự kiến để chọn xe phù hợp.",
+      },
+      {
+        title: "Ghi lại lịch trình theo từng chặng",
+        body: "Chuẩn bị ngày đi, giờ xe cần có mặt, các điểm đón, điểm đến và giờ trả khách. Nếu đoàn cần luân chuyển giữa nhiều địa điểm, ghi riêng thứ tự và khoảng thời gian dừng ở từng nơi.",
+      },
+      {
+        title: "Xác nhận đầu mối và chi phí",
+        body: "Cử một người giữ liên lạc với điều phối. Khi nhận báo giá, xác nhận các khoản đã gồm trong giá, điều kiện thay đổi lịch và số điện thoại điều phối trước chuyến.",
+      },
+    ],
+    action: { label: "Liên hệ tư vấn thuê xe", href: "/lien-he#tu-van-thue-xe" },
+  },
+];

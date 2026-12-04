@@ -1,0 +1,36 @@
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+
+.request { border-top: 3px solid var(--wine); }
+.request select {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--stroke);
+  border-radius: 9px;
+  background: var(--card);
+  color: var(--brown);
+  font-size: .93rem;
+  font-weight: 400;
+}
+
+.assistance {
+  background: color-mix(in srgb, var(--gold) 13%, var(--card));
+  justify-items: start;
+}
+
+.phone {
+  color: var(--wine-deep);
+  font-size: clamp(1.4rem, 3vw, 1.85rem);
+  font-weight: 800;
+  letter-spacing: -.025em;
+}
+.phone:hover { text-decoration: underline; text-underline-offset: .15em; }
+
+@media (max-width: 740px) {
+  .grid { grid-template-columns: 1fr; gap: 14px; }
+}

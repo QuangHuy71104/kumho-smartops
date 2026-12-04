@@ -9,6 +9,7 @@ import { BOOKING_CUTOFF_MINUTES, tripSaleState } from "../_lib/ticket-sale";
 import { availableSeatCount, formatDemoPrice, formatTravelDate } from "../ve-xe/_lib/ticket-data";
 import { publicBookingProps } from "../dat-ve/_lib/public-booking";
 import BookingRouteFields from "../dat-ve/_components/BookingRouteFields";
+import { newsArticles } from "./tin-tuc/articles";
 import shared from "./public.module.css";
 import styles from "./home.module.css";
 
@@ -23,10 +24,11 @@ const HOME_ROUTES = [
   { id: "RT-SG-CT", from: "TP.HCM", to: "Cần Thơ", description: "Chợ nổi và nhịp sống miền sông nước.", photo: "/kumhogo-mekong.webp", alt: "Minh họa ghe chở trái cây trên sông miền Tây" },
 ] as const;
 
-const PASSENGER_GUIDES = [
-  { heading: "Kiểm tra điểm đón", text: "Mở chi tiết chuyến để xem bến, quầy đón và giờ đến. Chuyến qua đêm có thể đến vào ngày hôm sau.", href: "/ho-tro#chuan-bi-chuyen-di", label: "Chuẩn bị trước chuyến" },
-  { heading: "Hành lý và trung chuyển", text: "Xem mức hành lý nhà xe công bố cho tuyến Buôn Ma Thuột và cách hỏi về điểm trung chuyển.", href: "/ho-tro#hanh-ly-trung-chuyen", label: "Xem hướng dẫn hành lý" },
-  { heading: "Tra cứu vé đã đặt", text: "Đăng nhập bằng tài khoản đã đặt vé để xem mã đơn, mã chỗ và trạng thái của chuyến.", href: "/ve-cua-toi", label: "Mở Vé của tôi" },
+const QUICK_ACTIONS = [
+  { title: "Lịch trình", text: "Xem giờ xe theo tuyến", href: "/lich-trinh" },
+  { title: "Tra cứu vé", text: "Xem vé đã đặt", href: "/tra-cuu-ve" },
+  { title: "Hóa đơn", text: "Gửi yêu cầu theo mã đơn", href: "/hoa-don" },
+  { title: "Liên hệ", text: "Tìm tổng đài và phòng vé", href: "/lien-he" },
 ] as const;
 
 async function TripDiscovery() {
@@ -57,10 +59,17 @@ async function TripDiscovery() {
       </div>}
     </section>
 
+    <div className={`${shared.frame} ${styles.quickActions}`}>
+      {QUICK_ACTIONS.map(({ title, text, href }) => <Link key={href} href={href}>
+        <span><strong>{title}</strong><small>{text}</small></span>
+        <span aria-hidden="true">→</span>
+      </Link>)}
+    </div>
+
     {routes.length > 0 ? <section className={`${shared.frame} ${styles.featured}`} aria-labelledby="routes-title">
       <div className={styles.sectionHeading}>
         <h2 id="routes-title">Tuyến trên KumhoGo</h2>
-        <Link className={shared.textLink} href="/dat-ve">Xem tất cả chuyến</Link>
+        <Link className={shared.textLink} href="/lich-trinh">Xem lịch trình <span aria-hidden="true">→</span></Link>
       </div>
       <div className={styles.routeGrid}>
         {routes.map(({ id, from, to, description, photo, alt }) => {
@@ -125,7 +134,7 @@ export default function HomePage() {
           {buonMaThuotService.coaches.map(({ name, detail }) => <div key={detail}><strong>{detail}</strong><span>{name}</span></div>)}
         </div>
         <div className={styles.serviceActions}>
-          <Link href="/gioi-thieu#fleet-title" className={shared.secondary}>Xem các loại xe</Link>
+          <Link href="/ve-chung-toi#fleet-title" className={shared.secondary}>Xem các loại xe</Link>
           <a className={shared.textLink} href={kumhoSamco.bookingLine.href}>Tổng đài {kumhoSamco.bookingLine.label}</a>
         </div>
       </div>
@@ -134,13 +143,13 @@ export default function HomePage() {
     <section className={`${shared.frame} ${styles.passengerGuide}`} aria-labelledby="passenger-guide-title">
       <div className={styles.sectionHeading}>
         <h2 id="passenger-guide-title">Chuẩn bị cho chuyến đi</h2>
-        <Link className={shared.textLink} href="/ho-tro">Hỗ trợ hành khách</Link>
+        <Link className={shared.textLink} href="/tin-tuc">Xem Tin tức <span aria-hidden="true">→</span></Link>
       </div>
       <div className={styles.guideGrid}>
-        {PASSENGER_GUIDES.map(({ heading, text, href, label }) => <article key={href}>
-          <h3>{heading}</h3>
-          <p>{text}</p>
-          <Link className={shared.textLink} href={href}>{label}</Link>
+        {newsArticles.slice(0, 3).map(({ slug, title, summary }) => <article key={slug}>
+          <h3><Link href={`/tin-tuc/${slug}`}>{title}</Link></h3>
+          <p>{summary}</p>
+          <span aria-hidden="true">→</span>
         </article>)}
       </div>
     </section>
@@ -150,7 +159,7 @@ export default function HomePage() {
         <h2 id="group-travel-title">Thuê xe cho chuyến đi theo đoàn</h2>
         <p>Kumho Samco có xe kèm tài xế cho đoàn du lịch, trường học và doanh nghiệp.</p>
       </div>
-      <Link className={shared.secondary} href="/ho-tro#tu-van-thue-xe">Liên hệ thuê xe</Link>
+      <Link className={shared.secondary} href="/lien-he#tu-van-thue-xe">Liên hệ thuê xe</Link>
     </section>
   </>;
 }

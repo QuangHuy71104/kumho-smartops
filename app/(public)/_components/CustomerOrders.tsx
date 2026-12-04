@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { formatDemoPrice, formatTravelDate } from "../../ve-xe/_lib/ticket-data";
 import styles from "../public.module.css";
 import page from "../secondary.module.css";
@@ -16,35 +16,44 @@ type CustomerOrder = {
 export default function CustomerOrders() {
   const [orders, setOrders] = useState<CustomerOrder[] | null>(null);
   const [error, setError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const [search, setSearch] = useState({ code: "", attempt: 0 });
   const [query, setQuery] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetch("/api/customer/orders", { signal: controller.signal, cache: "no-store" }).then(async (response) => {
+    const endpoint = search.code ? `/api/customer/orders?${new URLSearchParams({ code: search.code })}` : "/api/customer/orders";
+    void fetch(endpoint, { signal: controller.signal, cache: "no-store" }).then(async (response) => {
       if (!response.ok) throw new Error();
       const result: { orders: CustomerOrder[] } = await response.json();
       if (!Array.isArray(result.orders)) throw new Error();
-      setOrders(result.orders);
+      if (!controller.signal.aborted) setOrders(result.orders);
     }).catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
-  }, [attempt]);
+  }, [search]);
 
-  if (error) return <section className={page.panel}>
-    <h2 role="alert">Không thể tải lịch sử vé</h2>
-    <button className={styles.secondary} type="button" onClick={() => { setError(false); setAttempt((value) => value + 1); }}>Thử lại</button>
-  </section>;
-  if (orders === null) return <div className={page.panel} role="status">Đang tải vé…</div>;
-  if (!orders.length) return <section className={page.panel}><h2>Bạn chưa có đơn đặt vé</h2><Link className={styles.primary} href="/dat-ve">Tìm chuyến xe</Link></section>;
+  function loadOrders(code: string) {
+    setError(false);
+    setOrders(null);
+    setSearch((previous) => ({ code, attempt: previous.attempt + 1 }));
+  }
 
-  const search = query.trim().toUpperCase();
-  const visible = orders.filter((order) => order.id.toUpperCase().includes(search));
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    loadOrders(query.trim().toUpperCase());
+  }
   return <section className={page.history} aria-labelledby="history-heading">
-    <div className={page.historyHeading}>
-      <h2 id="history-heading">Lịch sử đặt vé</h2>
-      <label><span>Mã đơn</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm theo mã đơn" /></label>
+    <div className={`${page.panel} ${page.historyHeading}`}>
+      <h2 id="history-heading">Đơn vé của bạn</h2>
+      <form className={page.ticketSearch} onSubmit={submit}>
+        <label><span>Mã đơn</span><input type="search" value={query} maxLength={48} pattern={String.raw`\s*[A-Za-z0-9\-]*\s*`} onChange={(event) => setQuery(event.target.value)} placeholder="Nhập mã đơn" autoComplete="off" /></label>
+        <button className={styles.primary} type="submit">Tra cứu</button>
+        {search.code ? <button className={styles.secondary} type="button" onClick={() => { setQuery(""); loadOrders(""); }}>Xóa bộ lọc</button> : null}
+      </form>
     </div>
-    {visible.length ? <ul className={page.orderList}>{visible.map((order) => <li className={page.orderCard} key={order.id}>
+    {error ? <div className={page.panel}>
+      <p role="alert">Không thể tải vé. Vui lòng kiểm tra mã đơn hoặc thử lại.</p>
+      <button className={styles.secondary} type="button" onClick={() => loadOrders(search.code)}>Thử lại</button>
+    </div> : orders === null ? <p className={page.stateBox} role="status">Đang tải vé…</p> : orders.length ? <ul className={page.orderList}>{orders.map((order) => <li className={page.orderCard} key={order.id}>
       <div className={page.orderHeading}>
         <div><span>Mã đơn</span><h3>{order.id}</h3></div>
         <span className={page.orderStatus} data-status={order.status}>{order.status}</span>
@@ -57,6 +66,8 @@ export default function CustomerOrders() {
         </dl>
       </li>)}</ul>
       {Number.isFinite(Number(order.total_amount)) ? <div className={page.orderTotal}><span>Tổng tiền</span><strong>{formatDemoPrice(Number(order.total_amount))}</strong></div> : null}
-    </li>)}</ul> : <p className={page.stateBox} role="status">Không tìm thấy mã đơn phù hợp.</p>}
+    </li>)}</ul> : search.code ? <p className={page.stateBox} role="status">Không tìm thấy mã đơn phù hợp trong tài khoản này.</p> : <div className={page.panel}>
+      <p role="status">Bạn chưa có đơn đặt vé.</p><Link className={styles.primary} href="/dat-ve">Tìm chuyến xe</Link>
+    </div>}
   </section>;
 }

@@ -87,9 +87,9 @@ function BookingGuide() {
       </details>
       <details>
         <summary>Khi nào vé xuất hiện trong tài khoản?</summary>
-        <p>Giỏ vé lưu lựa chọn của bạn. Để gửi yêu cầu giữ chỗ, đăng nhập Google, điền thông tin người đặt rồi bấm <strong>Xác nhận đặt vé</strong>. Khi hệ thống cấp mã đơn, xem trạng thái trong <Link href="/ve-cua-toi">Vé của tôi</Link>.</p>
+        <p>Giỏ vé lưu lựa chọn của bạn. Để gửi yêu cầu giữ chỗ, đăng nhập Google, điền thông tin người đặt rồi bấm <strong>Xác nhận đặt vé</strong>. Khi hệ thống cấp mã đơn, xem trạng thái tại <Link href="/tra-cuu-ve">Tra cứu vé</Link>.</p>
       </details>
-      <Link className={styles.guideSupport} href="/ho-tro">Hỗ trợ đơn vé</Link>
+      <Link className={styles.guideSupport} href="/lien-he">Hỗ trợ đơn vé</Link>
     </div>
   </section>;
 }
@@ -350,13 +350,13 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
             </div> : null}
             {checkoutStatus ? <div className={styles.checkoutStatus} role={checkoutStatus.type === "error" ? "alert" : "status"}>
               <p className={checkoutStatus.type === "error" ? styles.alert : styles.available}>{checkoutStatus.text}</p>
-              {checkoutStatus.type === "success" ? <Link className={publicStyles.textLink} href="/ve-cua-toi">Xem vé của tôi</Link> : null}
+              {checkoutStatus.type === "success" ? <Link className={publicStyles.textLink} href="/tra-cuu-ve">Tra cứu vé</Link> : null}
             </div> : null}
           </aside>
           <div className={styles.bookingNotes}>
             <p>Đặt vé chậm nhất <strong>{BOOKING_CUTOFF_MINUTES} phút</strong> trước giờ khởi hành.</p>
             <p>Lịch, giá và chỗ hiển thị thuộc hệ thống KumhoGo. Gọi <a href={kumhoSamco.bookingLine.href}>{kumhoSamco.bookingLine.label}</a> để xác nhận lịch khai thác của nhà xe.</p>
-            {route?.id === "RT-SG-BMT" ? <p><Link href="/gioi-thieu#published-route-title">Xem điểm đón và trả khách do nhà xe công bố</Link></p> : null}
+            {route?.id === "RT-SG-BMT" ? <p><Link href="/ve-chung-toi#published-route-title">Xem điểm đón và trả khách do nhà xe công bố</Link></p> : null}
           </div>
         </div>
       </div>

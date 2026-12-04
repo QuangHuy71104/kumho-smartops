@@ -27,10 +27,12 @@ function orderId() {
   return `KGO-${stamp}-${randomBytes(5).toString("hex").toUpperCase()}`;
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     const user = await getCurrentAppUser();
     if (!user) throw new ApplicationError("AUTHENTICATION_REQUIRED", "Vui lòng đăng nhập để xem vé.");
+    const code = request.nextUrl.searchParams.get("code")?.trim().toUpperCase() || null;
+    if (code && !/^[A-Z0-9-]{1,48}$/u.test(code)) throw new ApplicationError("VALIDATION_FAILED", "Mã đơn chưa hợp lệ.");
     const result = await getWorkspacePool().query(
       `SELECT orders.id, orders.status, orders.payment_method, orders.total_amount, orders.created_at,
               COALESCE(json_agg(json_build_object(
@@ -41,11 +43,11 @@ export async function GET() {
          FROM public.passenger_booking_orders AS orders
          LEFT JOIN public.passenger_booking_order_items AS items ON items.order_id = orders.id
          LEFT JOIN public.ticket_bookings AS booking ON booking.customer_order_id = orders.id AND booking.trip_id = items.trip_id
-        WHERE orders.auth_user_id = $1
+        WHERE orders.auth_user_id = $1 AND ($2::text IS NULL OR strpos(upper(orders.id), $2) > 0)
         GROUP BY orders.id
         ORDER BY orders.created_at DESC
         LIMIT 50`,
-      [user.id],
+      [user.id, code],
     );
     return NextResponse.json({ orders: result.rows }, { headers: { "cache-control": "no-store" } });
   } catch (error) {

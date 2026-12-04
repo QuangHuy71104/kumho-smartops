@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import styles from "../public.module.css";
 import page from "../secondary.module.css";
 
-export default function SupportRequestForm() {
+export default function SupportRequestForm({ invoice = false }: { invoice?: boolean }) {
   const [feedback, setFeedback] = useState<{ text: string; success: boolean } | null>(null);
   const [sending, setSending] = useState(false);
 
@@ -12,13 +12,17 @@ export default function SupportRequestForm() {
     event.preventDefault();
     const form = event.currentTarget;
     const fields = new FormData(form);
+    const message = fields.get("message");
+    const payload = invoice
+      ? { orderId: fields.get("orderId"), invoiceAction: fields.get("invoiceAction"), message }
+      : { subject: fields.get("subject"), message };
     setSending(true);
     setFeedback(null);
     try {
       const response = await fetch("/api/customer/support", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ subject: fields.get("subject"), message: fields.get("message") }),
+        body: JSON.stringify(payload),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.detail ?? "Không thể gửi yêu cầu.");
@@ -32,8 +36,17 @@ export default function SupportRequestForm() {
   }
 
   return <form className={page.form} aria-busy={sending} onSubmit={submitSupport}>
-    <label>Chủ đề<input name="subject" required minLength={3} maxLength={120} placeholder="Ví dụ: Hỏi về trạng thái đơn vé" /></label>
-    <label>Nội dung<textarea name="message" required minLength={10} maxLength={2000} rows={4} placeholder="Ghi mã đơn và nội dung cần hỗ trợ" /></label>
+    {invoice ? <>
+      <label>Mã đơn vé<input name="orderId" required maxLength={24} autoCapitalize="characters" spellCheck={false} placeholder="KGO-…" /></label>
+      <label>Loại yêu cầu<select name="invoiceAction" defaultValue="issue">
+        <option value="issue">Yêu cầu xuất hóa đơn</option>
+        <option value="retrieve">Yêu cầu nhận lại hóa đơn</option>
+      </select></label>
+      <label>Ghi chú (không bắt buộc)<textarea name="message" maxLength={2000} rows={3} /></label>
+    </> : <>
+      <label>Chủ đề<input name="subject" required minLength={3} maxLength={120} placeholder="Ví dụ: Hỏi về trạng thái đơn vé" /></label>
+      <label>Nội dung<textarea name="message" required minLength={10} maxLength={2000} rows={4} placeholder="Ghi mã đơn và nội dung cần hỗ trợ" /></label>
+    </>}
     <button className={styles.primary} type="submit" disabled={sending}>{sending ? "Đang gửi…" : "Gửi yêu cầu"}</button>
     {feedback ? <p className={page.feedback} data-success={feedback.success} role={feedback.success ? "status" : "alert"}>{feedback.text}</p> : null}
   </form>;

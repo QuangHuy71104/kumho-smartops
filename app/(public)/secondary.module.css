@@ -181,7 +181,7 @@
   line-height: 1.35;
   letter-spacing: -.028em;
 }
-.panel h2[id], .faq h2[id], .sectionHeading h2[id], .charterCopy h2[id] { scroll-margin-top: 92px; }
+.panel h2[id], .faq h2[id], .sectionHeading h2[id], .charterCopy h2[id] { scroll-margin-top: var(--header-offset); }
 
 .contactPanel { border-top: 3px solid var(--wine); }
 .accountPanel { min-height: 210px; align-content: center; }
@@ -252,15 +252,9 @@
 .googleIcon { display: grid; place-items: center; padding: 3px; border-radius: 4px; background: #fff; }
 
 .history { min-width: 0; }
-.historyHeading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 14px;
-}
-.historyHeading label { flex: 0 1 260px; }
+.historyHeading { margin-bottom: 16px; }
+.ticketSearch { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.ticketSearch label { flex: 1 1 250px; }
 .historyHeading label, .form label { display: grid; gap: 6px; font-weight: 700; font-size: .88rem; }
 .historyHeading input, .form input, .form textarea {
   min-width: 0;
@@ -333,5 +327,5 @@
 
 @media (max-width: 480px) {
   .officeGrid, .routeStops { grid-template-columns: 1fr; }
-  .historyHeading label { flex-basis: 100%; }
+  .ticketSearch label { flex-basis: 100%; }
 }
