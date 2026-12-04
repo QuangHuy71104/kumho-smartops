@@ -4,7 +4,7 @@ import test from "node:test";
 import { customerReturn } from "../lib/supabase/customer-return.ts";
 import { bookingSearchHref, nearbyTravelDates, resolveBookingSearch } from "../app/dat-ve/_lib/booking-search.ts";
 import { BOOKING_CUTOFF_MS, tripDepartureAt, tripSaleState } from "../app/_lib/ticket-sale.ts";
-import { buildTicketTrips } from "../app/ve-xe/_lib/ticket-data.ts";
+import { buildTicketTrips, ticketRoutes } from "../app/ve-xe/_lib/ticket-data.ts";
 
 const read = (path) => readFile(path, "utf8");
 
@@ -60,6 +60,21 @@ test("daily trips roll forward and close exactly 30 minutes before departure in 
   assert.equal(tripSaleState(afterMidnight, departure - BOOKING_CUTOFF_MS), "closed");
   assert.equal(tripSaleState(afterMidnight, departure - 1), "closed");
   assert.equal(tripSaleState(afterMidnight, departure), "departed");
+});
+
+test("each route has distinct daily timetables and more departures on peak days", () => {
+  const trips = buildTicketTrips("2026-11-30");
+  const dates = [...new Set(trips.map(({ date }) => date))];
+  for (const route of ticketRoutes) {
+    const departures = dates.map((date) => trips.filter((trip) => trip.routeId === route.id && trip.date === date)
+      .map(({ departure }) => departure).sort());
+    assert.ok(departures.every((times) => times.length > 1 && new Set(times).size === times.length));
+    assert.equal(new Set(departures.map((times) => times.join(","))).size, 7);
+    assert.ok(departures[5].length > departures[1].length);
+  }
+  const sundayBmt = trips.filter((trip) => trip.routeId === "RT-SG-BMT" && trip.date === "2026-12-06");
+  assert.deepEqual(sundayBmt.find(({ departure }) => departure === "17:00")?.arrival, "23:15");
+  assert.deepEqual(sundayBmt.find(({ departure }) => departure === "22:30")?.arrival, "04:45");
 });
 
 test("customer checkout authenticates server-side and revalidates seats in one transaction", async () => {
