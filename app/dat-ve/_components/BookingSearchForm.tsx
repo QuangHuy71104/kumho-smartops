@@ -24,6 +24,6 @@ export default function BookingSearchForm({ routes, search, today, pending, onSe
   return <form className={styles.searchForm} onSubmit={submit}>
     <BookingRouteFields routes={routes} initialRouteId={search.routeId} />
     <label><span>Ngày đi</span><input name="ngay" type="date" min={today} defaultValue={search.date} required /></label>
-    <button className={styles.action} type="submit" disabled={!routes.length || pending}>{pending ? "Đang tìm…" : "Tìm chuyến xe"}<span aria-hidden="true">→</span></button>
+    <button className={styles.action} type="submit" disabled={!routes.length || pending}>{pending ? "Đang tìm…" : "Tìm chuyến xe"}</button>
   </form>;
 }

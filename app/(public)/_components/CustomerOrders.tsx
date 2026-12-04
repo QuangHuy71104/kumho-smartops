@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { formatTravelDate } from "../../ve-xe/_lib/ticket-data";
+import { formatDemoPrice, formatTravelDate } from "../../ve-xe/_lib/ticket-data";
 import styles from "../public.module.css";
 import page from "../secondary.module.css";
 
 type CustomerOrder = {
   id: string;
   status: string;
+  total_amount: number | string;
   items: { tripId: string; routeLabel: string; date: string; departure: string; seats: string[]; status: string | null }[];
 };
 
@@ -55,6 +56,7 @@ export default function CustomerOrders() {
           <div><dt>Ghế</dt><dd>{item.seats.join(", ")}</dd></div>
         </dl>
       </li>)}</ul>
+      {Number.isFinite(Number(order.total_amount)) ? <div className={page.orderTotal}><span>Tổng tiền</span><strong>{formatDemoPrice(Number(order.total_amount))}</strong></div> : null}
     </li>)}</ul> : <p className={page.stateBox} role="status">Không tìm thấy mã đơn phù hợp.</p>}
   </section>;
 }

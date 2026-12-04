@@ -25,9 +25,9 @@ export default async function PublicLayout({ children }: { children: ReactNode }
     <main className={styles.main} id="noi-dung" tabIndex={-1}>{children}</main>
     <footer className={styles.footer}>
       <div className={styles.footerFrame}>
-        <div><Link className={styles.footerBrand} href="/">KumhoGo</Link><p>Đặt vé và tra cứu hành trình xe khách liên tỉnh.</p></div>
+        <div><Link className={styles.footerBrand} href="/">KumhoGo</Link><p>{kumhoSamco.name}</p><p>{kumhoSamco.address}</p></div>
         <div><strong>Hành khách</strong><Link href="/dat-ve">Đặt vé</Link><Link href="/ve-cua-toi">Vé của tôi</Link><Link href="/ho-tro">Hỗ trợ</Link></div>
-        <div><strong>Kumho Samco Buslines</strong><Link href="/gioi-thieu">Giới thiệu</Link><a href={kumhoSamco.bookingLine.href}>Đặt vé {kumhoSamco.bookingLine.label}</a><Link href="/quan-tri/dang-nhap">Cổng quản lý</Link></div>
+        <div><strong>Tổng đài đặt vé</strong><a className={styles.footerPhone} href={kumhoSamco.bookingLine.href}>{kumhoSamco.bookingLine.label}</a><Link href="/gioi-thieu">Giới thiệu</Link><Link href="/quan-tri/dang-nhap">Cổng quản lý</Link></div>
       </div>
     </footer>
   </div>;

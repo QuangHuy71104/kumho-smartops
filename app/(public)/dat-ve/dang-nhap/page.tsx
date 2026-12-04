@@ -6,6 +6,7 @@ import { customerReturn } from "../../../../lib/supabase/customer-return.ts";
 import { getCurrentAppUser } from "../../../../lib/supabase/server.ts";
 import GoogleMark from "../../_components/GoogleMark";
 import styles from "../../public.module.css";
+import page from "../../secondary.module.css";
 
 export const metadata: Metadata = { title: "Đăng nhập hành khách", robots: { index: false, follow: false } };
 
@@ -23,16 +24,21 @@ export default async function CustomerLoginPage({ searchParams }: { searchParams
   const configured = isCustomerAuthConfigured();
   const error = query.error && Object.hasOwn(errorMessages, query.error) ? errorMessages[query.error] : null;
 
-  return <div className={`${styles.frame} ${styles.loginFrame}`}>
-    <section className={styles.contentPanel}>
-      <p className={styles.eyebrow}>Tài khoản hành khách</p>
-      <h1>Đăng nhập KumhoGo</h1>
-      <p>Dùng tài khoản Google để đặt vé và xem các đơn của bạn.</p>
-      {error ? <p className={styles.notice} role="alert">{error}</p> : null}
-      {configured ? <a className={styles.secondary} href={`/auth/customer/google?next=${encodeURIComponent(next)}`}><GoogleMark /> Tiếp tục với Google</a> : (
-        <p className={styles.notice} role="status">Đăng nhập Google chưa khả dụng.</p>
-      )}
-      <p><Link className={styles.textLink} href="/quan-tri/dang-nhap">Đăng nhập cổng quản lý →</Link></p>
+  return <div className={`${styles.frame} ${page.loginFrame}`}>
+    <Link href={next} className={page.textLink}><span aria-hidden="true">←</span> Quay lại</Link>
+    <section className={page.loginCard} aria-labelledby="login-title">
+      <div className={page.loginIntro}>
+        <h1 id="login-title">Đăng nhập KumhoGo</h1>
+        <p>Đặt vé, xem lịch sử hành trình và nhận hỗ trợ từ một tài khoản hành khách.</p>
+      </div>
+      <div className={page.loginOptions}>
+        <p>Dùng tài khoản Google của bạn để tiếp tục.</p>
+        {error ? <p className={page.stateBox} role="alert">{error}</p> : null}
+        {configured ? <a className={`${styles.secondary} ${page.googleButton}`} href={`/auth/customer/google?next=${encodeURIComponent(next)}`}><GoogleMark /> Tiếp tục với Google</a> : (
+          <p className={page.stateBox} role="status">Đăng nhập Google chưa khả dụng.</p>
+        )}
+        <Link className={page.textLink} href="/quan-tri/dang-nhap">Đăng nhập cổng quản lý <span aria-hidden="true">→</span></Link>
+      </div>
     </section>
   </div>;
 }

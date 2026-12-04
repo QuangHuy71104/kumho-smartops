@@ -8,3 +8,18 @@ export const kumhoSamco = {
   bookingLine: { label: "1900 6065", href: "tel:19006065" },
   hotline: { label: "0903 580 000", href: "tel:0903580000" },
 };
+
+// https://kumhosamco.com.vn/xe-khach-sai-gon-buon-ma-thuot/ and /tong-dai-dat-ve/
+export const buonMaThuotService = {
+  duration: "Khoảng 7,5–8 giờ",
+  officeHours: "05:00–23:30",
+  stops: [
+    { city: "TP.HCM", terminal: "Bến xe Miền Đông cũ", address: "292 Đinh Bộ Lĩnh, phường Bình Thạnh, TP.HCM", phone: { label: "028 3511 2112", href: "tel:02835112112" } },
+    { city: "Buôn Ma Thuột", terminal: "Văn phòng Kumho Samco", address: "148–150 Lê Duẩn, Buôn Ma Thuột", phone: { label: "0262 3999 898", href: "tel:02623999898" } },
+  ],
+  coaches: [
+    { name: "Xe giường nằm", detail: "34 giường" },
+    { name: "Xe phòng nằm", detail: "22 phòng" },
+    { name: "Xe phòng nằm", detail: "24 phòng" },
+  ],
+};
