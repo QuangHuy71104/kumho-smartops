@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { kumhoSamco } from "../../content/kumho-samco";
@@ -66,6 +67,31 @@ function TripCard({ trip, route, inCart, available, closed, scheduleOnly, locked
       <dl><div><dt>Điểm đón</dt><dd>{trip.pickupPoint}</dd></div><div><dt>Điểm trả</dt><dd>{trip.dropoffPoint}</dd></div></dl>
     </details>
   </article>;
+}
+
+function BookingGuide() {
+  return <section className={styles.bookingGuide} id="huong-dan-dat-ve" aria-labelledby="booking-guide-title">
+    <figure className={styles.guidePicture}>
+      <Image src="/kumhogo-sleeper-interior.webp" alt="Khoang xe giường nằm với lối đi ở giữa" fill sizes="(max-width: 720px) 90vw, (max-width: 1100px) 33vw, 390px" />
+      <figcaption>Ảnh minh họa</figcaption>
+    </figure>
+    <div className={styles.guideContent}>
+      <h2 id="booking-guide-title">Hướng dẫn đặt vé</h2>
+      <details>
+        <summary>Xem điểm đón và giờ đến ở đâu?</summary>
+        <p>Mở <strong>Điểm đón và trả khách</strong> trên thẻ chuyến để xem địa chỉ cụ thể. Nếu xe đến sau nửa đêm, giờ đến sẽ có nhãn <strong>Đến ngày hôm sau</strong>. Đặt vé chậm nhất {BOOKING_CUTOFF_MINUTES} phút trước giờ đi.</p>
+      </details>
+      <details>
+        <summary>Chọn ghế hoặc giường như thế nào?</summary>
+        <p>Dùng bộ lọc <strong>Loại xe</strong> để tìm xe ghế ngồi, giường nằm hoặc khoang riêng khi tuyến có nhiều lựa chọn. Trên xe có hai tầng, chọn <strong>Tầng dưới</strong> hoặc <strong>Tầng trên</strong> để xem từng sơ đồ. Bạn chỉ có thể chọn chỗ còn trống.</p>
+      </details>
+      <details>
+        <summary>Khi nào vé xuất hiện trong tài khoản?</summary>
+        <p>Giỏ vé lưu lựa chọn của bạn. Để gửi yêu cầu giữ chỗ, đăng nhập Google, điền thông tin người đặt rồi bấm <strong>Xác nhận đặt vé</strong>. Khi hệ thống cấp mã đơn, xem trạng thái trong <Link href="/ve-cua-toi">Vé của tôi</Link>.</p>
+      </details>
+      <Link className={styles.guideSupport} href="/ho-tro">Hỗ trợ đơn vé</Link>
+    </div>
+  </section>;
 }
 
 export default function CustomerBookingSite({ user, authConfigured, catalog, catalogState, search, today, serverTime }: {
@@ -242,7 +268,10 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
   return <>
     <div className={styles.masthead}>
       <div className={publicStyles.frame}>
-        <div className={styles.intro}><h1>Tìm chuyến xe</h1></div>
+        <div className={styles.intro}>
+          <h1>Tìm chuyến xe</h1>
+          <a className={styles.guideLink} href="#huong-dan-dat-ve">Hướng dẫn đặt vé</a>
+        </div>
         <BookingSearchForm key={bookingSearchHref(search)} routes={catalog.routes} search={search} today={today} pending={pending} onSearch={searchTrips} />
       </div>
     </div>
@@ -331,6 +360,7 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
           </div>
         </div>
       </div>
+      <BookingGuide />
     </div>
 
     {cartCount ? <div className={styles.mobileCart} data-booking-mobile-cart><div><span>{cartCount} chỗ trong giỏ</span><strong>{formatDemoPrice(cartTotal)}</strong></div><a className={styles.action} href="#gio-ve">Xem giỏ vé</a></div> : null}

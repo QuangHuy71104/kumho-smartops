@@ -18,9 +18,15 @@ export const metadata: Metadata = {
 };
 
 const HOME_ROUTES = [
-  { id: "RT-SG-BMT", from: "TP.HCM", to: "Buôn Ma Thuột" },
-  { id: "RT-SG-VT", from: "TP.HCM", to: "Vũng Tàu" },
-  { id: "RT-SG-CT", from: "TP.HCM", to: "Cần Thơ" },
+  { id: "RT-SG-BMT", from: "TP.HCM", to: "Buôn Ma Thuột", description: "Đồi cà phê và những buổi sớm trên cao nguyên.", photo: "/kumhogo-highlands.webp", alt: "Minh họa đồi cà phê trên cao nguyên" },
+  { id: "RT-SG-VT", from: "TP.HCM", to: "Vũng Tàu", description: "Bờ biển và những cung đường ven đồi.", photo: "/kumhogo-coast.webp", alt: "Minh họa bãi biển và đồi ven bờ" },
+  { id: "RT-SG-CT", from: "TP.HCM", to: "Cần Thơ", description: "Chợ nổi và nhịp sống miền sông nước.", photo: "/kumhogo-mekong.webp", alt: "Minh họa ghe chở trái cây trên sông miền Tây" },
+] as const;
+
+const PASSENGER_GUIDES = [
+  { heading: "Kiểm tra điểm đón", text: "Mở chi tiết chuyến để xem bến, quầy đón và giờ đến. Chuyến qua đêm có thể đến vào ngày hôm sau.", href: "/ho-tro#chuan-bi-chuyen-di", label: "Chuẩn bị trước chuyến" },
+  { heading: "Hành lý và trung chuyển", text: "Xem mức hành lý nhà xe công bố cho tuyến Buôn Ma Thuột và cách hỏi về điểm trung chuyển.", href: "/ho-tro#hanh-ly-trung-chuyen", label: "Xem hướng dẫn hành lý" },
+  { heading: "Tra cứu vé đã đặt", text: "Đăng nhập bằng tài khoản đã đặt vé để xem mã đơn, mã chỗ và trạng thái của chuyến.", href: "/ve-cua-toi", label: "Mở Vé của tôi" },
 ] as const;
 
 async function TripDiscovery() {
@@ -57,15 +63,21 @@ async function TripDiscovery() {
         <Link className={shared.textLink} href="/dat-ve">Xem tất cả chuyến</Link>
       </div>
       <div className={styles.routeGrid}>
-        {routes.map(({ id, from, to }) => {
+        {routes.map(({ id, from, to, description, photo, alt }) => {
           const trip = bookableTrips.find((item) => item.routeId === id);
           const query = trip ? { tuyen: id, ngay: trip.date } : { tuyen: id };
           return <Link key={id} className={styles.routeCard} href={{ pathname: "/dat-ve", query }}>
-            <div className={styles.routeStops}>
-              <span>{from}</span>
-              <span className={styles.routeLine} aria-hidden="true" />
-              <span className={shared.srOnly}>đến</span>
-              <strong>{to}</strong>
+            <div className={styles.routePhoto}>
+              <Image src={photo} alt={alt} fill sizes="(max-width: 530px) 90vw, (max-width: 760px) 44vw, (max-width: 1330px) 30vw, 390px" />
+            </div>
+            <div className={styles.routeCardBody}>
+              <div className={styles.routeStops}>
+                <span>{from}</span>
+                <span className={styles.routeLine} aria-hidden="true" />
+                <span className={shared.srOnly}>đến</span>
+                <strong>{to}</strong>
+              </div>
+              <p>{description}</p>
             </div>
             <div className={styles.routeSummary}>
               {trip && catalogState === "connected" ? <>
@@ -101,23 +113,44 @@ export default function HomePage() {
     </Suspense>
 
     <section className={`${shared.frame} ${styles.service}`} aria-labelledby="service-title">
+      <figure className={styles.servicePhoto}>
+        <Image src="/kumhogo-sleeper-interior.webp" alt="Khoang giường nằm hai tầng với rèm và gối" fill sizes="(max-width: 760px) 90vw, (max-width: 1330px) 44vw, 545px" />
+        <figcaption>Ảnh minh họa</figcaption>
+      </figure>
       <div className={styles.serviceCopy}>
         <p>Thông tin tuyến do Kumho Samco công bố</p>
         <h2 id="service-title">TP.HCM – Buôn Ma Thuột</h2>
-        <p>Thời gian di chuyển {buonMaThuotService.duration.toLocaleLowerCase("vi-VN")}.</p>
-        <Link href="/gioi-thieu" className={shared.secondary}>Thông tin nhà xe</Link>
-      </div>
-      <div className={styles.serviceDetails}>
+        <p>Di chuyển {buonMaThuotService.duration.toLocaleLowerCase("vi-VN")}. Nhà xe công bố miễn phí {buonMaThuotService.includedBaggage} trên tuyến này.</p>
         <div className={styles.coaches}>
           {buonMaThuotService.coaches.map(({ name, detail }) => <div key={detail}><strong>{detail}</strong><span>{name}</span></div>)}
         </div>
-        <p>Xác nhận lịch khai thác qua tổng đài <a href={kumhoSamco.bookingLine.href}>{kumhoSamco.bookingLine.label}</a>.</p>
+        <div className={styles.serviceActions}>
+          <Link href="/gioi-thieu#fleet-title" className={shared.secondary}>Xem các loại xe</Link>
+          <a className={shared.textLink} href={kumhoSamco.bookingLine.href}>Tổng đài {kumhoSamco.bookingLine.label}</a>
+        </div>
       </div>
     </section>
 
-    <section className={`${shared.frame} ${styles.quickLinks}`} aria-label="Thông tin hành khách">
-      <Link href="/ve-cua-toi"><strong>Vé của tôi</strong><span>Tra cứu mã vé và trạng thái đơn.</span></Link>
-      <Link href="/ho-tro"><strong>Hỗ trợ chuyến đi</strong><span>Gửi yêu cầu về vé hoặc gọi tổng đài.</span></Link>
+    <section className={`${shared.frame} ${styles.passengerGuide}`} aria-labelledby="passenger-guide-title">
+      <div className={styles.sectionHeading}>
+        <h2 id="passenger-guide-title">Chuẩn bị cho chuyến đi</h2>
+        <Link className={shared.textLink} href="/ho-tro">Hỗ trợ hành khách</Link>
+      </div>
+      <div className={styles.guideGrid}>
+        {PASSENGER_GUIDES.map(({ heading, text, href, label }) => <article key={href}>
+          <h3>{heading}</h3>
+          <p>{text}</p>
+          <Link className={shared.textLink} href={href}>{label}</Link>
+        </article>)}
+      </div>
+    </section>
+
+    <section className={`${shared.frame} ${styles.groupTravel}`} aria-labelledby="group-travel-title">
+      <div>
+        <h2 id="group-travel-title">Thuê xe cho chuyến đi theo đoàn</h2>
+        <p>Kumho Samco có xe kèm tài xế cho đoàn du lịch, trường học và doanh nghiệp.</p>
+      </div>
+      <Link className={shared.secondary} href="/ho-tro#tu-van-thue-xe">Liên hệ thuê xe</Link>
     </section>
   </>;
 }

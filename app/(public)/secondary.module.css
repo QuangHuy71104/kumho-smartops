@@ -102,6 +102,8 @@
 .serviceCards p, .office p { margin: 0; color: var(--subtle); line-height: 1.55; }
 .serviceCards a { margin-top: 3px; color: var(--wine-deep); font-weight: 700; }
 .serviceCards a:hover { text-decoration: underline; text-underline-offset: .16em; }
+.coachCards article { border-top: 3px solid var(--wine); }
+.preparation article { background: color-mix(in srgb, #f5c776 13%, var(--card)); }
 
 .routeFacts { padding: clamp(16px, 3.5vw, 30px); border: 1px solid var(--stroke); border-radius: 16px; background: var(--card); }
 .routeStops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
@@ -110,6 +112,31 @@
 .routeStops dd span { color: var(--subtle); font-size: .88rem; font-weight: 500; }
 .routeNotes { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 12px; }
 .routeNotes p { margin: 0; color: var(--subtle); line-height: 1.5; }
+
+.charter, .passengerServices {
+  margin-top: clamp(28px, 5vw, 54px);
+  padding: clamp(17px, 3.5vw, 33px);
+  border: 1px solid var(--stroke);
+  border-radius: 16px;
+  background: var(--card);
+}
+.charter { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 18px 32px; }
+.charterCopy { max-width: 66ch; }
+.charterCopy h2 { margin: 0; font-size: clamp(1.19rem, 2.2vw, 1.55rem); line-height: 1.35; letter-spacing: -.028em; }
+.charterCopy p { margin: 6px 0 0; color: var(--subtle); line-height: 1.55; }
+.charterContacts { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 0; }
+.charterContacts dt { color: var(--subtle); font-size: .86rem; }
+.charterContacts dd { margin: 4px 0 0; }
+
+.assistanceList {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 14px;
+}
+.assistanceList > div { padding: 12px 13px; border-left: 2px solid var(--wine); background: #f7f4ef; }
+.assistanceList dt { font-weight: 750; }
+.assistanceList dd { margin: 5px 0 0; color: var(--subtle); line-height: 1.55; }
 
 .loginFrame { max-width: 900px; padding-top: clamp(25px, 5vw, 68px); }
 .loginCard {
@@ -154,7 +181,7 @@
   line-height: 1.35;
   letter-spacing: -.028em;
 }
-.panel h2[id], .faq h2[id] { scroll-margin-top: 92px; }
+.panel h2[id], .faq h2[id], .sectionHeading h2[id], .charterCopy h2[id] { scroll-margin-top: 92px; }
 
 .contactPanel { border-top: 3px solid var(--wine); }
 .accountPanel { min-height: 210px; align-content: center; }
@@ -300,7 +327,7 @@
   .loginCard { gap: 0; }
   .aboutGrid { gap: 22px; }
   .aboutPhoto { aspect-ratio: 16 / 9; }
-  .aboutFacts, .serviceCards { grid-template-columns: 1fr; }
+  .aboutFacts, .serviceCards, .assistanceList { grid-template-columns: 1fr; }
   .aboutFacts > div + div { border-top: 1px solid var(--stroke); border-left: 0; }
 }
 

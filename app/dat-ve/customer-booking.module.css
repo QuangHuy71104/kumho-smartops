@@ -7,8 +7,10 @@
   color: #fffdf9;
 }
 .masthead::before { position: absolute; z-index: -1; inset: -165px -150px auto auto; width: min(51vw, 600px); aspect-ratio: 1; border: 1px solid #f5c77645; border-radius: 50%; box-shadow: 0 0 0 26px #f5c77614, 0 0 0 54px #f5c7761d; content: ""; pointer-events: none; }
-.intro { margin-bottom: clamp(16px, 2vw, 25px); }
+.intro { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 20px; margin-bottom: clamp(16px, 2vw, 25px); }
 .intro h1 { margin: 0; font-size: clamp(2.1rem, 4vw, 3.45rem); font-weight: 800; line-height: 1.05; letter-spacing: -.055em; }
+.guideLink { display: inline-flex; min-height: 44px; align-items: center; color: #fffdf9; font-size: .875rem; font-weight: 700; text-decoration: underline; text-underline-offset: .2em; }
+.guideLink:hover { color: #f5c776; }
 .searchForm { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(145px, .64fr) auto; align-items: end; gap: 12px; padding: clamp(12px, 1.7vw, 20px); border: 1px solid #ffffff26; border-radius: 16px; background: var(--card); box-shadow: 0 12px 30px #1f12292b; }
 .searchForm label, .checkout label { display: grid; gap: 6px; min-width: 0; color: var(--brown); font-size: .875rem; font-weight: 700; }
 .searchForm select, .searchForm input, .sort select, .checkout input, .checkout select { width: 100%; min-width: 0; min-height: 46px; border: 1px solid var(--stroke); border-radius: 8px; padding: 8px 12px; background: #fffdf9; color: var(--brown); font-size: .91rem; font-weight: 600; }
@@ -98,6 +100,20 @@
 .bookingNotes p + p { margin-top: 8px; }
 .bookingNotes a { color: var(--wine-deep); font-weight: 750; text-decoration: underline; text-underline-offset: .16em; }
 .bookingNotes a[href^="tel:"] { white-space: nowrap; }
+.bookingGuide { display: grid; grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr); margin-top: clamp(30px, 5vw, 64px); overflow: hidden; scroll-margin-top: 101px; border: 1px solid var(--stroke); border-radius: 16px; background: var(--card); }
+.guidePicture { position: relative; min-height: 245px; margin: 0; background: #241727; }
+.guidePicture img { object-fit: cover; }
+.guidePicture figcaption { position: absolute; right: 10px; bottom: 10px; border-radius: 5px; padding: 4px 8px; background: #241727df; color: #fffdf9; font-size: .75rem; }
+.guideContent { min-width: 0; padding: clamp(16px, 3vw, 33px); }
+.guideContent h2 { margin: 0 0 8px; font-size: clamp(1.28rem, 2vw, 1.73rem); letter-spacing: -.03em; }
+.guideContent details { border-bottom: 1px solid var(--stroke); }
+.guideContent summary { display: flex; min-height: 45px; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; list-style: none; font-weight: 700; cursor: pointer; }
+.guideContent summary::-webkit-details-marker { display: none; }
+.guideContent summary::after { color: var(--wine); font-size: 1.25rem; content: "+" / ""; }
+.guideContent details[open] summary::after { content: "−" / ""; }
+.guideContent details p { max-width: 62ch; margin: 0 0 12px; color: var(--subtle); line-height: 1.54; }
+.guideContent a { color: var(--wine-deep); font-weight: 750; text-decoration: underline; text-underline-offset: .17em; }
+.guideSupport { display: inline-flex; min-height: 44px; align-items: flex-end; padding-bottom: 6px; }
 .cartList { margin: 0; padding: 0 16px; list-style: none; }
 .cartList li { position: relative; display: grid; gap: 2px; padding: 12px 38px 12px 0; font-size: .85rem; }
 .cartList li + li { border-top: 1px solid var(--stroke); }
@@ -170,6 +186,10 @@
   .mobileCart strong { color: var(--wine-deep); font-size: 1rem; }
   .searchForm { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .searchForm button { width: 100%; }
+}
+@media (max-width: 720px) {
+  .bookingGuide { grid-template-columns: 1fr; scroll-margin-top: 18px; }
+  .guidePicture { min-height: 0; aspect-ratio: 2 / 1; }
 }
 @media (max-width: 530px) {
   .dateRail { gap: 2px; }
