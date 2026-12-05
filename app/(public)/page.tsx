@@ -146,20 +146,32 @@ export default function HomePage() {
         <Link className={shared.textLink} href="/tin-tuc">Xem Tin tức <span aria-hidden="true">→</span></Link>
       </div>
       <div className={styles.guideGrid}>
-        {newsArticles.slice(0, 3).map(({ slug, title, summary }) => <article key={slug}>
-          <h3><Link href={`/tin-tuc/${slug}`}>{title}</Link></h3>
-          <p>{summary}</p>
-          <span aria-hidden="true">→</span>
+        {newsArticles.slice(0, 3).map(({ slug, title, summary, image, imageAlt }) => <article key={slug}>
+          <Link className={styles.guideCard} href={`/tin-tuc/${slug}`} aria-labelledby={`guide-${slug}`}>
+            <figure className={styles.guidePhoto}>
+              <Image src={image} alt={imageAlt} fill sizes="(max-width: 620px) 90vw, (max-width: 900px) 44vw, (max-width: 1330px) 30vw, 390px" />
+              <figcaption>Ảnh minh họa</figcaption>
+            </figure>
+            <div className={styles.guideCopy}>
+              <h3 id={`guide-${slug}`}>{title}</h3>
+              <p>{summary}</p>
+              <span aria-hidden="true">→</span>
+            </div>
+          </Link>
         </article>)}
       </div>
     </section>
 
     <section className={`${shared.frame} ${styles.groupTravel}`} aria-labelledby="group-travel-title">
-      <div>
+      <div className={styles.groupCopy}>
         <h2 id="group-travel-title">Thuê xe cho chuyến đi theo đoàn</h2>
         <p>Kumho Samco có xe kèm tài xế cho đoàn du lịch, trường học và doanh nghiệp.</p>
+        <Link className={shared.secondary} href="/lien-he#tu-van-thue-xe">Liên hệ thuê xe</Link>
       </div>
-      <Link className={shared.secondary} href="/lien-he#tu-van-thue-xe">Liên hệ thuê xe</Link>
+      <figure className={styles.groupPhoto}>
+        <Image src="/kumhogo-group-charter.webp" alt="Nhóm khách mang hành lý chuẩn bị lên xe đi theo đoàn" fill sizes="(max-width: 620px) 90vw, (max-width: 1330px) 41vw, 550px" />
+        <figcaption>Ảnh minh họa</figcaption>
+      </figure>
     </section>
   </>;
 }

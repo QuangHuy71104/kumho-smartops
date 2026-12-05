@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { buonMaThuotService, kumhoSamco } from "../../../content/kumho-samco";
 import { getCurrentAppUser } from "../../../lib/supabase/server.ts";
@@ -21,15 +22,19 @@ export default async function SupportPage() {
   const canSend = isCustomerAuthConfigured() && !!process.env.DATABASE_URL?.trim();
   return <>
     <section className={page.masthead} aria-labelledby="support-title">
-      <div className={`${styles.frame} ${page.mastheadInner}`}>
+      <div className={`${styles.frame} ${page.aboutGrid}`}>
         <div>
           <h1 id="support-title">Liên hệ</h1>
           <p>Gọi tổng đài, tìm phòng vé hoặc gửi yêu cầu về chuyến đi của bạn.</p>
+          <div className={`${page.mastheadActions} ${page.contactActions}`}>
+            <a className={page.mastheadAction} href="#request-heading">Gửi yêu cầu <span aria-hidden="true">↓</span></a>
+            <a className={page.mastheadAction} href="#offices-heading">Tìm phòng vé <span aria-hidden="true">↓</span></a>
+          </div>
         </div>
-        <div className={page.mastheadActions}>
-          <a className={page.mastheadAction} href="#request-heading">Gửi yêu cầu <span aria-hidden="true">↓</span></a>
-          <a className={page.mastheadAction} href="#offices-heading">Tìm phòng vé <span aria-hidden="true">↓</span></a>
-        </div>
+        <figure className={`${page.aboutPhoto} ${page.contactPhoto}`}>
+          <Image src="/kumhogo-ticket-counter.webp" alt="Nhân viên quầy vé hướng dẫn hành khách xem thông tin chuyến đi" fill sizes="(max-width: 740px) 90vw, (max-width: 1330px) 47vw, 620px" />
+          <figcaption>Ảnh minh họa</figcaption>
+        </figure>
       </div>
     </section>
     <div className={`${styles.frame} ${page.shell}`}>

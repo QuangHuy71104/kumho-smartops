@@ -25,6 +25,7 @@
 
 .masthead p, .loginIntro p { max-width: 47ch; margin: 12px 0 0; color: #e9dbdf; line-height: 1.6; }
 .mastheadActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.contactActions { margin-top: 19px; }
 .mastheadAction {
   display: inline-flex;
   width: fit-content;
@@ -61,6 +62,8 @@
   background: #312539;
 }
 .aboutPhoto img { object-fit: cover; }
+.contactPhoto { height: clamp(170px, 19vw, 222px); aspect-ratio: auto; }
+.contactPhoto img { object-position: center 42%; }
 .aboutPhoto figcaption {
   position: absolute;
   right: 10px;
@@ -321,6 +324,7 @@
   .loginCard { gap: 0; }
   .aboutGrid { gap: 22px; }
   .aboutPhoto { aspect-ratio: 16 / 9; }
+  .contactPhoto { height: clamp(145px, 31vw, 205px); aspect-ratio: auto; }
   .aboutFacts, .serviceCards, .assistanceList { grid-template-columns: 1fr; }
   .aboutFacts > div + div { border-top: 1px solid var(--stroke); border-left: 0; }
 }

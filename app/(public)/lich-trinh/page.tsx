@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Form from "next/form";
+import Image from "next/image";
 import Link from "next/link";
 import { kumhoSamco } from "../../../content/kumho-samco";
 import { operatingClock, operatingDate } from "../../_lib/operating-time";
@@ -45,8 +46,16 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   return <>
     <section className={styles.masthead} aria-labelledby="schedule-title">
       <div className={shared.frame}>
-        <h1 id="schedule-title">Lịch trình xe khách</h1>
-        <p>Tra cứu giờ đi, giờ đến và dòng xe theo tuyến.</p>
+        <div className={styles.mastheadIntro}>
+          <div>
+            <h1 id="schedule-title">Lịch trình xe khách</h1>
+            <p>Tra cứu giờ đi, giờ đến và dòng xe theo tuyến.</p>
+          </div>
+          <figure className={styles.boardingPhoto}>
+            <Image src="/kumhogo-boarding.webp" alt="Hai hành khách kéo vali đến cửa xe khách ở bến" fill sizes="(max-width: 610px) 90vw, (max-width: 1330px) 40vw, 540px" />
+            <figcaption>Ảnh minh họa</figcaption>
+          </figure>
+        </div>
         <Form key={scheduleHref(search)} action="/lich-trinh" scroll={false} className={styles.search}>
           <BookingRouteFields routes={catalog.routes} initialRouteId={search.routeId} />
           <label><span>Ngày đi</span><input type="date" name="ngay" min={today} defaultValue={search.date} required /></label>

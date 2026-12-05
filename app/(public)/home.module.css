@@ -58,7 +58,7 @@
 .quickActions strong, .quickActions small { display: block; }
 .quickActions strong { font-size: .9rem; }
 .quickActions small { color: var(--subtle); font-size: .81rem; }
-.quickActions a > :last-child, .guideGrid article > span { color: var(--wine); font-weight: 750; }
+.quickActions a > :last-child, .guideCopy > span { color: var(--wine); font-weight: 750; }
 
 .featured, .service, .passengerGuide, .groupTravel { margin-top: clamp(34px, 5vw, 65px); }
 .sectionHeading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 20px; margin-bottom: 16px; }
@@ -77,7 +77,7 @@
 }
 .routeCard:hover { border-color: var(--wine); box-shadow: 0 5px 16px #451f2714; }
 .routePhoto { position: relative; overflow: hidden; aspect-ratio: 16 / 9; background: #eadfd6; }
-.routePhoto img, .servicePhoto img { object-fit: cover; }
+.routePhoto img, .servicePhoto img, .guidePhoto img, .groupPhoto img { object-fit: cover; }
 .routeCardBody { padding: 15px 16px; }
 .routeCardBody p { margin: 7px 0 0; color: var(--subtle); font-size: .88rem; line-height: 1.55; }
 .routeStops { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 11px; }
@@ -110,7 +110,7 @@
   background: #f6ecef;
 }
 .servicePhoto { position: relative; min-height: 315px; margin: 0; background: #dbcbc4; }
-.servicePhoto figcaption { position: absolute; inset: auto auto 12px 12px; border-radius: 5px; padding: 4px 7px; background: #241727e6; color: #fff; font-size: .75rem; }
+.servicePhoto figcaption, .guidePhoto figcaption, .groupPhoto figcaption { position: absolute; inset: auto auto 10px 10px; border-radius: 5px; padding: 4px 7px; background: #241727e6; color: #fff; font-size: .75rem; }
 .serviceCopy { align-self: center; min-width: 0; padding: clamp(18px, 4vw, 42px); }
 .serviceCopy > p { margin: 0; color: var(--subtle); line-height: 1.55; }
 .serviceCopy > p:first-child { margin-bottom: 8px; color: var(--wine-deep); font-size: .875rem; font-weight: 730; }
@@ -123,20 +123,31 @@
 .coaches span { color: var(--subtle); font-size: .81rem; }
 
 .guideGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.guideGrid > article { position: relative; display: grid; grid-template-rows: auto 1fr auto; gap: 8px; min-width: 0; border: 1px solid var(--stroke); border-radius: 12px; padding: clamp(14px, 2vw, 24px); background: var(--card); }
-.guideGrid > article:hover { border-color: var(--wine); }
+.guideGrid > article { display: grid; min-width: 0; }
+.guideCard { display: grid; grid-template-rows: auto 1fr; overflow: hidden; border: 1px solid var(--stroke); border-radius: 12px; background: var(--card); }
+.guideCard:hover { border-color: var(--wine); }
+.guidePhoto, .groupPhoto { position: relative; margin: 0; background: #eadfd6; }
+.guidePhoto { aspect-ratio: 16 / 9; }
+.guidePhoto img { object-position: center 60%; }
+.guideCopy { display: grid; grid-template-rows: auto 1fr auto; gap: 8px; padding: clamp(14px, 2vw, 22px); }
+.guideCopy > span { justify-self: end; }
 .guideGrid h3 { margin: 0; font-size: 1.1rem; letter-spacing: -.023em; }
 .guideGrid p { margin: 0; color: var(--subtle); font-size: .91rem; line-height: 1.6; }
-.guideGrid a::after { position: absolute; inset: 0; content: ""; }
 
-.groupTravel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 15px 24px; border-radius: 15px; padding: clamp(18px, 4vw, 34px); background: var(--plum); color: var(--card); }
+.groupTravel { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); overflow: hidden; border-radius: 15px; background: var(--plum); color: var(--card); }
+.groupCopy { align-self: center; padding: clamp(18px, 4vw, 42px); }
+.groupPhoto { min-height: 210px; }
+.groupPhoto img { object-position: center 53%; }
 .groupTravel h2 { margin: 0; font-size: clamp(1.25rem, 2.5vw, 1.65rem); letter-spacing: -.032em; }
-.groupTravel p { margin: 6px 0 0; color: #eee0e7; font-size: .92rem; line-height: 1.6; }
+.groupTravel p { margin: 6px 0 15px; color: #eee0e7; font-size: .92rem; line-height: 1.6; }
 .groupTravel :focus-visible { outline-color: var(--gold); }
 
 @media (max-width: 940px) {
   .searchForm { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .searchForm .searchButton { width: 100%; }
+}
+@media (max-width: 900px) {
+  .guideGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
   .heroInner { align-items: start; min-height: 0; padding-block: 30px 0; }
@@ -152,7 +163,10 @@
   .routeGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .service { grid-template-columns: 1fr; }
   .servicePhoto { min-height: 0; aspect-ratio: 16 / 9; }
-  .guideGrid { grid-template-columns: 1fr; gap: 8px; }
+}
+@media (max-width: 620px) {
+  .guideGrid, .groupTravel { grid-template-columns: 1fr; }
+  .groupPhoto { aspect-ratio: 16 / 9; min-height: 0; }
 }
 @media (max-width: 530px) {
   .routeGrid { grid-template-columns: 1fr; gap: 12px; }

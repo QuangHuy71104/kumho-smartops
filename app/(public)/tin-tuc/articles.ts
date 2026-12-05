@@ -27,8 +27,8 @@ export const newsArticles: [NewsArticle, ...NewsArticle[]] = [
     topic: "cam-nang",
     title: "Đi Buôn Ma Thuột bằng xe khách cần chuẩn bị gì?",
     summary: "Chọn khung giờ, kiểm tra nơi đón và lưu thông tin vé trước khi ra bến.",
-    image: "/kumhogo-highlands.webp",
-    imageAlt: "Đồi cà phê phủ sương với hoa trắng ở tiền cảnh",
+    image: "/kumhogo-boarding.webp",
+    imageAlt: "Hai hành khách kéo vali đến cửa xe khách ở bến",
     sections: [
       {
         title: "Chọn giờ đi theo thời gian cần có mặt",
@@ -50,8 +50,8 @@ export const newsArticles: [NewsArticle, ...NewsArticle[]] = [
     topic: "dich-vu",
     title: "Chọn giường nằm hay phòng riêng cho chuyến đêm?",
     summary: "So sánh xe 34 giường, 22 phòng và 24 phòng trên tuyến TP.HCM – Buôn Ma Thuột.",
-    image: "/kumhogo-sleeper-interior.webp",
-    imageAlt: "Khoang xe khách với giường nằm và rèm che",
+    image: "/kumhogo-night-cabin.webp",
+    imageAlt: "Phòng nằm có rèm, chăn gối và cửa sổ nhìn ra trời chạng vạng",
     sections: [
       {
         title: "Xe 34 giường",
@@ -73,8 +73,8 @@ export const newsArticles: [NewsArticle, ...NewsArticle[]] = [
     topic: "cam-nang",
     title: "Hành lý và trung chuyển trên tuyến Buôn Ma Thuột",
     summary: "Xem mức hành lý ký gửi và cách báo trước khi cần trung chuyển.",
-    image: "/kumhogo-coach-office.webp",
-    imageAlt: "Xe khách đỗ trước khu vực đón khách",
+    image: "/kumhogo-baggage.webp",
+    imageAlt: "Vali và túi du lịch bên khoang hành lý của xe khách",
     sections: [
       {
         title: "Sắp xếp hành lý trước chuyến",
@@ -96,8 +96,8 @@ export const newsArticles: [NewsArticle, ...NewsArticle[]] = [
     topic: "dich-vu",
     title: "Thuê xe cho đoàn cần chuẩn bị thông tin gì?",
     summary: "Xác định số người, điểm đón trả và lịch trình trước khi hỏi loại xe và giá thuê.",
-    image: "/kumhogo-coach-hero.webp",
-    imageAlt: "Xe khách liên tỉnh trên đường qua vùng đồi xanh",
+    image: "/kumhogo-group-charter.webp",
+    imageAlt: "Nhóm khách mang hành lý chuẩn bị lên xe đi theo đoàn",
     sections: [
       {
         title: "Ước lượng số khách và hành lý",
