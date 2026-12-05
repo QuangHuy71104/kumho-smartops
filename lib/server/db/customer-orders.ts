@@ -14,13 +14,15 @@ export async function readCustomerOrders(
     : `orders.id = $1 AND $2 = regexp_replace(
          regexp_replace(orders.customer_phone, '[^0-9]', '', 'g'),
          '^(0084|84)([0-9]{9,10})$', '0\\2')`;
-  const onlineStatus = byAccount
-    ? `(SELECT status FROM public.passenger_order_payments WHERE order_id = orders.id
-         ORDER BY (status = 'review') DESC, created_at DESC LIMIT 1) AS online_status,`
+  const contact = byAccount && filter.exact
+    ? "json_build_object('name', orders.customer_name, 'phone', orders.customer_phone, 'email', orders.customer_email) AS contact,"
     : "";
   const { rows } = await getWorkspacePool().query<CustomerOrder>(
-    `SELECT orders.id, orders.status, orders.payment_method, ${onlineStatus}
+    `SELECT orders.id, orders.status, orders.payment_method, ${contact}
+            (SELECT status FROM public.passenger_order_payments WHERE order_id = orders.id
+              ORDER BY (status = 'review') DESC, created_at DESC LIMIT 1) AS online_status,
             orders.created_at, orders.total_amount,
+            (extract(epoch FROM statement_timestamp()) * 1000)::float8 AS "serverTime",
             coalesce(sum(items.line_total) FILTER (
               WHERE booking.status = 'Đã giữ chỗ' AND booking.payment_status = 'Chưa thanh toán'), 0)::text AS balance,
             (orders.status = 'Chờ thanh toán' AND coalesce(
@@ -33,15 +35,20 @@ export async function readCustomerOrders(
               ELSE 'Đã thanh toán'
             END AS payment_status,
             COALESCE(json_agg(json_build_object(
-              'tripId', items.trip_id, 'routeLabel', items.route_label,
+              'bookingId', booking.id, 'tripId', items.trip_id, 'routeId', routes.id,
+              'routeLabel', items.route_label, 'lineTotal', items.line_total,
               'date', items.service_date, 'departure', items.departure_time,
-              'seats', items.seat_codes, 'status', booking.status, 'pickupPoint', trips.pickup_point,
-              'paymentStatus', booking.payment_status
+              'departureAt', (extract(epoch FROM ((items.service_date + items.departure_time) AT TIME ZONE $3)) * 1000)::float8,
+              'seats', items.seat_codes, 'status', booking.status,
+              'pickupPoint', trips.pickup_point, 'dropoffPoint', trips.dropoff_point,
+              'paymentStatus', booking.payment_status, 'paymentMethod', booking.payment_method,
+              'refundStatus', booking.refund_status, 'refundAmount', booking.refund_amount
             ) ORDER BY items.id) FILTER (WHERE items.id IS NOT NULL), '[]') AS items
        FROM public.passenger_booking_orders AS orders
        LEFT JOIN public.passenger_booking_order_items AS items ON items.order_id = orders.id
        LEFT JOIN public.ticket_bookings AS booking ON booking.customer_order_id = orders.id AND booking.trip_id = items.trip_id
        LEFT JOIN public.ticket_trips AS trips ON trips.id = items.trip_id
+       LEFT JOIN public.ticket_routes AS routes ON routes.id = trips.route_id AND routes.status = 'active'
       WHERE ${where}
       GROUP BY orders.id
       ORDER BY orders.created_at DESC

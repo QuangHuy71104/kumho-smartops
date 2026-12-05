@@ -44,6 +44,10 @@ export type BookingDetails = {
 
 export type DemoBooking = BookingDetails & {
   customerOrderId?: string;
+  refundStatus?: "pending" | "refunded";
+  refundAmount?: number;
+  refundReference?: string;
+  providerTransaction?: string;
   id: string;
   tripId: string;
   routeLabel: string;

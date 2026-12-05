@@ -66,6 +66,7 @@ export default function TicketBookingClient() {
   const [selectedSeats, setSelectedSeats] = useState<string[]>([]);
   const [bookingDetails, setBookingDetails] = useState<BookingDetails>(INITIAL_BOOKING_DETAILS);
   const [bookingSearch, setBookingSearch] = useState("");
+  const [pendingRefundsOnly, setPendingRefundsOnly] = useState(false);
   const [selectedBooking, setSelectedBooking] = useState<DemoBooking | null>(null);
   const cashOrder = selectedBooking?.paymentMethod === "Tiền mặt" ? selectedBooking.customerOrderId : undefined;
   const cashDue = cashOrder ? visibleBookings
@@ -84,16 +85,12 @@ export default function TicketBookingClient() {
     && (bookingDetails.customerPhone.match(/\d/g)?.length ?? 0) >= 7;
   const filteredBookings = useMemo(() => {
     const keyword = bookingSearch.trim().toLocaleLowerCase("vi");
-    if (!keyword) return visibleBookings;
-    return visibleBookings.filter((booking) => [
-      booking.id,
-      booking.customerName,
-      booking.customerPhone,
-      booking.routeLabel,
-      booking.bookingChannel,
-      booking.customerOrderId ?? "",
-    ].some((value) => value.toLocaleLowerCase("vi").includes(keyword)));
-  }, [bookingSearch, visibleBookings]);
+    return visibleBookings.filter((booking) => (!pendingRefundsOnly || booking.refundStatus === "pending")
+      && (!keyword || [
+        booking.id, booking.customerName, booking.customerPhone, booking.routeLabel,
+        booking.bookingChannel, booking.customerOrderId ?? "",
+      ].some((value) => value.toLocaleLowerCase("vi").includes(keyword))));
+  }, [bookingSearch, pendingRefundsOnly, visibleBookings]);
 
   useEffect(() => {
     let active = true;
@@ -168,7 +165,9 @@ export default function TicketBookingClient() {
     }
   }
 
-  async function updateBooking(id: string, action: "cancel" | "record-payment", cashAmount?: number) {
+  async function updateBooking(id: string, action: "cancel" | "record-payment" | "record-refund", details?: {
+    cashAmount?: number; amount?: number; reference?: string;
+  }) {
     if (!(action === "cancel" ? canCancelBooking : canRecordPayment)) {
       setAnnouncement("Tài khoản chưa được cấp quyền thực hiện thao tác này.");
       return;
@@ -176,9 +175,10 @@ export default function TicketBookingClient() {
     setBusy(true);
     setError("");
     try {
-      await bookingRequest("PATCH", { id, action, cashAmount });
+      await bookingRequest("PATCH", { id, action, ...details });
       setSelectedBooking(null);
-      setAnnouncement(action === "cancel" ? `Đã hủy đặt chỗ ${id}.` : `Đã ghi nhận thanh toán cho vé ${id}.`);
+      setAnnouncement(action === "cancel" ? `Đã hủy đặt chỗ ${id}.`
+        : action === "record-refund" ? `Đã ghi nhận hoàn tiền cho vé ${id}.` : `Đã ghi nhận thanh toán cho vé ${id}.`);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Không thể cập nhật vé.");
     } finally {
@@ -190,6 +190,7 @@ export default function TicketBookingClient() {
   const selectedRoute = ticketRoutes.find((route) => route.id === activeSearch.routeId);
   const estimate = selectedTrip ? selectedTrip.price * selectedSeats.length : 0;
   const unpaidCount = visibleBookings.filter((booking) => booking.status === "Đã giữ chỗ" && booking.paymentStatus === "Chưa thanh toán").length;
+  const pendingRefunds = visibleBookings.filter((booking) => booking.refundStatus === "pending").length;
 
   return (
     <div className={styles.module}>
@@ -362,6 +363,7 @@ export default function TicketBookingClient() {
           <div><span>DANH SÁCH KHÁCH</span><h2 id="booking-history-title">Hành khách đã đặt vé</h2><p>{visibleBookings.length} đặt chỗ · {unpaidCount} chưa thanh toán</p></div>
           <div className={styles.historyControls}>
             <label><span className="sr-only">Tìm hành khách</span><input placeholder="Tìm tên, SĐT, mã vé..." type="search" value={bookingSearch} onChange={(event) => setBookingSearch(event.target.value)} /></label>
+            <button type="button" aria-pressed={pendingRefundsOnly} onClick={() => setPendingRefundsOnly((active) => !active)}>Đang hoàn tiền ({pendingRefunds})</button>
             <button type="button" disabled={busy} onClick={reloadBookings}>Làm mới</button>
           </div>
         </div>
@@ -383,11 +385,11 @@ export default function TicketBookingClient() {
                   </div>
                   <div className={styles.paymentInfo}>
                     <strong>{formatDemoPrice(booking.total)}</strong>
-                    <span data-payment={booking.paymentStatus}>{booking.paymentStatus}</span>
+                    <span data-payment={booking.paymentStatus}>{booking.refundStatus === "pending" ? "Đang hoàn tiền" : booking.refundStatus === "refunded" ? "Vé đã hoàn tiền" : booking.paymentStatus}</span>
                     <small>{booking.paymentMethod}</small>
                   </div>
                   <div className={styles.bookingActions}>
-                    {phoneLink ? <a href={phoneLink}>Gọi khách</a> : null}
+                    <button onClick={() => { setError(""); setSelectedBooking(booking); }} type="button">Chi tiết</button>
                     {booking.status === "Đã giữ chỗ" ? <button disabled={!canCancelBooking || busy} onClick={() => updateBooking(booking.id, "cancel")} type="button">Hủy vé</button> : <span data-status={booking.status}>{booking.status}</span>}
                   </div>
                 </article>
@@ -424,11 +426,25 @@ export default function TicketBookingClient() {
               <div><dt>Tổng tiền</dt><dd>{formatDemoPrice(selectedBooking.total)}</dd></div>
               {cashOrder ? <div className={styles.bookingDetailWide}><dt>Còn phải thu cho đơn {cashOrder}</dt><dd>{formatDemoPrice(cashDue ?? 0)}</dd></div> : null}
               <div><dt>Thời điểm tạo</dt><dd>{selectedBooking.createdAt}</dd></div>
+              {selectedBooking.providerTransaction ? <div><dt>Giao dịch OnePay</dt><dd>{selectedBooking.providerTransaction}</dd></div> : null}
+              {selectedBooking.refundAmount !== undefined ? <div><dt>Số tiền đã hoàn</dt><dd>{formatDemoPrice(selectedBooking.refundAmount)}</dd></div> : null}
+              {selectedBooking.refundReference ? <div><dt>Mã hoàn tiền</dt><dd>{selectedBooking.refundReference}</dd></div> : null}
             </dl>
+            {selectedBooking.refundStatus === "pending" && canRecordPayment ? <form className={styles.refundForm} onSubmit={(event) => {
+              event.preventDefault();
+              const fields = new FormData(event.currentTarget);
+              void updateBooking(selectedBooking.id, "record-refund", { amount: Number(fields.get("amount")), reference: String(fields.get("reference")) });
+            }}>
+              <p>Chỉ xác nhận sau khi đã hoàn tiền. Nhập số tiền thực trả và mã giao dịch hoặc số chứng từ tại quầy.</p>
+              <label>Số tiền đã hoàn (₫)<input name="amount" type="number" min={1} max={selectedBooking.total} step={1} required /></label>
+              <label>Mã giao dịch hoặc số chứng từ<input name="reference" minLength={2} maxLength={100} required /></label>
+              <button disabled={busy} type="submit">Xác nhận đã hoàn tiền</button>
+            </form> : null}
+            {error ? <p role="alert">{error}</p> : null}
             <div className={styles.bookingDialogActions}>
               {contactHref(selectedBooking.customerPhone) ? <a href={contactHref(selectedBooking.customerPhone)}>Gọi khách hàng</a> : null}
               {selectedBooking.status === "Đã giữ chỗ" && selectedBooking.paymentStatus === "Chưa thanh toán"
-                ? <button disabled={!canRecordPayment || busy} onClick={() => updateBooking(selectedBooking.id, "record-payment", cashDue)} type="button">{cashOrder ? "Xác nhận đã thu tiền mặt cả đơn" : "Ghi nhận đã thanh toán"}</button>
+                ? <button disabled={!canRecordPayment || busy} onClick={() => updateBooking(selectedBooking.id, "record-payment", { cashAmount: cashDue })} type="button">{cashOrder ? "Xác nhận đã thu tiền mặt cả đơn" : "Ghi nhận đã thanh toán"}</button>
                 : null}
               <button onClick={() => setSelectedBooking(null)} type="button">Đóng</button>
             </div>

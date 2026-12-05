@@ -2,7 +2,7 @@ import { z } from "zod";
 import { tripSaleState } from "../../../_lib/ticket-sale.ts";
 import { SEAT_CODE } from "../../../ve-xe/_lib/seat-layout.ts";
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from "../../../ve-xe/_lib/ticket-data.ts";
-import { bookingTransaction, cancelBooking, insertBooking, lockBookableTrips, priceBooking, recordBookingPayment } from "../../../../lib/server/db/passenger-bookings.ts";
+import { bookingTransaction, cancelBooking, insertBooking, lockBookableTrips, priceBooking, recordBookingPayment, recordTicketRefund } from "../../../../lib/server/db/passenger-bookings.ts";
 import { readBookings, readTicketCatalog } from "../../../../lib/server/db/relational-workspace-state.ts";
 import { readBoundedJson } from "../../../../lib/server/http/json-body.ts";
 import { errorProblemResponse } from "../../../../lib/server/http/problem.ts";
@@ -51,16 +51,21 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    await requireManager();
+    const manager = await requireManager();
     requireSameHostMutation(request);
-    const result = z.strictObject({
-      id: z.string().regex(/^[A-Z0-9-]{1,32}$/),
-      action: z.enum(["cancel", "record-payment"]),
-      cashAmount: z.number().int().nonnegative().optional(),
-    }).safeParse(await readBoundedJson(request));
+    const idSchema = z.string().regex(/^[A-Z0-9-]{1,32}$/);
+    const result = z.discriminatedUnion("action", [
+      z.strictObject({ id: idSchema, action: z.literal("cancel") }),
+      z.strictObject({ id: idSchema, action: z.literal("record-payment"), cashAmount: z.number().int().nonnegative().optional() }),
+      z.strictObject({ id: idSchema, action: z.literal("record-refund"), amount: z.number().int().positive(), reference: z.string().trim().min(2).max(100) }),
+    ]).safeParse(await readBoundedJson(request));
     if (!result.success) throw new ApplicationError("VALIDATION_FAILED", "Mã vé không hợp lệ.");
-    const { action, id, cashAmount } = result.data;
-    await bookingTransaction((client) => action === "cancel" ? cancelBooking(client, id) : recordBookingPayment(client, id, cashAmount));
+    const command = result.data;
+    await bookingTransaction((client) => {
+      if (command.action === "record-refund") return recordTicketRefund(client, command.id, manager.id, command.amount, command.reference);
+      if (command.action === "record-payment") return recordBookingPayment(client, command.id, command.cashAmount);
+      return cancelBooking(client, command.id);
+    });
     return new Response(null, { status: 204 });
   } catch (error) {
     return errorProblemResponse(error);

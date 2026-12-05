@@ -27,3 +27,9 @@ Dùng thông tin OnePay cấp cho môi trường tương ứng. Để kiểm th�
 Khi cổng hoạt động, khách dùng **Mở mã QR thanh toán** để được chuyển đến OnePay. OnePay xác nhận giao dịch qua IPN. Nếu kết quả về chậm, khách có thể dùng **Kiểm tra giao dịch** tại trang thanh toán. Các đơn cần đối soát thủ công nằm trong `passenger_order_payments` với trạng thái `review` và mã giao dịch OnePay.
 
 [Tài liệu tích hợp OnePay](https://mtf.onepay.vn/developer/resource/documents/docx/introduction_merchant_integration.pdf) · [Các ứng dụng hỗ trợ quét QR](https://onepay.vn/documents/2024.11_OnePay_Huong_dan_thanh_toan.pdf#page=3)
+
+## Hủy vé và ghi nhận hoàn tiền
+
+Khách có thể tự hủy vé của từng chuyến trong lịch sử mua vé. Hạn hủy là 2 giờ trước giờ khởi hành đối với vé chưa thanh toán và 24 giờ đối với vé đã thanh toán. Khi hủy thành công, tất cả chỗ trên vé của chuyến đó được mở bán lại.
+
+Vé đã thanh toán chuyển sang **Đang hoàn tiền**. Tại **Vé xe**, manager lọc **Đang hoàn tiền**, mở chi tiết và đối chiếu điều kiện hoàn. Sau khi đã trả tiền cho khách qua kênh thu ban đầu hoặc tại quầy, nhập số tiền thực hoàn và mã giao dịch hoặc số chứng từ rồi bấm **Xác nhận đã hoàn tiền**. Trạng thái **Vé đã hoàn tiền** xuất hiện sau bước ghi nhận này.

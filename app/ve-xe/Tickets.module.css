@@ -99,6 +99,7 @@
 .historyHeading { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 18px 21px 13px; border-bottom: 1px solid #e9ebef; }
 .historyHeading p { margin: 5px 0 0; color: #667085; font-size: 0.8125rem; }
 .historyControls { display: flex; align-items: center; gap: 8px; }
+.historyControls button[aria-pressed="true"] { background: #fff2f2; border-color: #c91524; color: #a31320; }
 .historyControls input { width: min(260px,30vw); min-height: 44px; padding: 0 12px; border: 1px solid #dce1e7; border-radius: 9px; outline: 0; font-size: 0.8125rem; }
 .historyControls input:focus { border-color: #c91524; box-shadow: 0 0 0 3px rgba(201,21,36,.09); }
 .historyHeading button { min-height: 44px; padding: 0 12px; border: 1px solid #e0e4e9; border-radius: 9px; background: #fff; color: #747d8a; font-size: 0.75rem; font-weight: 700; cursor: pointer; }
@@ -136,6 +137,11 @@
 .bookingDialogActions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 18px; }
 .bookingDialogActions a,.bookingDialogActions button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 16px; border: 1px solid #dce1e7; border-radius: 9px; background: #fff; color: #344054; font-size: 0.8125rem; font-weight: 800; cursor: pointer; }
 .bookingDialogActions a { border-color: #c91524; background: #c91524; color: #fff; }
+.refundForm { display: grid; gap: 10px; margin-top: 16px; padding: 14px; border: 1px solid #e7eaee; border-radius: 10px; }
+.refundForm p { margin: 0; }
+.refundForm label { display: grid; gap: 5px; font-weight: 650; }
+.refundForm input, .refundForm button { min-height: 44px; padding: 8px 10px; border: 1px solid #dce1e7; border-radius: 8px; font: inherit; }
+.refundForm button { width: fit-content; background: #c91524; color: white; cursor: pointer; }
 @media (max-width: 1100px) { .hero { align-items: flex-start; flex-direction: column; } .bookingGrid { grid-template-columns: 1fr; } .tripPanel { border-right: 0; } .seatPanel { border-top: 1px solid #e6e9ee; } .tripList { min-height: 0; } }
 @media (max-width: 980px) { .historyList article { grid-template-columns: minmax(140px,.7fr) minmax(240px,1.3fr) minmax(130px,.6fr); } .bookingActions { grid-column: 1/-1; display: flex; justify-content: flex-end; } }
 @media (max-width: 720px) { .heroMetrics { width: 100%; } .searchPanel { grid-template-columns: 1fr 1fr; } .searchPanel button { grid-column: 1/-1; } .summary { grid-template-columns: 1fr 1fr; } .summary button { grid-column: 1/-1; } .historyHeading { align-items: stretch; flex-direction: column; } .historyControls input { width: 100%; } .historyControls label { flex: 1; } .historyList article { grid-template-columns: 1fr 1fr; align-items: flex-start; } .bookingJourney { grid-column: 1/-1; grid-row: 2; } .paymentInfo { grid-column: 2; grid-row: 1; } .bookingActions { grid-column: 1/-1; } }

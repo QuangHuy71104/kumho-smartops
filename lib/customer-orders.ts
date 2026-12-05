@@ -1,4 +1,54 @@
 export const ORDER_CODE = /^KGO-[0-9]{6}-[A-F0-9]{10}$/u;
+export const BOOKING_CODE = /^BK-[A-Z0-9-]{1,29}$/u;
+export const UNPAID_CANCELLATION_HOURS = 2;
+export const PAID_CANCELLATION_HOURS = 24;
+
+export const TICKET_STATUSES = [
+  "Chưa xác định", "Đã hủy", "Giao dịch đang xử lý", "Thành công",
+  "Hết hạn", "Chờ thanh toán", "Vé đã hoàn tiền", "Đang hoàn tiền",
+] as const;
+
+export function cancellationHours(paymentStatus: string | null) {
+  return paymentStatus === "Đã thanh toán" ? PAID_CANCELLATION_HOURS : UNPAID_CANCELLATION_HOURS;
+}
+
+export function cancellationDeadline(departureAt: number, paymentStatus: string | null) {
+  return departureAt - cancellationHours(paymentStatus) * 3_600_000;
+}
+
+export function ticketStatus(ticket: CustomerTicket, onlineStatus: CustomerOrder["online_status"], now: number): typeof TICKET_STATUSES[number] {
+  if (ticket.refundStatus === "refunded") return "Vé đã hoàn tiền";
+  if (ticket.refundStatus === "pending") return "Đang hoàn tiền";
+  if (ticket.status === "Đã hủy") return "Đã hủy";
+  if (ticket.status !== "Đã giữ chỗ") return "Chưa xác định";
+  if (ticket.paymentStatus === "Đã thanh toán") return "Thành công";
+  if (onlineStatus === "pending" || onlineStatus === "review") return "Giao dịch đang xử lý";
+  if (ticket.paymentStatus !== "Chưa thanh toán" || !Number.isFinite(ticket.departureAt)) return "Chưa xác định";
+  return ticket.departureAt <= now ? "Hết hạn" : "Chờ thanh toán";
+}
+
+export function ticketDetailHref(orderId: string, bookingId?: string | null) {
+  return `/lich-su-mua-ve/${encodeURIComponent(orderId)}${bookingId ? `?ve=${encodeURIComponent(bookingId)}` : ""}`;
+}
+
+export type CustomerTicket = {
+  bookingId: string | null;
+  tripId: string;
+  routeId: string | null;
+  routeLabel: string;
+  date: string;
+  departure: string;
+  departureAt: number;
+  seats: string[];
+  lineTotal: number | string;
+  status: string | null;
+  paymentStatus: string | null;
+  paymentMethod: string | null;
+  pickupPoint: string | null;
+  dropoffPoint: string | null;
+  refundStatus: "pending" | "refunded" | null;
+  refundAmount: number | string | null;
+};
 
 export function normalizeBookingPhone(value: string) {
   const digits = value.replace(/[^0-9]/gu, "");
@@ -13,16 +63,9 @@ export type CustomerOrder = {
   total_amount: number | string;
   balance: string;
   created_at: string;
+  serverTime: number;
   expired: boolean;
   online_status?: "pending" | "failed" | "paid" | "review" | null;
-  items: {
-    tripId: string;
-    routeLabel: string;
-    date: string;
-    departure: string;
-    seats: string[];
-    status: string | null;
-    paymentStatus: string | null;
-    pickupPoint: string | null;
-  }[];
+  contact?: { name: string; phone: string; email: string };
+  items: CustomerTicket[];
 };

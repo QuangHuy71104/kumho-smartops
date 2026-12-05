@@ -17,14 +17,13 @@ type Payment = {
 };
 
 async function lockPassengerOrder(client: PoolClient, id: string, userId: string) {
-  const result = await client.query<{ status: string; payment_method: string; total_amount: string }>(
-    "SELECT status, payment_method, total_amount::text FROM public.passenger_booking_orders WHERE id = $1 AND auth_user_id = $2 FOR UPDATE",
+  const result = await client.query<{ status: string }>(
+    "SELECT status FROM public.passenger_booking_orders WHERE id = $1 AND auth_user_id = $2 FOR UPDATE",
     [id, userId],
   );
   const order = result.rows[0];
   if (!order) throw new ApplicationError("NOT_FOUND", "Không tìm thấy đơn vé trong tài khoản này.");
   if (order.status !== "Chờ thanh toán") throw new ApplicationError("INVALID_TRANSITION", "Đơn vé này không còn chờ thanh toán.");
-  return order;
 }
 
 async function bookingBalances(client: PoolClient, id: string) {
@@ -64,14 +63,14 @@ export async function setCashPayment(id: string, userId: string) {
 
 export async function startOnePay(id: string, userId: string, config: OnePayConfig, ip: string, locale: "vn" | "en") {
   return bookingTransaction(async (client) => {
-    const order = await lockPassengerOrder(client, id, userId);
+    await lockPassengerOrder(client, id, userId);
     await ensureNoOnlinePayment(client, id);
     const { active, unpaid, due, departure_at } = await bookingBalances(client, id);
     const now = Date.now();
     if (departure_at === null || departure_at - now <= BOOKING_CUTOFF_MS) {
       throw new ApplicationError("INVALID_TRANSITION", "Thanh toán QR đóng 30 phút trước giờ khởi hành.");
     }
-    if (active !== unpaid || due !== order.total_amount || !/^[1-9]\d{0,9}$/u.test(due)) {
+    if (active !== unpaid || !/^[1-9]\d{0,9}$/u.test(due)) {
       throw new ApplicationError("INVALID_TRANSITION", "Vui lòng liên hệ hỗ trợ để kiểm tra số tiền cần thanh toán.");
     }
     const reference = randomBytes(16).toString("hex").toUpperCase();

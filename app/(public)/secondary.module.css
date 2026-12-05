@@ -302,6 +302,8 @@
 .orderStatus[data-status="Chờ thanh toán"] { border-color: var(--stroke); background: var(--warning-bg); color: var(--warning-fg); }
 .orderStatus[data-status="Đã xác nhận"] { border-color: var(--stroke); background: var(--success-bg); color: var(--success-fg); }
 .orderStatus[data-status="Đã hủy"] { border-color: var(--stroke); background: var(--error-bg); color: var(--error-fg); }
+.orderStatus:is([data-status="Thành công"], [data-status="Vé đã hoàn tiền"]) { background: var(--success-bg); color: var(--success-fg); }
+.orderStatus:is([data-status="Giao dịch đang xử lý"], [data-status="Đang hoàn tiền"]) { background: var(--warning-bg); color: var(--warning-fg); }
 .tripList { gap: 0; padding: 0 clamp(14px, 3vw, 24px); }
 .tripList li { padding-block: 14px; }
 .tripList li + li { border-top: 1px solid var(--stroke); }
@@ -333,12 +335,42 @@
 }
 .lookupForm button, .filterActions { grid-column: 1 / -1; }
 .filterActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.historyShell { padding-bottom: clamp(28px, 5vw, 58px); }
+.historyFilters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ticketTableScroll { overflow-x: auto; border: 1px solid var(--stroke); border-radius: 14px; background: var(--card); }
+.ticketTable { width: 100%; min-width: 780px; border-collapse: collapse; text-align: left; font-size: .9rem; }
+.ticketTable th, .ticketTable td { padding: 13px 15px; border-bottom: 1px solid var(--stroke); vertical-align: middle; }
+.ticketTable thead { background: color-mix(in srgb, var(--wine) 8%, var(--card)); }
+.ticketTable tbody tr:last-child > * { border-bottom: 0; }
+.ticketTable tbody tr:hover { background: color-mix(in srgb, var(--wine) 4%, var(--card)); }
+.ticketTable tbody th { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ticketTable small { display: block; margin-top: 4px; color: var(--subtle); font-size: .8rem; }
+.ticketTable a, .ticketAmount { white-space: nowrap; }
+.ticketDetailShell { padding-bottom: clamp(28px, 5vw, 58px); }
+.ticketLinks { margin-bottom: 14px; }
+.ticketDetailGrid { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); align-items: start; gap: 18px; }
+.ticketCards { display: grid; gap: 14px; min-width: 0; }
+.ticketDetailBody { display: grid; gap: 18px; padding: clamp(14px, 3vw, 24px); }
+.ticketDetailGrid h2 { margin: 3px 0 0; font-size: 1.15rem; }
+.ticketFacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 0; }
+.ticketDetailGrid aside .ticketFacts { grid-template-columns: minmax(0, 1fr); }
+.ticketFacts dt { color: var(--subtle); font-size: .84rem; }
+.ticketFacts dd { margin: 4px 0 0; overflow-wrap: anywhere; font-weight: 650; }
+.ticketPolicy { margin: 0; color: var(--subtle); line-height: 1.5; }
+.ticketActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cancelButton { min-height: 44px; padding: 8px 14px; border: 1px solid var(--stroke); border-radius: 9px; background: var(--error-bg); color: var(--error-fg); font: inherit; font-weight: 700; cursor: pointer; }
+.cancelButton:hover { border-color: var(--error-fg); }
+.cancelPanel { display: grid; flex: 1 0 100%; gap: 8px; padding: 14px; border: 1px solid var(--stroke); border-radius: 10px; background: var(--paper); }
+.cancelPanel p { margin: 0; }
 .paymentList { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .paymentList li { border: 1px solid var(--stroke); border-radius: 8px; padding: 5px 8px; color: var(--brown); font-size: .82rem; font-weight: 680; }
 .paymentSteps { margin: 0; padding-inline-start: 20px; line-height: 1.6; }
 .paymentSteps li + li { margin-top: 7px; }
 @media (max-width: 510px) {
   .lookupForm fieldset, .historyFilters { grid-template-columns: 1fr; }
+}
+@media (min-width: 511px) and (max-width: 850px) {
+  .historyFilters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .form { display: grid; gap: 12px; margin-top: 4px; }
@@ -348,7 +380,7 @@
 .feedback[data-success="true"] { color: var(--success-fg); }
 
 @media (max-width: 740px) {
-  .supportGrid, .accountGrid, .faq, .aboutGrid, .loginCard { grid-template-columns: 1fr; gap: 14px; }
+  .supportGrid, .accountGrid, .faq, .aboutGrid, .loginCard, .ticketDetailGrid { grid-template-columns: 1fr; gap: 14px; }
   .loginCard { gap: 0; }
   .aboutGrid { gap: 22px; }
   .aboutPhoto { aspect-ratio: 16 / 9; }

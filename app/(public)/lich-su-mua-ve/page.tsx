@@ -29,7 +29,7 @@ export default async function TicketHistoryPage() {
         <Link className={page.mastheadAction} href="/dat-ve">{t("Đặt chuyến mới") + " →"}</Link>
       </div>
     </section>
-    <div className={`${styles.frame} ${page.shell} ${page.accountGrid}`}>
+    <div className={`${styles.frame} ${page.shell} ${user ? page.historyShell : page.accountGrid}`}>
       {user ? <CustomerOrders key={user.id} /> : <section className={`${page.panel} ${page.accountPanel}`}>
         <h2>{t("Đăng nhập bằng Google")}</h2>
         <p>{t("Dùng tài khoản Google đã đặt vé để xem các đơn của bạn.")}</p>
@@ -37,12 +37,12 @@ export default async function TicketHistoryPage() {
           ? <Link href={customerLoginHref("/lich-su-mua-ve")} className={styles.primary}><span className={page.googleIcon}><GoogleMark /></span>{t("Đăng nhập bằng Google")}</Link>
           : <p className={page.stateBox}>{t("Đăng nhập đang tạm thời không khả dụng.")}</p>}
       </section>}
-      <aside className={`${page.panel} ${page.sidePanel}`}>
+      {!user ? <aside className={`${page.panel} ${page.sidePanel}`}>
         <h2>{t("Tài khoản")}</h2>
         <Link href="/tai-khoan" className={page.textLink}>{t("Thông tin tài khoản") + " →"}</Link>
         <Link href="/gio-ve" className={page.textLink}>{t("Giỏ vé") + " →"}</Link>
         <Link href="/tra-cuu-ve" className={page.textLink}>{t("Tra cứu vé") + " →"}</Link>
-      </aside>
+      </aside> : null}
     </div>
   </>;
 }

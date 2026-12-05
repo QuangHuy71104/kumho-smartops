@@ -26,7 +26,8 @@ export default async function PaymentPage({ searchParams }: { searchParams: Prom
   const next = code ? `/thanh-toan?don=${code}` : "/gio-ve";
   const firstUnpaidTrip = order?.items.filter((item) => item.status === "Đã giữ chỗ" && item.paymentStatus === "Chưa thanh toán")
     .sort((left, right) => `${left.date}${left.departure}`.localeCompare(`${right.date}${right.departure}`))[0];
-  const qrEnabled = !!onePayConfig() && !!order && order.balance === String(order.total_amount);
+  const qrEnabled = !!onePayConfig() && !!order && Number(order.balance) > 0
+    && order.items.every((item) => item.status !== "Đã giữ chỗ" || item.paymentStatus === "Chưa thanh toán");
   const cash = order?.payment_method === "Tiền mặt";
   const onlinePending = order?.online_status === "pending";
   const review = order?.online_status === "review";

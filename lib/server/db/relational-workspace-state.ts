@@ -212,7 +212,12 @@ export async function readTicketCatalog(queryable: Queryable = getWorkspacePool(
 
 export async function readBookings(queryable: Queryable = getWorkspacePool()) {
   const [bookingRows, seatRows] = await Promise.all([
-    rows(queryable, "SELECT * FROM public.ticket_bookings ORDER BY created_at DESC, id"),
+    rows(queryable, `SELECT booking.*, (
+        SELECT provider_transaction FROM public.passenger_order_payments
+        WHERE order_id = booking.customer_order_id AND status = 'paid'
+        ORDER BY created_at DESC LIMIT 1
+      ) AS provider_transaction
+      FROM public.ticket_bookings AS booking ORDER BY created_at DESC, id`),
     rows(queryable, "SELECT * FROM public.booking_seats ORDER BY booking_id, seat_code"),
   ]);
   return bookingRows.map((row) => ({
@@ -231,6 +236,10 @@ export async function readBookings(queryable: Queryable = getWorkspacePool()) {
     customerOrderId: row.customer_order_id ?? undefined,
     paymentStatus: row.payment_status,
     paymentMethod: row.payment_method,
+    refundStatus: row.refund_status ?? undefined,
+    refundAmount: row.refund_amount === null ? undefined : Number(row.refund_amount),
+    refundReference: row.refund_reference ?? undefined,
+    providerTransaction: row.provider_transaction ?? undefined,
   }));
 }
 

@@ -3,6 +3,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import type { PoolClient } from "pg";
 import { ApplicationError } from "../../../modules/shared/application/errors.ts";
+import { cancellationDeadline } from "../../customer-orders.ts";
 import type { BookingDetails } from "../../../app/ve-xe/_lib/ticket-data.ts";
 import { seatLayout, seatPositions } from "../../../app/ve-xe/_lib/seat-layout.ts";
 import { BOOKING_CUTOFF_MS, BOOKING_CUTOFF_MINUTES } from "../../../app/_lib/ticket-sale.ts";
@@ -109,9 +110,12 @@ export async function insertBooking(
   return id;
 }
 
-async function lockBookingOrder(client: PoolClient, id: string) {
+async function lockBookingOrder(client: PoolClient, id: string, customerId?: string) {
   const booking = await client.query<{ customer_order_id: string | null }>(
-    "SELECT customer_order_id FROM public.ticket_bookings WHERE id = $1", [id],
+    `SELECT ticket.customer_order_id FROM public.ticket_bookings AS ticket
+       LEFT JOIN public.passenger_booking_orders AS orders ON orders.id = ticket.customer_order_id
+      WHERE ticket.id = $1 AND ($2::uuid IS NULL OR orders.auth_user_id = $2)`,
+    [id, customerId ?? null],
   );
   if (!booking.rows[0]) throw new ApplicationError("NOT_FOUND", "Không tìm thấy vé.");
   const orderId = booking.rows[0].customer_order_id;
@@ -140,11 +144,37 @@ async function updateOrderStatus(client: PoolClient, orderId: string | null) {
   );
 }
 
-export async function cancelBooking(client: PoolClient, id: string) {
-  const orderId = await lockBookingOrder(client, id);
-  await client.query("UPDATE public.ticket_bookings SET status = 'Đã hủy', updated_at = now() WHERE id = $1 AND status <> 'Đã hủy'", [id]);
+export async function cancelBooking(client: PoolClient, id: string, customerId?: string) {
+  const orderId = await lockBookingOrder(client, id, customerId);
+  if (customerId) {
+    const { rows: [booking] } = await client.query<{ status: string; payment_status: string; departure_at: number; checked_at: number }>(
+      `SELECT status, payment_status,
+              (extract(epoch FROM ((service_date + departure_time) AT TIME ZONE $2)) * 1000)::float8 AS departure_at,
+              (extract(epoch FROM clock_timestamp()) * 1000)::float8 AS checked_at
+         FROM public.ticket_bookings WHERE id = $1`, [id, OPERATING_TIME_ZONE],
+    );
+    if (booking.status === "Đã hủy") return;
+    if (booking.checked_at > cancellationDeadline(booking.departure_at, booking.payment_status)) {
+      throw new ApplicationError("INVALID_TRANSITION", "Vé đã qua hạn tự hủy. Vui lòng liên hệ hỗ trợ.");
+    }
+  }
+  await client.query(`UPDATE public.ticket_bookings SET status = 'Đã hủy', updated_at = now(),
+    refund_status = CASE WHEN customer_order_id IS NOT NULL AND payment_status = 'Đã thanh toán' AND total_amount > 0
+                        THEN 'pending' ELSE NULL END
+    WHERE id = $1 AND status <> 'Đã hủy'`, [id]);
   await client.query("DELETE FROM public.trip_reserved_seats WHERE booking_id = $1", [id]);
   await updateOrderStatus(client, orderId);
+}
+
+export async function recordTicketRefund(client: PoolClient, id: string, managerId: string, amount: number, reference: string) {
+  const updated = await client.query(
+    `UPDATE public.ticket_bookings
+        SET refund_status = 'refunded', refund_amount = $2, refund_reference = $3,
+            refunded_at = now(), refunded_by = $4, updated_at = now()
+      WHERE id = $1 AND refund_status = 'pending' AND $2 <= total_amount`,
+    [id, amount, reference, managerId],
+  );
+  if (!updated.rowCount) throw new ApplicationError("INVALID_TRANSITION", "Kiểm tra trạng thái vé và số tiền thực tế đã hoàn.");
 }
 
 export async function recordBookingPayment(client: PoolClient, id: string, cashAmount?: number) {
