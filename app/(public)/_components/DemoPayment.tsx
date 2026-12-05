@@ -89,24 +89,53 @@ export function DemoPaymentPhone() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const code = window.location.hash.slice(1);
-    const controller = new AbortController();
-    const load = DEMO_PAYMENT_CODE.test(code)
-      ? requestDemoPayment({ action: "inspect", code }, controller.signal)
-      : Promise.reject(new Error("Không tìm thấy phiên thanh toán thử."));
-    void load.then((record) => { if (!controller.signal.aborted) setPayment(record); })
-      .catch((failure: Error) => { if (!controller.signal.aborted) setError(failure.message); })
-      .finally(() => { if (!controller.signal.aborted) setBusy(false); });
-    return () => controller.abort();
+    let currentRequest: AbortController | undefined;
+
+    async function loadPayment() {
+      currentRequest?.abort();
+      const request = new AbortController();
+      currentRequest = request;
+      const code = window.location.hash.slice(1);
+      try {
+        const record = await (DEMO_PAYMENT_CODE.test(code)
+          ? requestDemoPayment({ action: "inspect", code }, request.signal)
+          : Promise.reject(new Error("Không tìm thấy phiên thanh toán thử.")));
+        if (!request.signal.aborted) setPayment(record);
+      } catch (failure) {
+        if (!request.signal.aborted) setError(failure instanceof Error ? failure.message : "Không thể mở phiên thanh toán thử.");
+      } finally {
+        if (!request.signal.aborted) setBusy(false);
+      }
+    }
+
+    function handleHashChange() {
+      setPayment(null);
+      setError("");
+      setBusy(true);
+      void loadPayment();
+    }
+
+    window.addEventListener("hashchange", handleHashChange);
+    void loadPayment();
+    return () => {
+      window.removeEventListener("hashchange", handleHashChange);
+      currentRequest?.abort();
+    };
   }, []);
 
   async function finish(outcome: "paid" | "failed") {
     if (!payment || busy) return;
+    const { code } = payment;
     setBusy(true);
     setError("");
-    try { setPayment(await requestDemoPayment({ action: "finish", code: payment.code, outcome })); }
-    catch (failure) { setError(failure instanceof Error ? failure.message : "Không thể mở phiên thanh toán thử."); }
-    finally { setBusy(false); }
+    try {
+      const record = await requestDemoPayment({ action: "finish", code, outcome });
+      if (window.location.hash === `#${code}`) setPayment(record);
+    } catch (failure) {
+      if (window.location.hash === `#${code}`) setError(failure instanceof Error ? failure.message : "Không thể mở phiên thanh toán thử.");
+    } finally {
+      if (window.location.hash === `#${code}`) setBusy(false);
+    }
   }
 
   return <section className={page.panel} aria-busy={busy}>
