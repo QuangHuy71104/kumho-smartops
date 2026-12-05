@@ -45,6 +45,7 @@ export default function CustomerAccount({ name, email, avatarUrl }: { name: stri
       <div className={styles.accountIdentity}><strong>{name}</strong>{email ? <span>{email}</span> : null}</div>
       <ul>
         <li><Link href="/tai-khoan" onClick={close}><span aria-hidden="true">○</span>{t("Thông tin tài khoản")}</Link></li>
+        <li><Link href="/ve-cua-toi" onClick={close}><span aria-hidden="true">▧</span>{t("Vé của tôi")}</Link></li>
         <li><Link href="/lich-su-mua-ve" onClick={close}><span aria-hidden="true">◷</span>{t("Lịch sử mua vé")}</Link></li>
         <li><Link href="/hoa-don" onClick={close}><span aria-hidden="true">▤</span>{t("Hóa đơn")}</Link></li>
       </ul>

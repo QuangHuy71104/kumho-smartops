@@ -67,6 +67,7 @@ export default async function PaymentPage({ searchParams }: { searchParams: Prom
                       </> : null}
                     </>}
           {order.status === "Chờ thanh toán" && !review ? <OrderPaymentActions orderId={order.id} qrEnabled={qrEnabled} onlinePending={onlinePending} cash={cash} expired={order.expired} /> : null}
+          {order.status === "Đã xác nhận" ? <Link className={styles.primary} href="/ve-cua-toi">{t("Mở vé lên xe")}</Link> : null}
           <Link className={page.textLink} href="/lien-he#request-heading">{t("Liên hệ hỗ trợ") + " →"}</Link>
         </section>
       </> : <section className={page.panel}>

@@ -362,6 +362,18 @@
 .cancelButton:hover { border-color: var(--error-fg); }
 .cancelPanel { display: grid; flex: 1 0 100%; gap: 8px; padding: 14px; border: 1px solid var(--stroke); border-radius: 10px; background: var(--paper); }
 .cancelPanel p { margin: 0; }
+.boardingList { display: grid; max-width: 900px; gap: 18px; padding-bottom: clamp(28px, 5vw, 58px); }
+.boardingList h2 { margin: 4px 0 0; font-size: 1.15rem; }
+.boardingPass { overflow: hidden; border: 1px solid var(--stroke); border-radius: 13px; background: var(--paper); }
+.boardingPassHeading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 13px 16px; border-bottom: 1px solid var(--stroke); }
+.boardingPassHeading h3 { margin: 0; font-size: 1.05rem; }
+.boardingPassHeading label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--subtle); font-size: .86rem; }
+.boardingPassHeading select { min-height: 44px; max-width: 100%; padding: 6px 9px; border: 1px solid var(--stroke); border-radius: 8px; background: var(--card); color: var(--brown); font: inherit; }
+.boardingSeat { display: grid; justify-items: center; gap: 11px; padding: 16px; text-align: center; }
+.boardingSeat canvas { display: block; width: min(230px, 100%); height: auto; background: #fff; border: 1px solid var(--stroke); border-radius: 10px; }
+.boardingSeat p { margin: 0; color: var(--subtle); font-size: .9rem; }
+.boardingSeat .filterActions { justify-content: center; }
+.boardingSeat .boardingChecked { padding: 8px 12px; border-radius: 9px; background: var(--success-bg); color: var(--success-fg); }
 .paymentList { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .paymentList li { border: 1px solid var(--stroke); border-radius: 8px; padding: 5px 8px; color: var(--brown); font-size: .82rem; font-weight: 680; }
 .paymentSteps { margin: 0; padding-inline-start: 20px; line-height: 1.6; }

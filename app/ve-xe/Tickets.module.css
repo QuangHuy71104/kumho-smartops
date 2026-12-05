@@ -142,6 +142,26 @@
 .refundForm label { display: grid; gap: 5px; font-weight: 650; }
 .refundForm input, .refundForm button { min-height: 44px; padding: 8px 10px; border: 1px solid #dce1e7; border-radius: 8px; font: inherit; }
 .refundForm button { width: fit-content; background: #c91524; color: white; cursor: pointer; }
+.scanLink, .scanBack { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; border: 1px solid #dce1e7; border-radius: 9px; background: #fff; color: #9b1626; font-weight: 750; text-decoration: none; }
+.scanPage { display: grid; gap: 20px; max-width: 740px; padding: clamp(18px, 4vw, 40px); margin: 0 auto; color: #17202f; }
+.scanPage h1 { margin: 0; font-size: clamp(1.8rem, 5vw, 2.6rem); }
+.scanPage p { margin: 6px 0 0; }
+.scanBack { justify-self: start; }
+.scanPanel, .scanResult { display: grid; gap: 14px; padding: clamp(14px, 3vw, 22px); border: 1px solid #dce1e7; border-radius: 13px; background: #fff; }
+.scanActions, .scanForm { display: flex; align-items: end; flex-wrap: wrap; gap: 9px; }
+.scanPage button, .scanFile { min-height: 44px; padding: 8px 12px; border: 1px solid #dce1e7; border-radius: 8px; background: #fff; color: #17202f; font: inherit; font-weight: 700; cursor: pointer; }
+.scanPage button:disabled { opacity: .56; cursor: default; }
+.scanFile { position: relative; display: inline-flex; align-items: center; }
+.scanFile:focus-within { outline: 2px solid #9b1626; outline-offset: 2px; }
+.scanFile input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.scanVideo { width: 100%; max-height: 330px; border-radius: 10px; background: #19202b; }
+.scanForm label { display: grid; flex: 1 1 230px; gap: 5px; font-weight: 700; }
+.scanForm input { min-height: 44px; min-width: 0; padding: 8px 12px; border: 1px solid #dce1e7; border-radius: 8px; font: inherit; }
+.scanResult h2, .scanResult p { margin: 0; }
+.scanResult button { width: fit-content; background: #a11627; border-color: #a11627; color: #fff; }
+.scanResult[data-result="activated"] { border-color: #93c6aa; background: #f1faf3; }
+.scanResult:is([data-result="used"], [data-result="early"], [data-result="closed"]) { border-color: #e1cc9b; background: #fffbef; }
+.scanError { color: #a11627; }
 @media (max-width: 1100px) { .hero { align-items: flex-start; flex-direction: column; } .bookingGrid { grid-template-columns: 1fr; } .tripPanel { border-right: 0; } .seatPanel { border-top: 1px solid #e6e9ee; } .tripList { min-height: 0; } }
 @media (max-width: 980px) { .historyList article { grid-template-columns: minmax(140px,.7fr) minmax(240px,1.3fr) minmax(130px,.6fr); } .bookingActions { grid-column: 1/-1; display: flex; justify-content: flex-end; } }
 @media (max-width: 720px) { .heroMetrics { width: 100%; } .searchPanel { grid-template-columns: 1fr 1fr; } .searchPanel button { grid-column: 1/-1; } .summary { grid-template-columns: 1fr 1fr; } .summary button { grid-column: 1/-1; } .historyHeading { align-items: stretch; flex-direction: column; } .historyControls input { width: 100%; } .historyControls label { flex: 1; } .historyList article { grid-template-columns: 1fr 1fr; align-items: flex-start; } .bookingJourney { grid-column: 1/-1; grid-row: 2; } .paymentInfo { grid-column: 2; grid-row: 1; } .bookingActions { grid-column: 1/-1; } }

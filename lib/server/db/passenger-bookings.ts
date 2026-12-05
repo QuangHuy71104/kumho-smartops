@@ -146,6 +146,10 @@ async function updateOrderStatus(client: PoolClient, orderId: string | null) {
 
 export async function cancelBooking(client: PoolClient, id: string, customerId?: string) {
   const orderId = await lockBookingOrder(client, id, customerId);
+  const { rowCount: checkedIn } = await client.query(
+    "SELECT 1 FROM public.booking_seats WHERE booking_id = $1 AND checked_in_at IS NOT NULL LIMIT 1", [id],
+  );
+  if (checkedIn) throw new ApplicationError("INVALID_TRANSITION", "Vé có ghế đã xác nhận lên xe.");
   if (customerId) {
     const { rows: [booking] } = await client.query<{ status: string; payment_status: string; departure_at: number; checked_at: number }>(
       `SELECT status, payment_status,

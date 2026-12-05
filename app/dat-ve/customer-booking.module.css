@@ -91,6 +91,7 @@
 
 .sidebar { position: sticky; top: var(--header-offset); display: grid; gap: 12px; min-width: 0; }
 .cartPanel { max-height: max(320px, calc(100svh - var(--header-offset) - 175px)); overflow: auto; scroll-margin-top: var(--header-offset); border: 1px solid var(--stroke); border-radius: 13px; background: var(--card); }
+.cartPanel[data-full-cart] { align-self: start; max-height: none; overflow: visible; }
 .cartHeading { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 15px 17px; background: #241727; color: #fffdf9; }
 .cartHeading h2 { margin: 0; font-size: 1.22rem; }
 .cartHeading > span { padding: 3px 8px; border-radius: 5px; background: #f5c776; color: #241727; font-size: .81rem; font-weight: 800; white-space: nowrap; }
@@ -119,6 +120,13 @@
 .cartList li + li { border-top: 1px solid var(--stroke); }
 .cartList li > span { color: var(--subtle); }
 .cartList li p { margin: 2px 0 0; font-size: .78rem; }
+.cartItemActions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 7px; }
+.quantity { display: flex; align-items: center; border: 1px solid var(--stroke); border-radius: 8px; }
+.quantity button, .quantity output { min-width: 44px; min-height: 44px; display: grid; place-items: center; }
+.quantity button { border: 0; border-radius: 7px; background: transparent; color: var(--wine-deep); font-size: 1.15rem; cursor: pointer; }
+.quantity button:hover:not(:disabled) { background: var(--blush); }
+.quantity button:disabled { opacity: .45; cursor: default; }
+.quantity output { min-width: 32px; padding-inline: 5px; font-weight: 750; }
 .remove, .close { display: grid; place-items: center; padding: 0; min-width: 44px; min-height: 44px; border: 0; border-radius: 7px; background: transparent; color: var(--wine-deep); font-size: 1.45rem; cursor: pointer; }
 .remove { position: absolute; top: 5px; right: -7px; }
 .remove:hover, .close:hover { background: var(--blush); }

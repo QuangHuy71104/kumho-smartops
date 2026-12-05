@@ -3,12 +3,14 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { BOOKING_CODE, ORDER_CODE, cancellationDeadline, cancellationHours, ticketDetailHref, ticketStatus } from "../../../../lib/customer-orders";
 import { readCustomerOrders } from "../../../../lib/server/db/customer-orders";
+import { readBoardingPasses } from "../../../../lib/server/db/boarding-passes";
 import { customerLoginHref } from "../../../../lib/supabase/customer-return";
 import { getCurrentAppUser } from "../../../../lib/supabase/server";
 import { operatingDate, OPERATING_TIME_ZONE } from "../../../_lib/operating-time";
 import { bookingSearchHref } from "../../../dat-ve/_lib/booking-search";
 import { formatDemoPrice, formatTravelDate } from "../../../ve-xe/_lib/ticket-data";
 import CancelTicket from "../../_components/CancelTicket";
+import BoardingPasses from "../../_components/BoardingPasses";
 import TicketStatus from "../../_components/TicketStatus";
 import { localizedMetadata, publicTranslator } from "../../_lib/preferences";
 import styles from "../../public.module.css";
@@ -43,6 +45,8 @@ export default async function TicketDetailPage({ params, searchParams }: {
   if (!order) notFound();
   const tickets = bookingId ? order.items.filter((item) => item.bookingId === bookingId) : order.items;
   if (!tickets.length) notFound();
+  const paidBookings = tickets.flatMap((item) => item.bookingId && item.status === "Đã giữ chỗ" && item.paymentStatus === "Đã thanh toán" ? [item.bookingId] : []);
+  const passes = paidBookings.length ? await readBoardingPasses(user.id, paidBookings) : [];
   const today = operatingDate(new Date(order.serverTime));
 
   return <>
@@ -79,6 +83,7 @@ export default async function TicketDetailPage({ params, searchParams }: {
                 <div><dt>{t("Phương thức thanh toán")}</dt><dd>{t(ticket.paymentMethod ?? order.payment_method)}</dd></div>
                 {ticket.refundAmount !== null ? <div><dt>{t("Số tiền đã hoàn")}</dt><dd>{formatDemoPrice(Number(ticket.refundAmount))}</dd></div> : null}
               </dl>
+              {paid && ticket.bookingId ? <BoardingPasses passes={passes.filter((pass) => pass.bookingId === ticket.bookingId)} /> : null}
               {canShowDeadline ? <p className={page.ticketPolicy}>
                 {status === "Giao dịch đang xử lý" ? t("Bạn có thể hủy vé sau khi giao dịch được đối soát.")
                   : canCancel ? t("Hủy trước ít nhất {hours} giờ. Hạn hủy lúc {time} ngày {date} (giờ Việt Nam).", {
