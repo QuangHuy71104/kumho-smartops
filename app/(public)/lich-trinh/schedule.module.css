@@ -1,22 +1,22 @@
-.masthead { padding-block: clamp(26px, 4vw, 54px); background: linear-gradient(115deg, var(--plum) 55%, #51253b); color: var(--card); }
+.masthead { padding-block: clamp(26px, 4vw, 54px); background: linear-gradient(115deg, var(--plum) 55%, #51253b); color: var(--ink-on-dark); }
 .mastheadIntro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .82fr); align-items: center; gap: clamp(14px, 3vw, 34px); margin-bottom: 20px; }
 .masthead h1 { margin: 0; font-size: clamp(2rem, 4.2vw, 3.65rem); line-height: 1.05; letter-spacing: -.045em; }
 .masthead p { margin: 10px 0 0; color: #f1dfe7; }
 .boardingPhoto { position: relative; height: clamp(140px, 15vw, 190px); margin: 0; overflow: hidden; border: 1px solid #796271; border-radius: 12px; background: #312539; }
 .boardingPhoto img { object-fit: cover; object-position: center 60%; }
-.boardingPhoto figcaption { position: absolute; right: 10px; bottom: 10px; border-radius: 5px; padding: 4px 7px; background: #241727e6; color: var(--card); font-size: .75rem; }
+.boardingPhoto figcaption { position: absolute; right: 10px; bottom: 10px; border-radius: 5px; padding: 4px 7px; background: #241727e6; color: var(--ink-on-dark); font-size: .75rem; }
 .search { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(145px, .65fr) auto; align-items: end; gap: 12px; padding: clamp(12px, 2vw, 19px); border: 1px solid var(--stroke); border-radius: 14px; background: var(--card); color: var(--brown); }
 .search label { display: grid; min-width: 0; gap: 5px; font-size: .875rem; font-weight: 700; }
-.search select, .search input { width: 100%; min-width: 0; min-height: 46px; border: 1px solid var(--stroke); border-radius: 8px; padding: 8px 10px; background: #fffdf9; color: inherit; font: inherit; font-weight: 600; }
+.search select, .search input { width: 100%; min-width: 0; min-height: 46px; border: 1px solid var(--stroke); border-radius: 8px; padding: 8px 10px; background: var(--card); color: inherit; font: inherit; font-weight: 600; }
 .search button { min-height: 46px; white-space: nowrap; }
 
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 309px); gap: clamp(21px, 3vw, 36px); margin-top: clamp(24px, 4vw, 52px); }
 .results, .sidebar { min-width: 0; }
 .resultHeading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
 .resultHeading h2, .routePanel h2 { margin: 0; font-size: clamp(1.2rem, 2vw, 1.65rem); line-height: 1.26; letter-spacing: -.035em; }
-.resultHeading h2 span[aria-hidden] { color: var(--wine); }
+.resultHeading h2 span[aria-hidden] { color: var(--accent-text); }
 .resultHeading p { margin: 5px 0 0; color: var(--subtle); font-size: .875rem; }
-.notice { margin: 0 0 13px; padding: 10px 13px; border: 1px solid #e9d6ad; border-radius: 8px; background: #fff4da; color: #604521; font-size: .875rem; }
+.notice { margin: 0 0 13px; padding: 10px 13px; border: 1px solid var(--stroke); border-radius: 8px; background: var(--warning-bg); color: var(--warning-fg); font-size: .875rem; }
 .listHeading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 14px; margin-bottom: 7px; color: var(--subtle); font-size: .875rem; }
 .timetable { margin: 0; padding: 0; border: 1px solid var(--stroke); border-radius: 12px; background: var(--card); list-style: none; }
 .departure { display: grid; grid-template-columns: minmax(205px, 1.6fr) minmax(0, 1fr) max-content; align-items: center; padding: clamp(12px, 1.6vw, 20px); gap: clamp(8px, 1.4vw, 20px); }
@@ -29,7 +29,7 @@
 .duration::after { border-top: 1px dashed #ae8b9c; content: ""; }
 .vehicle { overflow-wrap: anywhere; }
 .availability { padding: 5px 7px; border-radius: 6px; background: var(--paper); color: var(--subtle); font-size: .79rem; font-weight: 700; }
-.availability[data-available] { background: #e9f3ea; color: #206047; }
+.availability[data-available] { background: var(--success-bg); color: var(--success-fg); }
 .empty { padding: 21px; border: 1px dashed var(--stroke); border-radius: 12px; background: var(--card); }
 .empty h3 { margin: 0 0 6px; font-size: 1rem; }
 .empty p { margin: 0; color: var(--subtle); }

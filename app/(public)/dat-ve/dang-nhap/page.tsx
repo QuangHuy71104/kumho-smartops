@@ -1,3 +1,4 @@
+import { localizedMetadata, publicTranslator } from "../../_lib/preferences";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -8,7 +9,11 @@ import GoogleMark from "../../_components/GoogleMark";
 import styles from "../../public.module.css";
 import page from "../../secondary.module.css";
 
-export const metadata: Metadata = { title: "Đăng nhập hành khách", robots: { index: false, follow: false } };
+const metadata: Metadata = { title: "Đăng nhập hành khách", robots: { index: false, follow: false } };
+
+export function generateMetadata() {
+  return localizedMetadata(metadata);
+}
 
 const errorMessages: Record<string, string> = {
   "auth-config": "Đăng nhập Google chưa được cấu hình cho hệ thống này.",
@@ -17,6 +22,7 @@ const errorMessages: Record<string, string> = {
 };
 
 export default async function CustomerLoginPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string }> }) {
+  const t = await publicTranslator();
   const query = await searchParams;
   const next = customerReturn(query.next ?? "/tra-cuu-ve");
   const user = await getCurrentAppUser().catch(() => null);
@@ -25,19 +31,19 @@ export default async function CustomerLoginPage({ searchParams }: { searchParams
   const error = query.error && Object.hasOwn(errorMessages, query.error) ? errorMessages[query.error] : null;
 
   return <div className={`${styles.frame} ${page.loginFrame}`}>
-    <Link href={next} className={page.textLink}><span aria-hidden="true">←</span> Quay lại</Link>
+    <Link href={next} className={page.textLink}><span aria-hidden="true">←</span>{" " + t("Quay lại")}</Link>
     <section className={page.loginCard} aria-labelledby="login-title">
       <div className={page.loginIntro}>
-        <h1 id="login-title">Đăng nhập KumhoGo</h1>
-        <p>Đặt vé, xem lịch sử hành trình và nhận hỗ trợ từ một tài khoản hành khách.</p>
+        <h1 id="login-title">{t("Đăng nhập KumhoGo")}</h1>
+        <p>{t("Đặt vé, xem lịch sử hành trình và nhận hỗ trợ từ một tài khoản hành khách.")}</p>
       </div>
       <div className={page.loginOptions}>
-        <p>Dùng tài khoản Google của bạn để tiếp tục.</p>
-        {error ? <p className={page.stateBox} role="alert">{error}</p> : null}
-        {configured ? <a className={`${styles.secondary} ${page.googleButton}`} href={`/auth/customer/google?next=${encodeURIComponent(next)}`}><GoogleMark /> Tiếp tục với Google</a> : (
-          <p className={page.stateBox} role="status">Đăng nhập Google chưa khả dụng.</p>
+        <p>{t("Dùng tài khoản Google của bạn để tiếp tục.")}</p>
+        {error ? <p className={page.stateBox} role="alert">{t(error)}</p> : null}
+        {configured ? <a className={`${styles.secondary} ${page.googleButton}`} href={`/auth/customer/google?next=${encodeURIComponent(next)}`}><GoogleMark />{" " + t("Tiếp tục với Google")}</a> : (
+          <p className={page.stateBox} role="status">{t("Đăng nhập Google chưa khả dụng.")}</p>
         )}
-        <Link className={page.textLink} href="/quan-tri/dang-nhap">Đăng nhập cổng quản lý <span aria-hidden="true">→</span></Link>
+        <Link className={page.textLink} href="/quan-tri/dang-nhap">{t("Đăng nhập cổng quản lý") + " "}<span aria-hidden="true">→</span></Link>
       </div>
     </section>
   </div>;

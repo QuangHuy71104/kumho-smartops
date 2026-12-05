@@ -1,1 +1,1 @@
-export { default, metadata } from "../tra-cuu-ve/page";
+export { default, generateMetadata } from "../tra-cuu-ve/page";

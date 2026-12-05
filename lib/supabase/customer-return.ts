@@ -1,5 +1,5 @@
 const customerReturns = new Set([
-  "/", "/dat-ve", "/dat-ve#gio-ve", "/ho-tro", "/ve-cua-toi", "/lien-he", "/tra-cuu-ve", "/hoa-don",
+  "/", "/dat-ve", "/dat-ve#gio-ve", "/ho-tro", "/ve-cua-toi", "/lien-he", "/tra-cuu-ve", "/hoa-don", "/tai-khoan",
 ]);
 
 export function customerReturn(value: string | null) {

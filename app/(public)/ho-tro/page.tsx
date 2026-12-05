@@ -1,1 +1,1 @@
-export { default, metadata } from "../lien-he/page";
+export { default, generateMetadata } from "../lien-he/page";

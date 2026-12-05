@@ -110,7 +110,7 @@
 
 .routeFacts { padding: clamp(16px, 3.5vw, 30px); border: 1px solid var(--stroke); border-radius: 16px; background: var(--card); }
 .routeStops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
-.routeStops > div { display: grid; gap: 6px; padding: 12px 13px; border-left: 2px solid var(--wine); background: #f7f4ef; }
+.routeStops > div { display: grid; gap: 6px; padding: 12px 13px; border-left: 2px solid var(--wine); background: var(--paper); }
 .routeStops dd { display: grid; gap: 4px; }
 .routeStops dd span { color: var(--subtle); font-size: .88rem; font-weight: 500; }
 .routeNotes { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 12px; }
@@ -137,7 +137,7 @@
   gap: 10px;
   margin: 0 0 14px;
 }
-.assistanceList > div { padding: 12px 13px; border-left: 2px solid var(--wine); background: #f7f4ef; }
+.assistanceList > div { padding: 12px 13px; border-left: 2px solid var(--wine); background: var(--paper); }
 .assistanceList dt { font-weight: 750; }
 .assistanceList dd { margin: 5px 0 0; color: var(--subtle); line-height: 1.55; }
 
@@ -247,7 +247,7 @@
   list-style: none;
 }
 .faq summary::-webkit-details-marker { display: none; }
-.faq summary::after { content: "+" / ""; color: var(--wine); font-size: 1.2rem; }
+.faq summary::after { content: "+" / ""; color: var(--accent-text); font-size: 1.2rem; }
 .faq details[open] summary::after { content: "−" / ""; }
 .faq summary:focus-visible { outline-offset: -4px; }
 .faq details p { margin: 0; padding: 0 clamp(15px, 3vw, 24px) 17px; color: var(--subtle); line-height: 1.6; }
@@ -301,9 +301,9 @@
   font-size: .78rem;
   white-space: normal;
 }
-.orderStatus[data-status="Chờ thanh toán"] { border-color: #e8d5ae; background: #fff6de; color: #6c4806; }
-.orderStatus[data-status="Đã xác nhận"] { border-color: #cae4d4; background: #edf8f0; color: #235f42; }
-.orderStatus[data-status="Đã hủy"] { border-color: #ebd2d8; background: #fff0f1; color: #842d3c; }
+.orderStatus[data-status="Chờ thanh toán"] { border-color: var(--stroke); background: var(--warning-bg); color: var(--warning-fg); }
+.orderStatus[data-status="Đã xác nhận"] { border-color: var(--stroke); background: var(--success-bg); color: var(--success-fg); }
+.orderStatus[data-status="Đã hủy"] { border-color: var(--stroke); background: var(--error-bg); color: var(--error-fg); }
 .tripList { gap: 0; padding: 0 clamp(14px, 3vw, 24px); }
 .tripList li { padding-block: 14px; }
 .tripList li + li { border-top: 1px solid var(--stroke); }
@@ -317,7 +317,7 @@
 .form textarea { min-height: 94px; resize: vertical; }
 .feedback { margin: 0; }
 .feedback[data-success="false"] { color: var(--wine-deep); }
-.feedback[data-success="true"] { color: #235f42; }
+.feedback[data-success="true"] { color: var(--success-fg); }
 
 @media (max-width: 740px) {
   .supportGrid, .accountGrid, .faq, .aboutGrid, .loginCard { grid-template-columns: 1fr; gap: 14px; }

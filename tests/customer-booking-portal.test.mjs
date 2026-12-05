@@ -6,8 +6,17 @@ import { bookingSearchHref, nearbyTravelDates, resolveBookingSearch } from "../a
 import { BOOKING_CUTOFF_MS, tripDepartureAt, tripSaleState } from "../app/_lib/ticket-sale.ts";
 import { buildTicketTrips, seatsFor, ticketRoutes } from "../app/ve-xe/_lib/ticket-data.ts";
 import { SEAT_CODE, SEAT_LAYOUTS } from "../app/ve-xe/_lib/seat-layout.ts";
+import { translator } from "../app/(public)/_lib/language.ts";
 
 const read = (path) => readFile(path, "utf8");
+
+test("passenger localization preserves itinerary separators and interpolates known messages", () => {
+  const pickup = "Quầy đón số 3 · Bến xe Miền Đông Mới";
+  assert.equal(translator("vi")(pickup), pickup);
+  assert.equal(translator("en")(pickup), "Boarding counter 3 · New Miền Đông Bus Station");
+  assert.equal(translator("en")("Bến xe Miền Đông Mới → Bến xe Vũng Tàu"), "New Miền Đông Bus Station → Vũng Tàu Bus Station");
+  assert.equal(translator("en")("Tài khoản của {name}", { name: "Minh Anh" }), "Account for Minh Anh");
+});
 
 test("KumhoGo customer website exposes trip search, seat selection and a persistent cart", async () => {
   const [page, client] = await Promise.all([

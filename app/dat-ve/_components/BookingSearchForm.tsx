@@ -1,5 +1,7 @@
 "use client";
 
+import { translator } from "../../(public)/_lib/language";
+import { usePublicLanguage } from "../../(public)/_components/PublicPreferences";
 import type { FormEvent } from "react";
 import type { TicketRoute } from "../../ve-xe/_lib/ticket-data";
 import type { BookingSearch } from "../_lib/booking-search";
@@ -13,6 +15,7 @@ export default function BookingSearchForm({ routes, search, today, pending, onSe
   pending: boolean;
   onSearch: (search: BookingSearch) => void;
 }) {
+  const t = translator(usePublicLanguage());
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
@@ -23,7 +26,7 @@ export default function BookingSearchForm({ routes, search, today, pending, onSe
 
   return <form className={styles.searchForm} onSubmit={submit}>
     <BookingRouteFields routes={routes} initialRouteId={search.routeId} />
-    <label><span>Ngày đi</span><input name="ngay" type="date" min={today} defaultValue={search.date} required /></label>
-    <button className={styles.action} type="submit" disabled={!routes.length || pending}>{pending ? "Đang tìm…" : "Tìm chuyến xe"}</button>
+    <label><span>{t("Ngày đi")}</span><input name="ngay" type="date" min={today} defaultValue={search.date} required /></label>
+    <button className={styles.action} type="submit" disabled={!routes.length || pending}>{pending ? t("Đang tìm…") : t("Tìm chuyến xe")}</button>
   </form>;
 }

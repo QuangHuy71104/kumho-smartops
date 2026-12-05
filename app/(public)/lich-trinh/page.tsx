@@ -1,3 +1,4 @@
+import { localizedMetadata, publicTranslator } from "../_lib/preferences";
 import type { Metadata } from "next";
 import Form from "next/form";
 import Image from "next/image";
@@ -12,16 +13,21 @@ import { availableSeatCount, formatTravelDate } from "../../ve-xe/_lib/ticket-da
 import shared from "../public.module.css";
 import styles from "./schedule.module.css";
 
-export const metadata: Metadata = {
+const metadata: Metadata = {
   title: "Lịch trình xe khách",
   description: "Tra cứu giờ khởi hành, dòng xe và tình trạng chuyến theo tuyến và ngày đi trên KumhoGo.",
 };
+
+export function generateMetadata() {
+  return localizedMetadata(metadata);
+}
 
 function scheduleHref({ routeId, date }: BookingSearch) {
   return `/lich-trinh?${new URLSearchParams({ tuyen: routeId, ngay: date })}`;
 }
 
 export default async function SchedulePage({ searchParams }: { searchParams: Promise<{ tuyen?: string | string[]; ngay?: string | string[] }> }) {
+  const t = await publicTranslator();
   const [{ catalog, catalogState, authConfigured, serverTime }, query] = await Promise.all([publicBookingProps(), searchParams]);
   const timestamp = new Date(serverTime);
   const today = operatingDate(timestamp);
@@ -48,18 +54,18 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
       <div className={shared.frame}>
         <div className={styles.mastheadIntro}>
           <div>
-            <h1 id="schedule-title">Lịch trình xe khách</h1>
-            <p>Tra cứu giờ đi, giờ đến và dòng xe theo tuyến.</p>
+            <h1 id="schedule-title">{t("Lịch trình xe khách")}</h1>
+            <p>{t("Tra cứu giờ đi, giờ đến và dòng xe theo tuyến.")}</p>
           </div>
           <figure className={styles.boardingPhoto}>
-            <Image src="/kumhogo-boarding.webp" alt="Hai hành khách kéo vali đến cửa xe khách ở bến" fill sizes="(max-width: 610px) 90vw, (max-width: 1330px) 40vw, 540px" />
-            <figcaption>Ảnh minh họa</figcaption>
+            <Image src="/kumhogo-boarding.webp" alt={t("Hai hành khách kéo vali đến cửa xe khách ở bến")} fill sizes="(max-width: 610px) 90vw, (max-width: 1330px) 40vw, 540px" />
+            <figcaption>{t("Ảnh minh họa")}</figcaption>
           </figure>
         </div>
         <Form key={scheduleHref(search)} action="/lich-trinh" scroll={false} className={styles.search}>
           <BookingRouteFields routes={catalog.routes} initialRouteId={search.routeId} />
-          <label><span>Ngày đi</span><input type="date" name="ngay" min={today} defaultValue={search.date} required /></label>
-          <button type="submit" className={shared.primary} disabled={!catalog.routes.length}>Xem lịch trình</button>
+          <label><span>{t("Ngày đi")}</span><input type="date" name="ngay" min={today} defaultValue={search.date} required /></label>
+          <button type="submit" className={shared.primary} disabled={!catalog.routes.length}>{t("Xem lịch trình")}</button>
         </Form>
       </div>
     </section>
@@ -68,56 +74,56 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
       <section className={styles.results} aria-labelledby="departures-title">
         <div className={styles.resultHeading}>
           <div>
-            <h2 id="departures-title">{selectedRoute ? <>{selectedRoute.origin}<span aria-hidden="true"> → </span><span className={shared.srOnly}> đến </span>{selectedRoute.destination}</> : "Giờ khởi hành"}</h2>
-            <p><time dateTime={search.date}>{formatTravelDate(search.date)}</time> · {departures.length} chuyến</p>
+            <h2 id="departures-title">{selectedRoute ? <>{t(selectedRoute.origin)}<span aria-hidden="true"> → </span><span className={shared.srOnly}>{" " + t("đến") + " "}</span>{t(selectedRoute.destination)}</> : t("Giờ khởi hành")}</h2>
+            <p><time dateTime={search.date}>{formatTravelDate(search.date)}</time> · {departures.length}{" " + t("chuyến")}</p>
           </div>
           {selectedRoute && departures.length ? <Link className={onlineBooking && hasOpenSeats ? shared.primary : shared.secondary} href={bookingSearchHref(search)}>
-            {onlineBooking && hasOpenSeats ? "Chọn chỗ và đặt vé" : "Mở trang Đặt vé"}
+            {onlineBooking && hasOpenSeats ? t("Chọn chỗ và đặt vé") : t("Mở trang Đặt vé")}
           </Link> : null}
         </div>
 
-        {!connected ? <p className={styles.notice}>Lịch dự kiến. Thông tin chỗ trống hiện chưa khả dụng.</p> : null}
-        {connected && !onlineBooking ? <p className={styles.notice}>Đặt vé trực tuyến hiện chưa khả dụng.</p> : null}
+        {!connected ? <p className={styles.notice}>{t("Lịch dự kiến. Thông tin chỗ trống hiện chưa khả dụng.")}</p> : null}
+        {connected && !onlineBooking ? <p className={styles.notice}>{t("Đặt vé trực tuyến hiện chưa khả dụng.")}</p> : null}
         {departures.length ? <>
-          <div className={styles.listHeading}><span>Giờ Việt Nam</span><span>Cập nhật lúc {operatingClock(timestamp)}</span></div>
-          <ul className={styles.timetable} aria-label="Các chuyến trong ngày">
+          <div className={styles.listHeading}><span>{t("Giờ Việt Nam")}</span><span>{t("Cập nhật lúc") + " "}{operatingClock(timestamp)}</span></div>
+          <ul className={styles.timetable} aria-label={t("Các chuyến trong ngày")}>
             {departures.map(({ trip, sale, seats }) => (
               <li key={trip.id} className={styles.departure}>
                 <div className={styles.journey}>
-                  <div><span>Khởi hành</span><time dateTime={`${trip.date}T${trip.departure}`}>{trip.departure}</time></div>
-                  <div className={styles.duration}><span>{selectedRoute?.duration}</span></div>
-                  <div><span>{trip.arrival < trip.departure ? "Đến ngày hôm sau" : "Đến nơi"}</span><time dateTime={trip.arrival}>{trip.arrival}</time></div>
+                  <div><span>{t("Khởi hành")}</span><time dateTime={`${trip.date}T${trip.departure}`}>{trip.departure}</time></div>
+                  <div className={styles.duration}><span>{selectedRoute ? t(selectedRoute.duration) : null}</span></div>
+                  <div><span>{trip.arrival < trip.departure ? t("Đến ngày hôm sau") : t("Đến nơi")}</span><time dateTime={trip.arrival}>{trip.arrival}</time></div>
                 </div>
-                <div className={styles.vehicle}><strong>{trip.vehicle}</strong><span>{trip.serviceClass}</span></div>
+                <div className={styles.vehicle}><strong>{t(trip.vehicle)}</strong><span>{t(trip.serviceClass)}</span></div>
                 <span className={styles.availability} data-available={seats !== null && seats > 0 ? true : undefined}>
-                  {sale === "closed" ? "Đã đóng đặt vé" : seats === null ? "Lịch dự kiến" : seats ? `Còn ${seats} chỗ` : "Hết chỗ"}
+                  {sale === "closed" ? t("Đã đóng đặt vé") : seats === null ? t("Lịch dự kiến") : seats ? t("Còn {count} chỗ", { count: seats }) : t("Hết chỗ")}
                 </span>
               </li>
             ))}
           </ul>
         </> : <div className={styles.empty}>
-          <h3>{!selectedRoute ? "Chưa có lịch trình để hiển thị" : search.date === today ? "Hôm nay không còn chuyến cho tuyến này" : "Chưa có chuyến cho ngày đã chọn"}</h3>
-          {nextDate ? <Link className={shared.textLink} href={scheduleHref({ ...search, date: nextDate })}>Xem lịch ngày {formatTravelDate(nextDate)}</Link>
-            : <p>Chọn ngày khác hoặc thử một tuyến trong danh sách.</p>}
+          <h3>{!selectedRoute ? t("Chưa có lịch trình để hiển thị") : search.date === today ? t("Hôm nay không còn chuyến cho tuyến này") : t("Chưa có chuyến cho ngày đã chọn")}</h3>
+          {nextDate ? <Link className={shared.textLink} href={scheduleHref({ ...search, date: nextDate })}>{t("Xem lịch ngày") + " "}{formatTravelDate(nextDate)}</Link>
+            : <p>{t("Chọn ngày khác hoặc thử một tuyến trong danh sách.")}</p>}
         </div>}
       </section>
 
-      <aside className={styles.sidebar} aria-label="Thông tin lịch trình">
+      <aside className={styles.sidebar} aria-label={t("Thông tin lịch trình")}>
         {catalog.routes.length ? <nav className={styles.routePanel} aria-labelledby="schedule-routes-title">
-          <h2 id="schedule-routes-title">Các tuyến trên KumhoGo</h2>
+          <h2 id="schedule-routes-title">{t("Các tuyến trên KumhoGo")}</h2>
           <ul>
             {catalog.routes.map((route) => <li key={route.id}>
               <Link className={styles.routeLink} href={scheduleHref({ routeId: route.id, date: search.date })} aria-current={route.id === search.routeId ? "true" : undefined}>
-                <span><strong>{route.origin}</strong><span>Đến {route.destination}</span></span>
-                <small>{routeCounts.get(route.id) ?? 0} chuyến</small>
+                <span><strong>{t(route.origin)}</strong><span>{t("Đến") + " "}{t(route.destination)}</span></span>
+                <small>{routeCounts.get(route.id) ?? 0}{" " + t("chuyến")}</small>
               </Link>
             </li>)}
           </ul>
         </nav> : null}
         <div className={styles.notes}>
-          <p>Đặt vé chậm nhất <strong>{BOOKING_CUTOFF_MINUTES} phút</strong> trước giờ khởi hành.</p>
-          <p>Lịch hiển thị thuộc hệ thống KumhoGo. Gọi <a href={kumhoSamco.bookingLine.href}>{kumhoSamco.bookingLine.label}</a> để xác nhận lịch khai thác của nhà xe.</p>
-          <Link href="/lien-he">Hỗ trợ chuyến đi</Link>
+          <p>{t("Đặt vé chậm nhất") + " "}<strong>{BOOKING_CUTOFF_MINUTES}{" " + t("phút")}</strong>{" " + t("trước giờ khởi hành.")}</p>
+          <p>{t("Lịch hiển thị thuộc hệ thống KumhoGo. Gọi") + " "}<a href={kumhoSamco.bookingLine.href}>{kumhoSamco.bookingLine.label}</a>{" " + t("để xác nhận lịch khai thác của nhà xe.")}</p>
+          <Link href="/lien-he">{t("Hỗ trợ chuyến đi")}</Link>
         </div>
       </aside>
     </div>

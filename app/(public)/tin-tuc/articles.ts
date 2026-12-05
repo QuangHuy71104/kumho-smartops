@@ -13,7 +13,7 @@ type NewsArticle = {
   summary: string;
   image: string;
   imageAlt: string;
-  sections: { title: string; body: string }[];
+  sections: { title: string; body: string; englishBody?: string }[];
   action: { label: string; href: string };
 };
 
@@ -33,14 +33,17 @@ export const newsArticles: [NewsArticle, ...NewsArticle[]] = [
       {
         title: "Chọn giờ đi theo thời gian cần có mặt",
         body: `Kumho Samco công bố tuyến TP.HCM – Buôn Ma Thuột có chuyến ngày và chuyến đêm. Thời gian di chuyển ${buonMaThuotService.duration.toLowerCase()}, tùy điều kiện giao thông và thời tiết. Nếu có hẹn ở nơi đến, hãy chừa thêm thời gian để di chuyển từ điểm trả khách.`,
+        englishBody: "Kumho Samco lists daytime and overnight services from Ho Chi Minh City to Buôn Ma Thuột. Plan for about 7.5–8 hours depending on traffic and weather. Allow extra time to reach your destination from the drop-off point.",
       },
       {
         title: "Xác nhận điểm đón khi xem chuyến",
         body: `Hai đầu tuyến nhà xe công bố là ${hcmStop.terminal} tại ${hcmStop.address} và ${buonMaThuotStop.terminal.toLowerCase()} tại ${buonMaThuotStop.address}. Mở chi tiết chuyến để kiểm tra địa chỉ đón trả. Nếu muốn lên xe ở điểm dọc đường, gọi ${kumhoSamco.bookingLine.label} để xác nhận điểm đón.`,
+        englishBody: `The operator lists Former Miền Đông Bus Station at 292 Đinh Bộ Lĩnh and its office at ${buonMaThuotStop.address} as endpoints. Check your trip details for pickup and drop-off addresses. Call ${kumhoSamco.bookingLine.label} to confirm any intermediate pickup.`,
       },
       {
         title: "Giữ mã đơn và giấy tờ trong tầm tay",
         body: `Sau khi đặt, mở Tra cứu vé để kiểm tra ngày đi, giờ xe chạy, số ghế và trạng thái của đơn. Mang giấy tờ tùy thân nếu cần đối chiếu tại quầy. KumhoGo nhận đặt online chậm nhất ${BOOKING_CUTOFF_MINUTES} phút trước giờ khởi hành.`,
+        englishBody: `After booking, open Find tickets to check your date, departure time, seats and order status. Carry ID in case the counter needs it. Online booking closes ${BOOKING_CUTOFF_MINUTES} minutes before departure.`,
       },
     ],
     action: { label: "Tìm chuyến đi Buôn Ma Thuột", href: "/dat-ve?tuyen=RT-SG-BMT" },
@@ -79,6 +82,7 @@ export const newsArticles: [NewsArticle, ...NewsArticle[]] = [
       {
         title: "Sắp xếp hành lý trước chuyến",
         body: `Theo công bố của Kumho Samco, tuyến TP.HCM – Buôn Ma Thuột miễn phí ${buonMaThuotService.includedBaggage}. Khi mang đồ quá cân hoặc cồng kềnh, hãy gọi tổng đài ${kumhoSamco.bookingLine.label} để hỏi khả năng tiếp nhận trước khi ra bến.`,
+        englishBody: `Kumho Samco lists 20 kg of checked luggage per passenger on the Ho Chi Minh City – Buôn Ma Thuột route. For heavy or oversized items, call ${kumhoSamco.bookingLine.label} before traveling to confirm what can be accepted.`,
       },
       {
         title: "Báo trước nhu cầu trung chuyển tại Buôn Ma Thuột",

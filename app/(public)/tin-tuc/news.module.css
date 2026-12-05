@@ -20,7 +20,7 @@
   font-size: .88rem;
   font-weight: 750;
 }
-.topics a:hover { border-color: var(--wine); color: var(--wine); }
+.topics a:hover { border-color: var(--wine); color: var(--accent-text); }
 .topics a[aria-current="page"] { border-color: var(--plum); background: var(--plum); color: #fffdf9; }
 
 .lead {
@@ -54,7 +54,7 @@
   padding: clamp(22px, 4vw, 56px);
   background: radial-gradient(ellipse at 100% 100%, #53283b, transparent 65%);
 }
-.topic { width: fit-content; margin: 0; color: var(--wine); font-size: .86rem; font-weight: 780; }
+.topic { width: fit-content; margin: 0; color: var(--accent-text); font-size: .86rem; font-weight: 780; }
 .leadCopy p:not(.topic) { margin: 0; color: #ecdde1; line-height: 1.6; }
 .leadCopy .topic, .leadAction { color: var(--gold); }
 .leadCopy h2 {
@@ -88,7 +88,7 @@
 .cardCopy p:not(.topic) { margin: 0; color: var(--subtle); line-height: 1.55; }
 
 .articleFrame { max-width: 940px; }
-.backLink { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; color: var(--wine); font-weight: 750; }
+.backLink { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; color: var(--accent-text); font-weight: 750; }
 .articleHeading { margin: 8px 0 20px; }
 .articleHeading h1 { max-width: 23ch; margin-top: 7px; font-size: clamp(2rem, 5.3vw, 4.2rem); }
 .articleHeading p { max-width: 63ch; margin: 12px 0 0; color: var(--subtle); font-size: 1.05rem; line-height: 1.6; }
@@ -100,7 +100,7 @@
 .related { align-self: start; padding: 15px; border: 1px solid var(--stroke); border-radius: 14px; background: var(--card); }
 .related ul { display: grid; gap: 8px; margin: 11px 0 0; padding: 0; list-style: none; }
 .related li + li { border-top: 1px solid var(--stroke); padding-top: 8px; }
-.related a { display: flex; min-height: 44px; align-items: center; justify-content: space-between; gap: 9px; color: var(--wine); font-weight: 700; }
+.related a { display: flex; min-height: 44px; align-items: center; justify-content: space-between; gap: 9px; color: var(--accent-text); font-weight: 700; }
 
 @media (max-width: 900px) {
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

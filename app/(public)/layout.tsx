@@ -6,32 +6,37 @@ import { kumhoSamco } from "../../content/kumho-samco";
 import { getCurrentAppUser } from "../../lib/supabase/server.ts";
 import PublicNav from "./_components/PublicNav";
 import GoogleMark from "./_components/GoogleMark";
+import CustomerAccount from "./_components/CustomerAccount";
+import { PreferenceControls, PublicAppearance } from "./_components/PublicPreferences";
+import { translator, type PublicLanguage } from "./_lib/language";
+import { publicPreferences } from "./_lib/preferences";
 import styles from "./public.module.css";
 
 export const metadata: Metadata = {
   icons: { icon: { url: "/kumhogo-mark.png", type: "image/png", sizes: "96x96" } },
 };
 
-function BrandLink({ footer = false }: { footer?: boolean }) {
-  return <Link className={`${styles.brand}${footer ? ` ${styles.footerBrand}` : ""}`} href="/" aria-label="KumhoGo – Trang chủ">
+function BrandLink({ language, footer = false }: { language: PublicLanguage; footer?: boolean }) {
+  return <Link className={`${styles.brand}${footer ? ` ${styles.footerBrand}` : ""}`} href="/" aria-label={translator(language)("KumhoGo – Trang chủ")}>
     <Image className={styles.brandMark} src="/kumhogo-mark.png" alt="" width={42} height={42} unoptimized />
     <span className={styles.brandName}>Kumho<span>Go</span></span>
   </Link>;
 }
 
 export default async function PublicLayout({ children }: { children: ReactNode }) {
-  const user = await getCurrentAppUser().catch(() => null);
-  return <div className={styles.site}>
-    <a className={styles.skipLink} href="#noi-dung">Đến nội dung chính</a>
+  const [user, { language, theme }] = await Promise.all([getCurrentAppUser().catch(() => null), publicPreferences()]);
+  const t = translator(language);
+  return <PublicAppearance language={language} initialTheme={theme}>
+    <a className={styles.skipLink} href="#noi-dung">{t("Đến nội dung chính")}</a>
     <header className={styles.header}>
       <div className={styles.headerFrame}>
-        <BrandLink />
+        <BrandLink language={language} />
         <div className={styles.headerActions}>
-          <a className={styles.headerPhone} href={kumhoSamco.bookingLine.href}>Tổng đài <strong>{kumhoSamco.bookingLine.label}</strong></a>
-          {user ? <form action="/auth/customer/signout" method="post">
-            <button className={styles.signIn} type="submit">Đăng xuất</button>
-          </form> : <Link className={styles.signIn} href="/dat-ve/dang-nhap"><GoogleMark /> Đăng nhập</Link>}
-          <Link className={`${styles.primary} ${styles.headerBook}`} href="/dat-ve">Đặt vé</Link>
+          <a className={styles.headerPhone} href={kumhoSamco.bookingLine.href}>{t("Tổng đài")} <strong>{kumhoSamco.bookingLine.label}</strong></a>
+          <PreferenceControls />
+          {user ? <CustomerAccount name={user.displayName} email={user.email} />
+            : <Link className={styles.signIn} href="/dat-ve/dang-nhap" aria-label={t("Đăng nhập")} title={t("Đăng nhập")}><GoogleMark /><span className={styles.authLabel}>{t("Đăng nhập")}</span></Link>}
+          <Link className={`${styles.primary} ${styles.headerBook}`} href="/dat-ve">{t("Đặt vé")}</Link>
         </div>
       </div>
       <PublicNav />
@@ -39,11 +44,11 @@ export default async function PublicLayout({ children }: { children: ReactNode }
     <main className={styles.main} id="noi-dung" tabIndex={-1}>{children}</main>
     <footer className={styles.footer}>
       <div className={styles.footerFrame}>
-        <div><BrandLink footer /><p>{kumhoSamco.name}</p><p>{kumhoSamco.address}</p></div>
-        <div><strong>Hành khách</strong><Link href="/lich-trinh">Lịch trình</Link><Link href="/dat-ve">Đặt vé</Link><Link href="/tra-cuu-ve">Tra cứu vé</Link><Link href="/hoa-don">Hóa đơn</Link></div>
-        <div><strong>Kumho Samco</strong><Link href="/tin-tuc">Tin tức</Link><Link href="/lien-he">Liên hệ</Link><Link href="/ve-chung-toi">Về chúng tôi</Link><Link href="/quan-tri/dang-nhap">Cổng quản lý</Link></div>
-        <div><strong>Tổng đài đặt vé</strong><a className={styles.footerPhone} href={kumhoSamco.bookingLine.href}>{kumhoSamco.bookingLine.label}</a><a href={`mailto:${kumhoSamco.email}`}>{kumhoSamco.email}</a></div>
+        <div><BrandLink language={language} footer /><p>{t(kumhoSamco.name)}</p><p>{t(kumhoSamco.address)}</p></div>
+        <div><strong>{t("Hành khách")}</strong><Link href="/lich-trinh">{t("Lịch trình")}</Link><Link href="/dat-ve">{t("Đặt vé")}</Link><Link href="/tra-cuu-ve">{t("Tra cứu vé")}</Link><Link href="/hoa-don">{t("Hóa đơn")}</Link></div>
+        <div><strong>Kumho Samco</strong><Link href="/tin-tuc">{t("Tin tức")}</Link><Link href="/lien-he">{t("Liên hệ")}</Link><Link href="/ve-chung-toi">{t("Về chúng tôi")}</Link><Link href="/quan-tri/dang-nhap">{t("Cổng quản lý")}</Link></div>
+        <div><strong>{t("Tổng đài đặt vé")}</strong><a className={styles.footerPhone} href={kumhoSamco.bookingLine.href}>{kumhoSamco.bookingLine.label}</a><a href={`mailto:${kumhoSamco.email}`}>{kumhoSamco.email}</a></div>
       </div>
     </footer>
-  </div>;
+  </PublicAppearance>;
 }

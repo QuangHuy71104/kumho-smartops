@@ -5,10 +5,12 @@ import styles from "./SeatDeckPicker.module.css";
 
 const DECK_LABELS = ["Tầng dưới", "Tầng trên"] as const;
 
-export default function SeatDeckPicker({ layout, seats, children }: {
+export default function SeatDeckPicker({ layout, seats, children, deckLabels = DECK_LABELS, groupLabel = "Chọn tầng" }: {
   layout: SeatLayout;
   seats: Seat[];
   children: (rows: Seat[][], columns: number, deckLabel: string | undefined) => ReactNode;
+  deckLabels?: readonly [string, string];
+  groupLabel?: string;
 }) {
   const [selectedDeck, setSelectedDeck] = useState(0);
   const { columns, decks } = SEAT_LAYOUTS[layout];
@@ -21,10 +23,10 @@ export default function SeatDeckPicker({ layout, seats, children }: {
     else rows.set(seat.row, [seat]);
   }
   return <>
-    {decks > 1 ? <div className={styles.deckPicker} role="group" aria-label="Chọn tầng">
-      {DECK_LABELS.map((label, index) => <button key={label} type="button" aria-pressed={activeDeck === index}
+    {decks > 1 ? <div className={styles.deckPicker} role="group" aria-label={groupLabel}>
+      {deckLabels.map((label, index) => <button key={index} type="button" aria-pressed={activeDeck === index}
         onClick={() => setSelectedDeck(index)}>{label}</button>)}
     </div> : null}
-    {children([...rows.values()], columns, decks > 1 ? DECK_LABELS[activeDeck] : undefined)}
+    {children([...rows.values()], columns, decks > 1 ? deckLabels[activeDeck] : undefined)}
   </>;
 }

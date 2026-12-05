@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { translator } from "../_lib/language";
+import { usePublicLanguage } from "./PublicPreferences";
 import styles from "../public.module.css";
 
 const pages = [
@@ -16,12 +18,13 @@ const pages = [
 
 export default function PublicNav() {
   const pathname = usePathname();
-  return <nav className={styles.nav} aria-label="Điều hướng KumhoGo">
+  const t = translator(usePublicLanguage());
+  return <nav className={styles.nav} aria-label={t("Điều hướng KumhoGo")}>
     <div className={`${styles.frame} ${styles.navLinks}`}>
       {pages.map(({ href, label, aliases }) => {
         const section = pathname.startsWith(`${href}/`) || aliases?.includes(pathname);
         const current = pathname === href ? "page" : section ? "location" : undefined;
-        return <Link key={href} href={href} aria-current={current}>{label}</Link>;
+        return <Link key={href} href={href} aria-current={current}>{t(label)}</Link>;
       })}
     </div>
   </nav>;

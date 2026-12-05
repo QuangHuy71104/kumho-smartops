@@ -1,3 +1,4 @@
+import { publicPreferences, publicTranslator } from "../../_lib/preferences";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -13,12 +14,15 @@ export function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: ArticlePageProps): Promise<Metadata> {
+  const t = await publicTranslator();
   const { slug } = await params;
   const article = newsArticles.find((entry) => entry.slug === slug);
-  return article ? { title: article.title, description: article.summary } : {};
+  return article ? { title: t(article.title), description: t(article.summary) } : {};
 }
 
 export default async function ArticlePage({ params }: ArticlePageProps) {
+  const t = await publicTranslator();
+  const { language } = await publicPreferences();
   const { slug } = await params;
   const article = newsArticles.find((entry) => entry.slug === slug);
   if (!article) notFound();
@@ -26,32 +30,32 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
   const related = newsArticles.filter((entry) => entry.slug !== slug).slice(0, 2);
 
   return <div className={`${shared.frame} ${styles.newsFrame} ${styles.articleFrame}`}>
-    <Link className={styles.backLink} href="/tin-tuc"><span aria-hidden="true">←</span> Tin tức và cẩm nang</Link>
+    <Link className={styles.backLink} href="/tin-tuc"><span aria-hidden="true">←</span>{" " + t("Tin tức và cẩm nang")}</Link>
     <article aria-labelledby="article-title">
       <header className={styles.articleHeading}>
-        <Link className={styles.topic} href={`/tin-tuc?chu-de=${article.topic}`}>{newsTopics[article.topic]}</Link>
-        <h1 id="article-title">{article.title}</h1>
-        <p>{article.summary}</p>
+        <Link className={styles.topic} href={`/tin-tuc?chu-de=${article.topic}`}>{t(newsTopics[article.topic])}</Link>
+        <h1 id="article-title">{t(article.title)}</h1>
+        <p>{t(article.summary)}</p>
       </header>
       <figure className={styles.articleImage}>
-        <Image src={article.image} alt={article.imageAlt} fill sizes="(max-width: 730px) 91vw, 940px" preload />
-        <figcaption>Ảnh minh họa</figcaption>
+        <Image src={article.image} alt={t(article.imageAlt)} fill sizes="(max-width: 730px) 91vw, 940px" preload />
+        <figcaption>{t("Ảnh minh họa")}</figcaption>
       </figure>
       <div className={styles.articleGrid}>
         <div className={styles.articleBody}>
-          {article.sections.map(({ title, body }) => (
+          {article.sections.map(({ title, body, englishBody }) => (
             <section key={title}>
-              <h2>{title}</h2>
-              <p>{body}</p>
+              <h2>{t(title)}</h2>
+              <p>{language === "en" && englishBody ? englishBody : t(body)}</p>
             </section>
           ))}
-          <Link className={shared.primary} href={article.action.href}>{article.action.label} <span aria-hidden="true">→</span></Link>
+          <Link className={shared.primary} href={article.action.href}>{t(article.action.label)} <span aria-hidden="true">→</span></Link>
         </div>
         <aside className={styles.related} aria-labelledby="related-title">
-          <h2 id="related-title">Đọc thêm</h2>
+          <h2 id="related-title">{t("Đọc thêm")}</h2>
           <ul>{related.map((entry) => (
             <li key={entry.slug}>
-              <Link href={`/tin-tuc/${entry.slug}`}>{entry.title} <span aria-hidden="true">→</span></Link>
+              <Link href={`/tin-tuc/${entry.slug}`}>{t(entry.title)} <span aria-hidden="true">→</span></Link>
             </li>
           ))}</ul>
         </aside>

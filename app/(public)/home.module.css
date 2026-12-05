@@ -58,7 +58,7 @@
 .quickActions strong, .quickActions small { display: block; }
 .quickActions strong { font-size: .9rem; }
 .quickActions small { color: var(--subtle); font-size: .81rem; }
-.quickActions a > :last-child, .guideCopy > span { color: var(--wine); font-weight: 750; }
+.quickActions a > :last-child, .guideCopy > span { color: var(--accent-text); font-weight: 750; }
 
 .featured, .service, .passengerGuide, .groupTravel { margin-top: clamp(34px, 5vw, 65px); }
 .sectionHeading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 20px; margin-bottom: 16px; }
@@ -94,20 +94,20 @@
   min-height: 49px;
   padding: 11px 16px;
   border-top: 1px solid var(--stroke);
-  background: #faf6f5;
+  background: var(--surface-tint);
   color: var(--subtle);
   font-size: .81rem;
   font-variant-numeric: tabular-nums;
 }
-.routeSummary strong { color: var(--wine); font-size: .95rem; }
+.routeSummary strong { color: var(--accent-text); font-size: .95rem; }
 
 .service {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  border: 1px solid #e4d2d5;
+  border: 1px solid var(--stroke);
   border-radius: 17px;
   overflow: hidden;
-  background: #f6ecef;
+  background: var(--blush);
 }
 .servicePhoto { position: relative; min-height: 315px; margin: 0; background: #dbcbc4; }
 .servicePhoto figcaption, .guidePhoto figcaption, .groupPhoto figcaption { position: absolute; inset: auto auto 10px 10px; border-radius: 5px; padding: 4px 7px; background: #241727e6; color: #fff; font-size: .75rem; }
@@ -116,9 +116,9 @@
 .serviceCopy > p:first-child { margin-bottom: 8px; color: var(--wine-deep); font-size: .875rem; font-weight: 730; }
 .serviceCopy > p:not(:first-child) { margin-top: 10px; }
 .serviceActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: .88rem; }
-.coaches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 16px 0 13px; border: 1px solid #e4d2d5; border-radius: 11px; background: var(--card); }
+.coaches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 16px 0 13px; border: 1px solid var(--stroke); border-radius: 11px; background: var(--card); }
 .coaches > div { display: flex; flex-direction: column; gap: 5px; padding: clamp(10px, 1.6vw, 17px); }
-.coaches > div + div { border-left: 1px solid #e4d2d5; }
+.coaches > div + div { border-left: 1px solid var(--stroke); }
 .coaches strong { font-size: clamp(.94rem, 2vw, 1.2rem); color: var(--wine-deep); }
 .coaches span { color: var(--subtle); font-size: .81rem; }
 
@@ -134,7 +134,7 @@
 .guideGrid h3 { margin: 0; font-size: 1.1rem; letter-spacing: -.023em; }
 .guideGrid p { margin: 0; color: var(--subtle); font-size: .91rem; line-height: 1.6; }
 
-.groupTravel { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); overflow: hidden; border-radius: 15px; background: var(--plum); color: var(--card); }
+.groupTravel { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); overflow: hidden; border-radius: 15px; background: var(--plum); color: var(--ink-on-dark); }
 .groupCopy { align-self: center; padding: clamp(18px, 4vw, 42px); }
 .groupPhoto { min-height: 210px; }
 .groupPhoto img { object-position: center 53%; }
