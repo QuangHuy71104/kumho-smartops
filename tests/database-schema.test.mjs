@@ -53,6 +53,7 @@ const expectedMigrations = [
   "0011_weekly_passenger_timetable.sql",
   "0012_ticket_vehicle_layouts.sql",
   "0013_passenger_profile_details.sql",
+  "0014_passenger_order_payments.sql",
 ];
 
 async function readMigration(name) {

@@ -24,7 +24,7 @@ const errorMessages: Record<string, string> = {
 export default async function CustomerLoginPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string }> }) {
   const t = await publicTranslator();
   const query = await searchParams;
-  const next = customerReturn(query.next ?? "/tra-cuu-ve");
+  const next = customerReturn(query.next ?? "/lich-su-mua-ve");
   const user = await getCurrentAppUser().catch(() => null);
   if (user) redirect(next);
   const configured = isCustomerAuthConfigured();

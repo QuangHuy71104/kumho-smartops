@@ -117,6 +117,11 @@ async function lockBookingOrder(client: PoolClient, id: string) {
   const orderId = booking.rows[0].customer_order_id;
   if (orderId) {
     await client.query("SELECT id FROM public.passenger_booking_orders WHERE id = $1 FOR UPDATE", [orderId]);
+    const { rowCount } = await client.query(
+      "SELECT 1 FROM public.passenger_order_payments WHERE order_id = $1 AND status IN ('pending', 'review') LIMIT 1",
+      [orderId],
+    );
+    if (rowCount) throw new ApplicationError("INVALID_TRANSITION", "Đơn đang chờ đối soát giao dịch QR.");
   }
   return orderId;
 }
@@ -142,12 +147,26 @@ export async function cancelBooking(client: PoolClient, id: string) {
   await updateOrderStatus(client, orderId);
 }
 
-export async function recordBookingPayment(client: PoolClient, id: string) {
+export async function recordBookingPayment(client: PoolClient, id: string, cashAmount?: number) {
   const orderId = await lockBookingOrder(client, id);
-  const updated = await client.query(
-    "UPDATE public.ticket_bookings SET payment_status = 'Đã thanh toán', updated_at = now() WHERE id = $1 AND status = 'Đã giữ chỗ'",
+  const { rows: [booking] } = await client.query<{ payment_method: string; status: string }>(
+    "SELECT payment_method, status FROM public.ticket_bookings WHERE id = $1 FOR UPDATE",
     [id],
   );
-  if (!updated.rowCount) throw new ApplicationError("INVALID_TRANSITION", "Vé đã hủy không thể ghi nhận thanh toán.");
+  if (booking?.status !== "Đã giữ chỗ") throw new ApplicationError("INVALID_TRANSITION", "Vé đã hủy không thể ghi nhận thanh toán.");
+  if (orderId && booking.payment_method === "Tiền mặt") {
+    const { rows: [summary] } = await client.query<{ due: string | null }>(
+      `SELECT sum(total_amount)::text AS due FROM public.ticket_bookings
+        WHERE customer_order_id = $1 AND status = 'Đã giữ chỗ' AND payment_status = 'Chưa thanh toán'`, [orderId],
+    );
+    if (summary.due !== String(cashAmount)) {
+      throw new ApplicationError("INVALID_TRANSITION", "Số tiền cần thu đã thay đổi. Hãy tải lại đơn trước khi xác nhận.");
+    }
+    await client.query(`UPDATE public.ticket_bookings SET payment_method = 'Tiền mặt', payment_status = 'Đã thanh toán', updated_at = now()
+      WHERE customer_order_id = $1 AND status = 'Đã giữ chỗ' AND payment_status = 'Chưa thanh toán'`, [orderId]);
+  } else {
+    if (cashAmount !== undefined) throw new ApplicationError("INVALID_TRANSITION", "Đơn đã đổi phương thức thanh toán.");
+    await client.query("UPDATE public.ticket_bookings SET payment_status = 'Đã thanh toán', updated_at = now() WHERE id = $1", [id]);
+  }
   await updateOrderStatus(client, orderId);
 }

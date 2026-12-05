@@ -2,7 +2,8 @@ import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { SEAT_CODE } from "../../../ve-xe/_lib/seat-layout.ts";
-import { getWorkspacePool } from "../../../../lib/server/db/workspace-pool.ts";
+import { normalizeBookingPhone } from "../../../../lib/customer-orders.ts";
+import { readCustomerOrders } from "../../../../lib/server/db/customer-orders.ts";
 import { bookingTransaction, insertBooking, lockBookableTrips, priceBooking } from "../../../../lib/server/db/passenger-bookings.ts";
 import { readBoundedJson } from "../../../../lib/server/http/json-body.ts";
 import { requireSameHostMutation } from "../../../../lib/work-center.ts";
@@ -14,7 +15,8 @@ export const dynamic = "force-dynamic";
 
 const checkoutSchema = z.object({
   customerName: z.string().trim().min(2).max(100),
-  customerPhone: z.string().trim().min(7).max(32).refine((value) => (value.match(/\d/g)?.length ?? 0) >= 7),
+  customerPhone: z.string().trim().max(32).regex(/^[+0-9 ().-]+$/u)
+    .transform(normalizeBookingPhone).pipe(z.string().regex(/^[0-9]{7,15}$/u)),
   paymentMethod: z.enum(["Tiền mặt", "Chuyển khoản", "Thẻ ngân hàng", "Ví điện tử", "Chưa chọn"]),
   items: z.array(z.object({
     tripId: z.string().regex(/^TRP-[A-Z0-9-]{5,22}$/),
@@ -33,23 +35,8 @@ export async function GET(request: NextRequest) {
     if (!user) throw new ApplicationError("AUTHENTICATION_REQUIRED", "Vui lòng đăng nhập để xem vé.");
     const code = request.nextUrl.searchParams.get("code")?.trim().toUpperCase() || null;
     if (code && !/^[A-Z0-9-]{1,48}$/u.test(code)) throw new ApplicationError("VALIDATION_FAILED", "Mã đơn chưa hợp lệ.");
-    const result = await getWorkspacePool().query(
-      `SELECT orders.id, orders.status, orders.payment_method, orders.total_amount, orders.created_at,
-              COALESCE(json_agg(json_build_object(
-                'tripId', items.trip_id, 'routeLabel', items.route_label,
-                'date', items.service_date, 'departure', items.departure_time,
-                'seats', items.seat_codes, 'lineTotal', items.line_total, 'status', booking.status
-              ) ORDER BY items.id) FILTER (WHERE items.id IS NOT NULL), '[]') AS items
-         FROM public.passenger_booking_orders AS orders
-         LEFT JOIN public.passenger_booking_order_items AS items ON items.order_id = orders.id
-         LEFT JOIN public.ticket_bookings AS booking ON booking.customer_order_id = orders.id AND booking.trip_id = items.trip_id
-        WHERE orders.auth_user_id = $1 AND ($2::text IS NULL OR strpos(upper(orders.id), $2) > 0)
-        GROUP BY orders.id
-        ORDER BY orders.created_at DESC
-        LIMIT 50`,
-      [user.id, code],
-    );
-    return NextResponse.json({ orders: result.rows }, { headers: { "cache-control": "no-store" } });
+    const orders = await readCustomerOrders({ userId: user.id, code: code ?? undefined });
+    return NextResponse.json({ orders }, { headers: { "cache-control": "no-store" } });
   } catch (error) {
     return errorProblemResponse(error);
   }

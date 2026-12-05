@@ -1,0 +1,31 @@
+import Link from "next/link";
+import type { CustomerOrder } from "../../../lib/customer-orders";
+import { formatDemoPrice, formatTravelDate } from "../../ve-xe/_lib/ticket-data";
+import type { translator } from "../_lib/language";
+import page from "../secondary.module.css";
+
+export default function OrderCard({ order, t, account = false }: {
+  order: CustomerOrder;
+  t: ReturnType<typeof translator>;
+  account?: boolean;
+}) {
+  const status = order.expired ? "Đã hết hạn thanh toán" : order.status;
+  return <article className={page.orderCard}>
+    <div className={page.orderHeading}>
+      <div><span>{t("Mã đơn")}</span><h3>{order.id}</h3></div>
+      <span className={page.orderStatus} data-status={order.expired ? "Đã hủy" : order.status}>{t(status)}</span>
+    </div>
+    <ul className={page.tripList}>{order.items.map((item) => <li key={item.tripId}>
+      <div className={page.tripHeading}><strong>{t(item.routeLabel)}</strong>{item.status === "Đã hủy" ? <span className={page.orderStatus} data-status={item.status}>{t(item.status)}</span> : null}</div>
+      <dl className={page.tripDetails}>
+        <div><dt>{t("Khởi hành")}</dt><dd>{item.departure.slice(0, 5)} · {formatTravelDate(item.date)}</dd></div>
+        <div><dt>{t("Ghế")}</dt><dd>{item.seats.join(", ")}</dd></div>
+      </dl>
+    </li>)}</ul>
+    <div className={page.orderTotal}>
+      <span>{t(order.payment_status)} · {t(order.payment_method)}</span>
+      <strong>{formatDemoPrice(Number(order.total_amount))}</strong>
+    </div>
+    {account && order.status === "Chờ thanh toán" && (!order.expired || order.online_status === "pending" || order.online_status === "review") ? <Link className={page.textLink} href={`/thanh-toan?don=${order.id}`}>{t("Xem và thanh toán") + " →"}</Link> : null}
+  </article>;
+}

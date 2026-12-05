@@ -53,10 +53,14 @@ export async function PATCH(request: Request) {
   try {
     await requireManager();
     requireSameHostMutation(request);
-    const result = z.strictObject({ id: z.string().regex(/^[A-Z0-9-]{1,32}$/), action: z.enum(["cancel", "record-payment"]) }).safeParse(await readBoundedJson(request));
+    const result = z.strictObject({
+      id: z.string().regex(/^[A-Z0-9-]{1,32}$/),
+      action: z.enum(["cancel", "record-payment"]),
+      cashAmount: z.number().int().nonnegative().optional(),
+    }).safeParse(await readBoundedJson(request));
     if (!result.success) throw new ApplicationError("VALIDATION_FAILED", "Mã vé không hợp lệ.");
-    const update = result.data.action === "cancel" ? cancelBooking : recordBookingPayment;
-    await bookingTransaction((client) => update(client, result.data.id));
+    const { action, id, cashAmount } = result.data;
+    await bookingTransaction((client) => action === "cancel" ? cancelBooking(client, id) : recordBookingPayment(client, id, cashAmount));
     return new Response(null, { status: 204 });
   } catch (error) {
     return errorProblemResponse(error);

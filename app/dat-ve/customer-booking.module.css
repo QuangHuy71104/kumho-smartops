@@ -128,8 +128,6 @@
 .checkout form { display: grid; gap: 10px; }
 .checkout p { margin: 0; color: var(--subtle); font-size: .81rem; }
 .checkout a { display: flex; width: 100%; }
-.checkoutStatus { padding: 10px 16px 16px; font-size: .88rem; }
-.checkoutStatus p { margin: 0 0 4px; font-weight: 700; }
 .mobileCart { display: none; }
 
 .seatDialog { width: min(790px, calc(100% - 28px)); max-height: min(89dvh, 770px); padding: 0; overflow: auto; border: 0; border-radius: 15px; background: var(--card); color: var(--brown); box-shadow: 0 18px 84px #24172755; }

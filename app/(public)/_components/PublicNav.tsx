@@ -9,7 +9,7 @@ import styles from "../public.module.css";
 const pages = [
   { href: "/", label: "Trang chủ" },
   { href: "/lich-trinh", label: "Lịch trình", aliases: ["/dat-ve"] },
-  { href: "/tra-cuu-ve", label: "Tra cứu vé", aliases: ["/ve-cua-toi"] },
+  { href: "/tra-cuu-ve", label: "Tra cứu vé" },
   { href: "/tin-tuc", label: "Tin tức" },
   { href: "/hoa-don", label: "Hóa đơn" },
   { href: "/lien-he", label: "Liên hệ", aliases: ["/ho-tro"] },

@@ -19,12 +19,13 @@ test("passenger localization preserves itinerary separators and interpolates kno
 });
 
 test("KumhoGo customer website exposes trip search, seat selection and a persistent cart", async () => {
-  const [page, client] = await Promise.all([
+  const [page, client, cart] = await Promise.all([
     read("app/(public)/dat-ve/page.tsx"),
     read("app/dat-ve/CustomerBookingSite.tsx"),
+    read("app/dat-ve/_lib/use-ticket-cart.ts"),
   ]);
   assert.match(page, /KumhoGo/);
-  assert.match(client, /kumhogo:cart:v1/);
+  assert.match(cart, /kumhogo:cart:v1/);
   assert.match(client, /Tìm chuyến xe/);
   assert.match(client, /Thêm vào giỏ vé/);
   assert.match(client, /Đăng nhập Google để đặt vé/);
@@ -109,14 +110,16 @@ test("vehicle layouts use distinct seat codes on each deck and preserve legacy s
 });
 
 test("customer checkout authenticates server-side and revalidates seats in one transaction", async () => {
-  const [route, storage, counter] = await Promise.all([
+  const [route, storage, counter, query] = await Promise.all([
     read("app/api/customer/orders/route.ts"),
     read("lib/server/db/passenger-bookings.ts"),
     read("app/api/manager/bookings/route.ts"),
+    read("lib/server/db/customer-orders.ts"),
   ]);
   assert.match(route, /getCurrentAppUser/);
   assert.match(route, /requireSameHostMutation\(request\)/);
-  assert.match(route, /WHERE orders.auth_user_id = \$1/);
+  assert.match(route, /readCustomerOrders\(\{ userId: user.id/);
+  assert.match(query, /orders.auth_user_id = \$1/);
   for (const handler of [route, counter]) {
     assert.match(handler, /bookingTransaction/);
     assert.match(handler, /insertBooking/);

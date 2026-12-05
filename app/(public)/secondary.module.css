@@ -256,8 +256,6 @@
 
 .history { min-width: 0; }
 .historyHeading { margin-bottom: 16px; }
-.ticketSearch { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
-.ticketSearch label { flex: 1 1 250px; }
 .historyHeading label, .form label { display: grid; gap: 6px; font-weight: 700; font-size: .88rem; }
 .historyHeading input, .form input, .form textarea {
   min-width: 0;
@@ -312,6 +310,36 @@
 .orderTotal { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 13px clamp(14px, 3vw, 24px); border-top: 1px dashed var(--stroke); }
 .orderTotal span { color: var(--subtle); font-size: .9rem; }
 .orderTotal strong { font-variant-numeric: tabular-nums; }
+.orderCard > a { margin: 0 clamp(14px, 3vw, 24px) 14px; }
+.lookupForm fieldset, .historyFilters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.lookupForm label, .historyFilters label { display: grid; gap: 6px; font-size: .9rem; font-weight: 650; }
+.lookupForm input, .historyFilters input, .historyFilters select {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--stroke);
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--brown);
+  font: inherit;
+}
+.lookupForm button, .filterActions { grid-column: 1 / -1; }
+.filterActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.paymentList { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.paymentList li { border: 1px solid var(--stroke); border-radius: 8px; padding: 5px 8px; color: var(--brown); font-size: .82rem; font-weight: 680; }
+.paymentSteps { margin: 0; padding-inline-start: 20px; line-height: 1.6; }
+.paymentSteps li + li { margin-top: 7px; }
+@media (max-width: 510px) {
+  .lookupForm fieldset, .historyFilters { grid-template-columns: 1fr; }
+}
 
 .form { display: grid; gap: 12px; margin-top: 4px; }
 .form textarea { min-height: 94px; resize: vertical; }
@@ -331,5 +359,4 @@
 
 @media (max-width: 480px) {
   .officeGrid, .routeStops { grid-template-columns: 1fr; }
-  .ticketSearch label { flex-basis: 100%; }
 }

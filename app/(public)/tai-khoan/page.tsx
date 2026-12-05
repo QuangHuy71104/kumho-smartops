@@ -35,7 +35,7 @@ export default async function AccountPage() {
       {profile ? <PassengerProfileForm profile={profile} email={user.email} today={operatingDate()} />
         : <p className={page.stateBox} role="alert">{t("Không thể tải hồ sơ. Vui lòng tải lại trang.")}</p>}
       <nav className={profileStyles.serviceLinks} aria-label={t("Dịch vụ tài khoản")}>
-        <Link className={page.textLink} href="/tra-cuu-ve">{t("Lịch sử mua vé")} <span aria-hidden="true">→</span></Link>
+        <Link className={page.textLink} href="/lich-su-mua-ve">{t("Lịch sử mua vé")} <span aria-hidden="true">→</span></Link>
         <Link className={page.textLink} href="/hoa-don">{t("Yêu cầu hóa đơn")} <span aria-hidden="true">→</span></Link>
       </nav>
     </div>

@@ -114,7 +114,7 @@ export default async function SupportPage() {
       <section className={page.faq} aria-labelledby="faq-heading">
         <h2 id="faq-heading">{t("Câu hỏi thường gặp")}</h2>
         <div>
-          <details><summary>{t("Tìm mã đơn ở đâu?")}</summary><p>{t("Đăng nhập bằng tài khoản Google đã dùng đặt vé rồi mở") + " "}<Link className={page.textLink} href="/tra-cuu-ve">{t("Tra cứu vé")}</Link>.</p></details>
+          <details><summary>{t("Tìm mã đơn ở đâu?")}</summary><p>{t("Đăng nhập bằng tài khoản Google đã dùng đặt vé rồi mở") + " "}<Link className={page.textLink} href="/lich-su-mua-ve">{t("Lịch sử mua vé")}</Link>.</p></details>
           <details><summary>{t("Khi nào KumhoGo ngừng nhận đặt vé?")}</summary><p>{t("KumhoGo ngừng nhận đặt vé trực tuyến") + " "}{BOOKING_CUTOFF_MINUTES}{" " + t("phút trước giờ khởi hành. Bạn có thể gọi tổng đài để hỏi thêm lựa chọn nếu sát giờ đi.")}</p></details>
           <details><summary>{t("Đơn của tôi đang chờ thanh toán. Tôi cần làm gì?")}</summary><p>{t("Mở") + " "}<Link className={page.textLink} href="/tra-cuu-ve">{t("Tra cứu vé")}</Link>{" " + t("để lấy mã đơn, sau đó") + " "}<a className={page.textLink} href="#request-heading">{t("gửi yêu cầu hỗ trợ")}</a>{" " + t("hoặc gọi tổng đài để được hướng dẫn xác nhận đơn.")}</p></details>
           <details><summary>{t("Tôi muốn đổi chuyến hoặc hủy vé")}</summary><p>{t("Lấy mã đơn từ") + " "}<Link className={page.textLink} href="/tra-cuu-ve">{t("Tra cứu vé")}</Link>{" " + t("rồi") + " "}<a className={page.textLink} href="#request-heading">{t("gửi yêu cầu")}</a>{t(". Điều kiện đổi, hủy và hoàn tiền tùy loại vé và thời điểm, bạn có thể gọi tổng đài để xác nhận.")}</p></details>

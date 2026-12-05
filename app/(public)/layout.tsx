@@ -8,6 +8,7 @@ import { readPassengerProfile } from "../../lib/server/db/passenger-profile.ts";
 import PublicNav from "./_components/PublicNav";
 import GoogleMark from "./_components/GoogleMark";
 import CustomerAccount from "./_components/CustomerAccount";
+import TicketCartLink from "./_components/TicketCartLink";
 import { PreferenceControls, PublicAppearance } from "./_components/PublicPreferences";
 import { translator, type PublicLanguage } from "./_lib/language";
 import { publicPreferences } from "./_lib/preferences";
@@ -36,6 +37,7 @@ export default async function PublicLayout({ children }: { children: ReactNode }
         <div className={styles.headerActions}>
           <a className={styles.headerPhone} href={kumhoSamco.bookingLine.href}>{t("Tổng đài")} <strong>{kumhoSamco.bookingLine.label}</strong></a>
           <PreferenceControls />
+          <TicketCartLink />
           {user ? <CustomerAccount name={profile?.name ?? user.displayName} email={user.email} avatarUrl={profile?.avatarUrl} />
             : <Link className={styles.signIn} href="/dat-ve/dang-nhap" aria-label={t("Đăng nhập")} title={t("Đăng nhập")}><GoogleMark /><span className={styles.authLabel}>{t("Đăng nhập")}</span></Link>}
           <Link className={`${styles.primary} ${styles.headerBook}`} href="/dat-ve">{t("Đặt vé")}</Link>
@@ -47,7 +49,7 @@ export default async function PublicLayout({ children }: { children: ReactNode }
     <footer className={styles.footer}>
       <div className={styles.footerFrame}>
         <div><BrandLink language={language} footer /><p>{t(kumhoSamco.name)}</p><p>{t(kumhoSamco.address)}</p></div>
-        <div><strong>{t("Hành khách")}</strong><Link href="/lich-trinh">{t("Lịch trình")}</Link><Link href="/dat-ve">{t("Đặt vé")}</Link><Link href="/tra-cuu-ve">{t("Tra cứu vé")}</Link><Link href="/hoa-don">{t("Hóa đơn")}</Link></div>
+        <div><strong>{t("Hành khách")}</strong><Link href="/lich-trinh">{t("Lịch trình")}</Link><Link href="/dat-ve">{t("Đặt vé")}</Link><Link href="/gio-ve">{t("Giỏ vé")}</Link><Link href="/tra-cuu-ve">{t("Tra cứu vé")}</Link><Link href="/hoa-don">{t("Hóa đơn")}</Link></div>
         <div><strong>Kumho Samco</strong><Link href="/tin-tuc">{t("Tin tức")}</Link><Link href="/lien-he">{t("Liên hệ")}</Link><Link href="/ve-chung-toi">{t("Về chúng tôi")}</Link><Link href="/quan-tri/dang-nhap">{t("Cổng quản lý")}</Link></div>
         <div><strong>{t("Tổng đài đặt vé")}</strong><a className={styles.footerPhone} href={kumhoSamco.bookingLine.href}>{kumhoSamco.bookingLine.label}</a><a href={`mailto:${kumhoSamco.email}`}>{kumhoSamco.email}</a></div>
       </div>

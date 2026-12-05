@@ -39,7 +39,7 @@ export default async function InvoicePage() {
       <section className={`${layout.panel} ${styles.request}`} aria-labelledby="invoice-request-heading">
         <h2 id="invoice-request-heading">{t("Gửi yêu cầu hóa đơn")}</h2>
         {canSend && user ? <>
-          <p>{t("Bạn có thể tìm mã đơn trong") + " "}<Link className={layout.textLink} href="/tra-cuu-ve">{t("lịch sử đặt vé")}</Link>.</p>
+          <p>{t("Bạn có thể tìm mã đơn trong") + " "}<Link className={layout.textLink} href="/lich-su-mua-ve">{t("lịch sử đặt vé")}</Link>.</p>
           <SupportRequestForm invoice />
         </> : canSend ? <>
           <p>{t("Đăng nhập bằng tài khoản Google đã dùng để đặt vé.")}</p>

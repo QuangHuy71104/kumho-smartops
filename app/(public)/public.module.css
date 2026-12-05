@@ -85,6 +85,9 @@
 .primary:hover { background: var(--wine-hover); }
 .signIn, .secondary { border-color: var(--stroke); background: var(--card); color: var(--brown); }
 .signIn:hover, .secondary:hover { border-color: var(--accent-text); color: var(--accent-text); }
+.cartLink { position: relative; display: grid; min-width: 40px; min-height: 40px; place-items: center; border: 1px solid var(--stroke); border-radius: 9px; background: var(--card); color: var(--brown); }
+.cartLink:hover, .cartLink[aria-current="page"] { border-color: var(--accent-text); color: var(--accent-text); }
+.cartLink span { position: absolute; top: -5px; right: -5px; display: grid; min-width: 18px; height: 18px; place-items: center; padding: 0 3px; border-radius: 99px; background: #8b253e; color: white; font-size: .68rem; font-weight: 750; }
 .primary:disabled { cursor: not-allowed; opacity: .55; }
 .textLink { color: var(--accent-text); font-weight: 700; }
 .textLink:hover { text-decoration: underline; text-underline-offset: .22em; }
@@ -150,6 +153,7 @@
 }
 @media (max-width: 460px) {
   .headerActions .headerBook { display: none; }
+  .cartLink { min-width: 34px; min-height: 36px; }
 }
 @media (max-width: 790px) {
   .site:has([data-booking-mobile-cart]) .footer { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }

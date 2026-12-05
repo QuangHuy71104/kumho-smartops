@@ -4,23 +4,20 @@ import { translator } from "../_lib/language";
 import { usePublicLanguage } from "./PublicPreferences";
 import Link from "next/link";
 import { type FormEvent, useEffect, useState } from "react";
-import { formatDemoPrice, formatTravelDate } from "../../ve-xe/_lib/ticket-data";
+import type { CustomerOrder } from "../../../lib/customer-orders";
+import OrderCard from "./OrderCard";
 import styles from "../public.module.css";
 import page from "../secondary.module.css";
 
-type CustomerOrder = {
-  id: string;
-  status: string;
-  total_amount: number | string;
-  items: { tripId: string; routeLabel: string; date: string; departure: string; seats: string[]; status: string | null }[];
-};
-
-export default function CustomerOrders() {
+export default function CustomerOrders({ recent = false }: { recent?: boolean }) {
   const t = translator(usePublicLanguage());
   const [orders, setOrders] = useState<CustomerOrder[] | null>(null);
   const [error, setError] = useState(false);
   const [search, setSearch] = useState({ code: "", attempt: 0 });
   const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("");
+  const [date, setDate] = useState("");
+  const [route, setRoute] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -44,32 +41,37 @@ export default function CustomerOrders() {
     event.preventDefault();
     loadOrders(query.trim().toUpperCase());
   }
+  const matchingOrders = orders?.filter((order) => (
+    (!status || order.payment_status === status) && order.items.some((item) =>
+      (!date || item.date === date) && (!route || t(item.routeLabel).toLowerCase().includes(route.toLowerCase().trim()))
+    )
+  ));
+  const visibleOrders = recent ? orders?.slice(0, 3) : matchingOrders;
+  const hasFilters = search.code || status || date || route;
+
   return <section className={page.history} aria-labelledby="history-heading">
     <div className={`${page.panel} ${page.historyHeading}`}>
-      <h2 id="history-heading">{t("Đơn vé của bạn")}</h2>
-      <form className={page.ticketSearch} onSubmit={submit}>
+      <h2 id="history-heading">{t(recent ? "Đơn gần đây" : "Đơn vé của bạn")}</h2>
+      {recent ? <Link href="/lich-su-mua-ve" className={page.textLink}>{t("Lịch sử mua vé") + " →"}</Link> : <form className={page.historyFilters} onSubmit={submit}>
         <label><span>{t("Mã đơn")}</span><input type="search" value={query} maxLength={48} pattern={String.raw`\s*[A-Za-z0-9\-]*\s*`} onChange={(event) => setQuery(event.target.value)} placeholder={t("Nhập mã đơn")} autoComplete="off" /></label>
-        <button className={styles.primary} type="submit">{t("Tra cứu")}</button>
-        {search.code ? <button className={styles.secondary} type="button" onClick={() => { setQuery(""); loadOrders(""); }}>{t("Xóa bộ lọc")}</button> : null}
-      </form>
+        <label><span>{t("Ngày đi")}</span><input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
+        <label><span>{t("Tuyến đường")}</span><input type="search" value={route} onChange={(event) => setRoute(event.target.value)} /></label>
+        <label><span>{t("Trạng thái thanh toán")}</span><select value={status} onChange={(event) => setStatus(event.target.value)}>
+          <option value="">{t("Tất cả")}</option>
+          {["Chưa thanh toán", "Thanh toán một phần", "Đã thanh toán"].map((option) => <option key={option} value={option}>{t(option)}</option>)}
+        </select></label>
+        <div className={page.filterActions}>
+          <button className={styles.primary} type="submit">{t("Tìm đơn")}</button>
+          {hasFilters ? <button className={styles.secondary} type="button" onClick={() => { setQuery(""); setDate(""); setRoute(""); setStatus(""); loadOrders(""); }}>{t("Xóa bộ lọc")}</button> : null}
+        </div>
+      </form>}
     </div>
     {error ? <div className={page.panel}>
       <p role="alert">{t("Không thể tải vé. Vui lòng kiểm tra mã đơn hoặc thử lại.")}</p>
       <button className={styles.secondary} type="button" onClick={() => loadOrders(search.code)}>{t("Thử lại")}</button>
-    </div> : orders === null ? <p className={page.stateBox} role="status">{t("Đang tải vé…")}</p> : orders.length ? <ul className={page.orderList}>{orders.map((order) => <li className={page.orderCard} key={order.id}>
-      <div className={page.orderHeading}>
-        <div><span>{t("Mã đơn")}</span><h3>{order.id}</h3></div>
-        <span className={page.orderStatus} data-status={order.status}>{t(order.status)}</span>
-      </div>
-      <ul className={page.tripList}>{order.items.map((item) => <li key={item.tripId}>
-        <div className={page.tripHeading}><strong>{t(item.routeLabel)}</strong>{item.status === "Đã hủy" ? <span className={page.orderStatus} data-status={item.status}>{t(item.status)}</span> : null}</div>
-        <dl className={page.tripDetails}>
-          <div><dt>{t("Khởi hành")}</dt><dd>{item.departure.slice(0, 5)} · {formatTravelDate(item.date)}</dd></div>
-          <div><dt>{t("Ghế")}</dt><dd>{item.seats.join(", ")}</dd></div>
-        </dl>
-      </li>)}</ul>
-      {Number.isFinite(Number(order.total_amount)) ? <div className={page.orderTotal}><span>{t("Tổng tiền")}</span><strong>{formatDemoPrice(Number(order.total_amount))}</strong></div> : null}
-    </li>)}</ul> : search.code ? <p className={page.stateBox} role="status">{t("Không tìm thấy mã đơn phù hợp trong tài khoản này.")}</p> : <div className={page.panel}>
+    </div> : orders === null ? <p className={page.stateBox} role="status">{t("Đang tải vé…")}</p> : visibleOrders?.length ? <ul className={page.orderList}>
+      {visibleOrders.map((order) => <li key={order.id}><OrderCard order={order} t={t} account /></li>)}
+    </ul> : hasFilters ? <p className={page.stateBox} role="status">{t("Không tìm thấy đơn phù hợp trong tài khoản này.")}</p> : <div className={page.panel}>
       <p role="status">{t("Bạn chưa có đơn đặt vé.")}</p><Link className={styles.primary} href="/dat-ve">{t("Tìm chuyến xe")}</Link>
     </div>}
   </section>;

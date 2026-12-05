@@ -1,0 +1,52 @@
+import "server-only";
+
+import type { CustomerOrder } from "../../customer-orders.ts";
+import { OPERATING_TIME_ZONE } from "../../../app/_lib/operating-time.ts";
+import { getWorkspacePool } from "./workspace-pool.ts";
+
+export async function readCustomerOrders(
+  filter: { userId: string; code?: string; exact?: boolean } | { code: string; phone: string },
+) {
+  const byAccount = "userId" in filter;
+  const where = byAccount
+    ? filter.exact ? "orders.auth_user_id = $1 AND orders.id = $2"
+      : "orders.auth_user_id = $1 AND ($2::text IS NULL OR strpos(orders.id, $2) > 0)"
+    : `orders.id = $1 AND $2 = regexp_replace(
+         regexp_replace(orders.customer_phone, '[^0-9]', '', 'g'),
+         '^(0084|84)([0-9]{9,10})$', '0\\2')`;
+  const onlineStatus = byAccount
+    ? `(SELECT status FROM public.passenger_order_payments WHERE order_id = orders.id
+         ORDER BY (status = 'review') DESC, created_at DESC LIMIT 1) AS online_status,`
+    : "";
+  const { rows } = await getWorkspacePool().query<CustomerOrder>(
+    `SELECT orders.id, orders.status, orders.payment_method, ${onlineStatus}
+            orders.created_at, orders.total_amount,
+            coalesce(sum(items.line_total) FILTER (
+              WHERE booking.status = 'Đã giữ chỗ' AND booking.payment_status = 'Chưa thanh toán'), 0)::text AS balance,
+            (orders.status = 'Chờ thanh toán' AND coalesce(
+              min(items.service_date + items.departure_time) FILTER (
+                WHERE booking.status = 'Đã giữ chỗ' AND booking.payment_status = 'Chưa thanh toán'
+              ) <= statement_timestamp() AT TIME ZONE $3, true)) AS expired,
+            CASE
+              WHEN count(*) FILTER (WHERE booking.payment_status = 'Đã thanh toán') = 0 THEN 'Chưa thanh toán'
+              WHEN count(*) FILTER (WHERE booking.status = 'Đã giữ chỗ' AND booking.payment_status <> 'Đã thanh toán') > 0 THEN 'Thanh toán một phần'
+              ELSE 'Đã thanh toán'
+            END AS payment_status,
+            COALESCE(json_agg(json_build_object(
+              'tripId', items.trip_id, 'routeLabel', items.route_label,
+              'date', items.service_date, 'departure', items.departure_time,
+              'seats', items.seat_codes, 'status', booking.status, 'pickupPoint', trips.pickup_point,
+              'paymentStatus', booking.payment_status
+            ) ORDER BY items.id) FILTER (WHERE items.id IS NOT NULL), '[]') AS items
+       FROM public.passenger_booking_orders AS orders
+       LEFT JOIN public.passenger_booking_order_items AS items ON items.order_id = orders.id
+       LEFT JOIN public.ticket_bookings AS booking ON booking.customer_order_id = orders.id AND booking.trip_id = items.trip_id
+       LEFT JOIN public.ticket_trips AS trips ON trips.id = items.trip_id
+      WHERE ${where}
+      GROUP BY orders.id
+      ORDER BY orders.created_at DESC
+      LIMIT 50`,
+    byAccount ? [filter.userId, filter.code ?? null, OPERATING_TIME_ZONE] : [filter.code, filter.phone, OPERATING_TIME_ZONE],
+  );
+  return rows;
+}

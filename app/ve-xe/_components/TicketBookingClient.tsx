@@ -67,6 +67,10 @@ export default function TicketBookingClient() {
   const [bookingDetails, setBookingDetails] = useState<BookingDetails>(INITIAL_BOOKING_DETAILS);
   const [bookingSearch, setBookingSearch] = useState("");
   const [selectedBooking, setSelectedBooking] = useState<DemoBooking | null>(null);
+  const cashOrder = selectedBooking?.paymentMethod === "Tiền mặt" ? selectedBooking.customerOrderId : undefined;
+  const cashDue = cashOrder ? visibleBookings
+    .filter((booking) => booking.customerOrderId === cashOrder && booking.status === "Đã giữ chỗ" && booking.paymentStatus === "Chưa thanh toán")
+    .reduce((total, booking) => total + booking.total, 0) : undefined;
   const [announcement, setAnnouncement] = useState("");
   const bookingDialogRef = useRef<HTMLDialogElement>(null);
   const defaultRoute = ticketTrips[0]?.routeId ?? ticketRoutes[0]?.id ?? "";
@@ -164,7 +168,7 @@ export default function TicketBookingClient() {
     }
   }
 
-  async function updateBooking(id: string, action: "cancel" | "record-payment") {
+  async function updateBooking(id: string, action: "cancel" | "record-payment", cashAmount?: number) {
     if (!(action === "cancel" ? canCancelBooking : canRecordPayment)) {
       setAnnouncement("Tài khoản chưa được cấp quyền thực hiện thao tác này.");
       return;
@@ -172,7 +176,7 @@ export default function TicketBookingClient() {
     setBusy(true);
     setError("");
     try {
-      await bookingRequest("PATCH", { id, action });
+      await bookingRequest("PATCH", { id, action, cashAmount });
       setSelectedBooking(null);
       setAnnouncement(action === "cancel" ? `Đã hủy đặt chỗ ${id}.` : `Đã ghi nhận thanh toán cho vé ${id}.`);
     } catch (failure) {
@@ -418,12 +422,13 @@ export default function TicketBookingClient() {
               <div><dt>Thanh toán</dt><dd>{selectedBooking.paymentStatus}</dd></div>
               <div><dt>Phương thức</dt><dd>{selectedBooking.paymentMethod}</dd></div>
               <div><dt>Tổng tiền</dt><dd>{formatDemoPrice(selectedBooking.total)}</dd></div>
+              {cashOrder ? <div className={styles.bookingDetailWide}><dt>Còn phải thu cho đơn {cashOrder}</dt><dd>{formatDemoPrice(cashDue ?? 0)}</dd></div> : null}
               <div><dt>Thời điểm tạo</dt><dd>{selectedBooking.createdAt}</dd></div>
             </dl>
             <div className={styles.bookingDialogActions}>
               {contactHref(selectedBooking.customerPhone) ? <a href={contactHref(selectedBooking.customerPhone)}>Gọi khách hàng</a> : null}
               {selectedBooking.status === "Đã giữ chỗ" && selectedBooking.paymentStatus === "Chưa thanh toán"
-                ? <button disabled={!canRecordPayment || busy} onClick={() => updateBooking(selectedBooking.id, "record-payment")} type="button">Ghi nhận đã thanh toán</button>
+                ? <button disabled={!canRecordPayment || busy} onClick={() => updateBooking(selectedBooking.id, "record-payment", cashDue)} type="button">{cashOrder ? "Xác nhận đã thu tiền mặt cả đơn" : "Ghi nhận đã thanh toán"}</button>
                 : null}
               <button onClick={() => setSelectedBooking(null)} type="button">Đóng</button>
             </div>
