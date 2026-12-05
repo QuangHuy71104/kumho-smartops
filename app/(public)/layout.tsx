@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { kumhoSamco } from "../../content/kumho-samco";
 import { getCurrentAppUser } from "../../lib/supabase/server.ts";
+import { readPassengerProfile } from "../../lib/server/db/passenger-profile.ts";
 import PublicNav from "./_components/PublicNav";
 import GoogleMark from "./_components/GoogleMark";
 import CustomerAccount from "./_components/CustomerAccount";
@@ -25,6 +26,7 @@ function BrandLink({ language, footer = false }: { language: PublicLanguage; foo
 
 export default async function PublicLayout({ children }: { children: ReactNode }) {
   const [user, { language, theme }] = await Promise.all([getCurrentAppUser().catch(() => null), publicPreferences()]);
+  const profile = user ? await readPassengerProfile(user.id, user.displayName).catch(() => null) : null;
   const t = translator(language);
   return <PublicAppearance language={language} initialTheme={theme}>
     <a className={styles.skipLink} href="#noi-dung">{t("Đến nội dung chính")}</a>
@@ -34,7 +36,7 @@ export default async function PublicLayout({ children }: { children: ReactNode }
         <div className={styles.headerActions}>
           <a className={styles.headerPhone} href={kumhoSamco.bookingLine.href}>{t("Tổng đài")} <strong>{kumhoSamco.bookingLine.label}</strong></a>
           <PreferenceControls />
-          {user ? <CustomerAccount name={user.displayName} email={user.email} />
+          {user ? <CustomerAccount name={profile?.name ?? user.displayName} email={user.email} avatarUrl={profile?.avatarUrl} />
             : <Link className={styles.signIn} href="/dat-ve/dang-nhap" aria-label={t("Đăng nhập")} title={t("Đăng nhập")}><GoogleMark /><span className={styles.authLabel}>{t("Đăng nhập")}</span></Link>}
           <Link className={`${styles.primary} ${styles.headerBook}`} href="/dat-ve">{t("Đặt vé")}</Link>
         </div>

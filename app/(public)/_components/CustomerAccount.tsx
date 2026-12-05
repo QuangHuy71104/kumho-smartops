@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { translator } from "../_lib/language";
 import { usePublicLanguage } from "./PublicPreferences";
+import ProfileAvatar from "./ProfileAvatar";
 import styles from "../public.module.css";
 
-export default function CustomerAccount({ name, email }: { name: string; email: string }) {
+export default function CustomerAccount({ name, email, avatarUrl }: { name: string; email: string; avatarUrl?: string | null }) {
   const menu = useRef<HTMLDetailsElement>(null);
   const button = useRef<HTMLElement>(null);
   const t = translator(usePublicLanguage());
-  const initials = name.trim().split(/\s+/u).slice(-2).map((part) => Array.from(part)[0]).join("").toLocaleUpperCase("vi");
 
   useEffect(() => {
     function outside(event: PointerEvent) {
@@ -37,7 +37,7 @@ export default function CustomerAccount({ name, email }: { name: string; email: 
 
   return <details className={styles.accountMenu} ref={menu}>
     <summary className={styles.accountButton} ref={button} aria-label={t("Tài khoản của {name}", { name })}>
-      <span className={styles.accountAvatar} aria-hidden="true">{initials || "K"}</span>
+      <ProfileAvatar name={name} src={avatarUrl} size={32} className={styles.accountAvatar} />
       <span className={styles.accountName}>{name}</span>
       <span className={styles.accountCaret} aria-hidden="true" />
     </summary>
