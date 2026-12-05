@@ -122,7 +122,8 @@ async function lockBookingOrder(client: PoolClient, id: string, customerId?: str
   if (orderId) {
     await client.query("SELECT id FROM public.passenger_booking_orders WHERE id = $1 FOR UPDATE", [orderId]);
     const { rowCount } = await client.query(
-      "SELECT 1 FROM public.passenger_order_payments WHERE order_id = $1 AND status IN ('pending', 'review') LIMIT 1",
+      `SELECT 1 FROM public.passenger_order_payments WHERE order_id = $1 AND status IN ('pending', 'review')
+       AND (mode <> 'demo' OR expires_at > clock_timestamp()) LIMIT 1`,
       [orderId],
     );
     if (rowCount) throw new ApplicationError("INVALID_TRANSITION", "Đơn đang chờ đối soát giao dịch QR.");

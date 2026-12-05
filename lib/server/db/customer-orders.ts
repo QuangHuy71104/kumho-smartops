@@ -19,7 +19,8 @@ export async function readCustomerOrders(
     : "";
   const { rows } = await getWorkspacePool().query<CustomerOrder>(
     `SELECT orders.id, orders.status, orders.payment_method, ${contact}
-            (SELECT status FROM public.passenger_order_payments WHERE order_id = orders.id
+            (SELECT CASE WHEN mode = 'demo' AND status = 'pending' AND expires_at <= statement_timestamp() THEN 'failed' ELSE status END
+              FROM public.passenger_order_payments WHERE order_id = orders.id
               ORDER BY (status = 'review') DESC, created_at DESC LIMIT 1) AS online_status,
             orders.created_at, orders.total_amount,
             (extract(epoch FROM statement_timestamp()) * 1000)::float8 AS "serverTime",

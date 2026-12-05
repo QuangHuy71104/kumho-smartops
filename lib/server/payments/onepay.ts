@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
+import { demoPaymentsEnabled } from "../../demo-payments.ts";
 
 export type OnePayConfig = {
   mode: "live" | "sandbox";
@@ -12,6 +13,7 @@ export type OnePayConfig = {
 };
 
 export function onePayConfig(env = process.env): OnePayConfig | null {
+  if (demoPaymentsEnabled(env)) return null;
   const mode = env.ONEPAY_MODE;
   if (mode !== "live" && mode !== "sandbox") return null;
   if (mode === "sandbox" && env.VERCEL_ENV === "production") return null;

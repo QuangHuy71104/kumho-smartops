@@ -28,6 +28,12 @@ Khi cổng hoạt động, khách dùng **Mở mã QR thanh toán** để đư�
 
 [Tài liệu tích hợp OnePay](https://mtf.onepay.vn/developer/resource/documents/docx/introduction_merchant_integration.pdf) · [Các ứng dụng hỗ trợ quét QR](https://onepay.vn/documents/2024.11_OnePay_Huong_dan_thanh_toan.pdf#page=3)
 
+## Trình diễn thanh toán thử
+
+Bản Vercel Preview dùng một project Supabase riêng có bật đăng nhập khách ẩn danh. Áp dụng các migration và dữ liệu mẫu vào project thử. Trong môi trường Preview của nhánh demo, đặt `KUMHOGO_DEMO_PROJECT_REF` bằng mã project Supabase thử, cùng `DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL` và `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` của project đó.
+
+Khách vào bản dùng thử, đặt chỗ và mở mã QR thanh toán. Có thể quét bằng điện thoại hoặc mở trang QR trên cùng thiết bị. Kết quả **Thử thất bại** giữ đơn ở trạng thái chờ thanh toán. **Thử thành công** cập nhật đơn và cấp vé lên xe trong **Vé của tôi**. Mỗi phiên thử hết hạn sau 10 phút.
+
 ## Hủy vé và ghi nhận hoàn tiền
 
 Khách có thể tự hủy vé của từng chuyến trong lịch sử mua vé. Hạn hủy là 2 giờ trước giờ khởi hành đối với vé chưa thanh toán và 24 giờ đối với vé đã thanh toán. Khi hủy thành công, tất cả chỗ trên vé của chuyến đó được mở bán lại.

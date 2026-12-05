@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { kumhoSamco } from "../../content/kumho-samco";
+import { demoPaymentsEnabled } from "../../lib/demo-payments";
 import { getCurrentAppUser } from "../../lib/supabase/server.ts";
 import { readPassengerProfile } from "../../lib/server/db/passenger-profile.ts";
 import PublicNav from "./_components/PublicNav";
@@ -29,6 +30,7 @@ export default async function PublicLayout({ children }: { children: ReactNode }
   const [user, { language, theme }] = await Promise.all([getCurrentAppUser().catch(() => null), publicPreferences()]);
   const profile = user ? await readPassengerProfile(user.id, user.displayName).catch(() => null) : null;
   const t = translator(language);
+  const demo = demoPaymentsEnabled();
   return <PublicAppearance language={language} initialTheme={theme}>
     <a className={styles.skipLink} href="#noi-dung">{t("Đến nội dung chính")}</a>
     <header className={styles.header}>
@@ -39,12 +41,15 @@ export default async function PublicLayout({ children }: { children: ReactNode }
           <PreferenceControls />
           <TicketCartLink />
           {user ? <CustomerAccount name={profile?.name ?? user.displayName} email={user.email} avatarUrl={profile?.avatarUrl} />
-            : <Link className={styles.signIn} href="/dat-ve/dang-nhap" aria-label={t("Đăng nhập")} title={t("Đăng nhập")}><GoogleMark /><span className={styles.authLabel}>{t("Đăng nhập")}</span></Link>}
+            : <Link className={styles.signIn} href="/dat-ve/dang-nhap" aria-label={t(demo ? "Vào bản dùng thử" : "Đăng nhập")} title={t(demo ? "Vào bản dùng thử" : "Đăng nhập")}>
+              {demo ? <><span aria-hidden="true">↗</span><span className={styles.authLabel}>{t("Vào bản dùng thử")}</span></> : <><GoogleMark /><span className={styles.authLabel}>{t("Đăng nhập")}</span></>}
+            </Link>}
           <Link className={`${styles.primary} ${styles.headerBook}`} href="/dat-ve">{t("Đặt vé")}</Link>
         </div>
       </div>
       <PublicNav />
     </header>
+    {demo ? <p className={styles.demoNotice}>{t("Bản dùng thử KumhoGo. Không thu tiền thật.")}</p> : null}
     <main className={styles.main} id="noi-dung" tabIndex={-1}>{children}</main>
     <footer className={styles.footer}>
       <div className={styles.footerFrame}>

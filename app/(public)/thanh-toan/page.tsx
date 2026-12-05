@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ORDER_CODE } from "../../../lib/customer-orders";
+import { demoPaymentsEnabled } from "../../../lib/demo-payments";
 import { readCustomerOrders } from "../../../lib/server/db/customer-orders";
 import { onePayConfig } from "../../../lib/server/payments/onepay";
 import { customerLoginHref } from "../../../lib/supabase/customer-return";
@@ -8,6 +9,7 @@ import { getCurrentAppUser } from "../../../lib/supabase/server";
 import { formatDemoPrice, formatTravelDate } from "../../ve-xe/_lib/ticket-data";
 import OrderCard from "../_components/OrderCard";
 import OrderPaymentActions from "../_components/OrderPaymentActions";
+import { DemoPaymentQr } from "../_components/DemoPayment";
 import { localizedMetadata, publicTranslator } from "../_lib/preferences";
 import styles from "../public.module.css";
 import page from "../secondary.module.css";
@@ -26,8 +28,10 @@ export default async function PaymentPage({ searchParams }: { searchParams: Prom
   const next = code ? `/thanh-toan?don=${code}` : "/gio-ve";
   const firstUnpaidTrip = order?.items.filter((item) => item.status === "Đã giữ chỗ" && item.paymentStatus === "Chưa thanh toán")
     .sort((left, right) => `${left.date}${left.departure}`.localeCompare(`${right.date}${right.departure}`))[0];
-  const qrEnabled = !!onePayConfig() && !!order && Number(order.balance) > 0
+  const demo = demoPaymentsEnabled();
+  const eligible = !!order && Number(order.balance) > 0
     && order.items.every((item) => item.status !== "Đã giữ chỗ" || item.paymentStatus === "Chưa thanh toán");
+  const qrEnabled = !demo && !!onePayConfig() && eligible;
   const cash = order?.payment_method === "Tiền mặt";
   const onlinePending = order?.online_status === "pending";
   const review = order?.online_status === "review";
@@ -47,7 +51,7 @@ export default async function PaymentPage({ searchParams }: { searchParams: Prom
           {review ? <p>{t("Cần kiểm tra giao dịch với bộ phận hỗ trợ. Vui lòng giữ mã đơn.")}</p>
             : order.status === "Đã xác nhận" ? <p>{t("Thanh toán đã được xác nhận. Hãy giữ mã đơn để nhận vé.")}</p>
               : order.status === "Đã hủy" ? <p>{t("Đơn vé đã hủy. Liên hệ hỗ trợ nếu bạn đã thanh toán.")}</p>
-                : onlinePending ? <p>{t("Hệ thống đang chờ kết quả từ OnePay. Nếu đã trả tiền, hãy cập nhật trạng thái trước khi thử lại.")}</p>
+                : onlinePending ? <p>{t(demo ? "Chờ kết quả thanh toán thử." : "Hệ thống đang chờ kết quả từ OnePay. Nếu đã trả tiền, hãy cập nhật trạng thái trước khi thử lại.")}</p>
                   : order.expired ? <p>{t("Thời hạn thanh toán đã qua. Liên hệ hỗ trợ nếu bạn cần kiểm tra đơn.")}</p>
                     : <>
                       <p>{t("Số tiền còn phải trả")} <strong>{formatDemoPrice(Number(order.balance))}</strong></p>
@@ -66,13 +70,16 @@ export default async function PaymentPage({ searchParams }: { searchParams: Prom
                         <ul className={page.paymentList}>{wallets.map((wallet) => <li key={wallet}>{wallet}</li>)}</ul>
                       </> : null}
                     </>}
-          {order.status === "Chờ thanh toán" && !review ? <OrderPaymentActions orderId={order.id} qrEnabled={qrEnabled} onlinePending={onlinePending} cash={cash} expired={order.expired} /> : null}
+          {order.status === "Chờ thanh toán" && !review ? <>
+            {demo && eligible && !order.expired ? <DemoPaymentQr orderId={order.id} /> : null}
+            <OrderPaymentActions orderId={order.id} qrEnabled={qrEnabled} onlinePending={onlinePending} cash={cash} expired={order.expired} />
+          </> : null}
           {order.status === "Đã xác nhận" ? <Link className={styles.primary} href="/ve-cua-toi">{t("Mở vé lên xe")}</Link> : null}
           <Link className={page.textLink} href="/lien-he#request-heading">{t("Liên hệ hỗ trợ") + " →"}</Link>
         </section>
       </> : <section className={page.panel}>
         <p>{t(code && !user ? "Đăng nhập để xem tình trạng thanh toán của các đơn đã đặt." : "Không tìm thấy đơn vé trong tài khoản này.")}</p>
-        {code && !user ? <Link className={styles.primary} href={customerLoginHref(next)}>{t("Đăng nhập bằng Google")}</Link>
+        {code && !user ? <Link className={styles.primary} href={customerLoginHref(next)}>{t(demo ? "Vào bản dùng thử" : "Đăng nhập bằng Google")}</Link>
           : <Link className={styles.primary} href="/lich-su-mua-ve">{t("Lịch sử mua vé")}</Link>}
       </section>}
     </div>

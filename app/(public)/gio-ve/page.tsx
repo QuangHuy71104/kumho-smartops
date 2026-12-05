@@ -4,6 +4,7 @@ import { publicBookingProps } from "../../dat-ve/_lib/public-booking";
 import { resolveBookingSearch } from "../../dat-ve/_lib/booking-search";
 import { operatingDate } from "../../_lib/operating-time";
 import { onePayConfig } from "../../../lib/server/payments/onepay";
+import { demoPaymentsEnabled } from "../../../lib/demo-payments";
 import { localizedMetadata } from "../_lib/preferences";
 
 const metadata: Metadata = {
@@ -19,5 +20,6 @@ export default async function TicketCartPage() {
   const bookingData = await publicBookingProps();
   const today = operatingDate(new Date(bookingData.serverTime));
   const search = resolveBookingSearch(bookingData.catalog, undefined, undefined, today);
-  return <CustomerBookingSite {...bookingData} search={search} today={today} cartPage qrEnabled={!!onePayConfig()} />;
+  const demo = demoPaymentsEnabled();
+  return <CustomerBookingSite {...bookingData} search={search} today={today} cartPage demoPayments={demo} qrEnabled={!demo && !!onePayConfig()} />;
 }

@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import type { PoolClient } from "pg";
 import { OPERATING_TIME_ZONE } from "../../../app/_lib/operating-time.ts";
 import { BOOKING_CUTOFF_MS } from "../../../app/_lib/ticket-sale.ts";
+import { DEMO_PAYMENT_CODE, DEMO_PAYMENT_MINUTES, demoPaymentsEnabled, type DemoPayment } from "../../demo-payments.ts";
 import { ApplicationError } from "../../../modules/shared/application/errors.ts";
 import { confirmedOnePayResult, onePayCheckoutUrl, onePayVerified, queryOnePay, type OnePayConfig } from "../payments/onepay.ts";
 import { bookingTransaction } from "./passenger-bookings.ts";
@@ -41,8 +42,69 @@ async function bookingBalances(client: PoolClient, id: string) {
 }
 
 async function ensureNoOnlinePayment(client: PoolClient, id: string) {
-  const result = await client.query("SELECT 1 FROM public.passenger_order_payments WHERE order_id = $1 AND status IN ('pending', 'review') LIMIT 1", [id]);
+  const result = await client.query(`SELECT 1 FROM public.passenger_order_payments
+    WHERE order_id = $1 AND status IN ('pending', 'review')
+      AND (mode <> 'demo' OR expires_at > clock_timestamp()) LIMIT 1`, [id]);
   if (result.rowCount) throw new ApplicationError("INVALID_TRANSITION", "Đơn đang chờ đối soát giao dịch QR.");
+}
+
+const demoPaymentFields = `order_id AS "orderId", amount::text, reference AS code,
+  CASE WHEN status = 'pending' AND expires_at <= clock_timestamp() THEN 'expired' ELSE status END AS status`;
+
+function requireDemoPayment() {
+  if (!demoPaymentsEnabled()) throw new ApplicationError("NOT_FOUND", "Không tìm thấy phiên thanh toán thử.");
+}
+
+export async function startDemoPayment(id: string, userId: string): Promise<DemoPayment> {
+  requireDemoPayment();
+  return bookingTransaction(async (client) => {
+    await lockPassengerOrder(client, id, userId);
+    await client.query(`UPDATE public.passenger_order_payments SET status = 'failed', updated_at = now()
+      WHERE order_id = $1 AND mode = 'demo' AND status = 'pending' AND expires_at <= clock_timestamp()`, [id]);
+    const { rows: [pending] } = await client.query<DemoPayment>(`SELECT ${demoPaymentFields} FROM public.passenger_order_payments
+      WHERE order_id = $1 AND mode = 'demo' AND status = 'pending'`, [id]);
+    if (pending) return pending;
+    await ensureNoOnlinePayment(client, id);
+    const { active, unpaid, due, departure_at } = await bookingBalances(client, id);
+    if (!departure_at || departure_at - Date.now() <= BOOKING_CUTOFF_MS || active !== unpaid || Number(due) <= 0) {
+      throw new ApplicationError("INVALID_TRANSITION", "Đơn chưa đủ điều kiện thanh toán thử.");
+    }
+    const reference = randomBytes(16).toString("hex").toUpperCase();
+    const { rows: [payment] } = await client.query<DemoPayment>(
+      `INSERT INTO public.passenger_order_payments (reference, order_id, amount, mode, expires_at)
+       VALUES ($1, $2, $3, 'demo', clock_timestamp() + $4 * interval '1 minute')
+       RETURNING ${demoPaymentFields}`, [reference, id, due, DEMO_PAYMENT_MINUTES],
+    );
+    return payment;
+  });
+}
+
+export async function resolveDemoPayment(code: string, outcome?: "paid" | "failed"): Promise<DemoPayment> {
+  requireDemoPayment();
+  if (!DEMO_PAYMENT_CODE.test(code)) throw new ApplicationError("NOT_FOUND", "Không tìm thấy phiên thanh toán thử.");
+  return bookingTransaction(async (client) => {
+    const { rows: [reference] } = await client.query<{ order_id: string }>(
+      "SELECT order_id FROM public.passenger_order_payments WHERE reference = $1 AND mode = 'demo'", [code],
+    );
+    if (!reference) throw new ApplicationError("NOT_FOUND", "Không tìm thấy phiên thanh toán thử.");
+    if (outcome) await client.query("SELECT id FROM public.passenger_booking_orders WHERE id = $1 FOR UPDATE", [reference.order_id]);
+    const { rows: [payment] } = await client.query<DemoPayment>(
+      `SELECT ${demoPaymentFields} FROM public.passenger_order_payments WHERE reference = $1 AND mode = 'demo'`, [code],
+    );
+    if (!outcome || payment.status !== "pending") return payment;
+    if (outcome === "paid") {
+      const { active, unpaid, due, departure_at } = await bookingBalances(client, payment.orderId);
+      if (!departure_at || departure_at <= Date.now() || active !== unpaid || due !== payment.amount) {
+        throw new ApplicationError("INVALID_TRANSITION", "Đơn đã thay đổi. Hãy mở lại mã thanh toán thử.");
+      }
+      await client.query(`UPDATE public.ticket_bookings SET payment_method = 'Ví điện tử', payment_status = 'Đã thanh toán', updated_at = now()
+        WHERE customer_order_id = $1 AND status = 'Đã giữ chỗ'`, [payment.orderId]);
+      await client.query(`UPDATE public.passenger_booking_orders SET payment_method = 'Ví điện tử', status = 'Đã xác nhận', updated_at = now()
+        WHERE id = $1 AND status = 'Chờ thanh toán'`, [payment.orderId]);
+    }
+    await client.query("UPDATE public.passenger_order_payments SET status = $2, updated_at = now() WHERE reference = $1 AND mode = 'demo'", [code, outcome]);
+    return { ...payment, status: outcome };
+  });
 }
 
 export async function setCashPayment(id: string, userId: string) {

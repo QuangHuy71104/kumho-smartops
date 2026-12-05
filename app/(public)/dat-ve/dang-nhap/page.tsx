@@ -2,6 +2,7 @@ import { localizedMetadata, publicTranslator } from "../../_lib/preferences";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { demoPaymentsEnabled } from "../../../../lib/demo-payments";
 import { isCustomerAuthConfigured } from "../../../../lib/supabase/config.ts";
 import { customerReturn } from "../../../../lib/supabase/customer-return.ts";
 import { getCurrentAppUser } from "../../../../lib/supabase/server.ts";
@@ -28,7 +29,9 @@ export default async function CustomerLoginPage({ searchParams }: { searchParams
   const user = await getCurrentAppUser().catch(() => null);
   if (user) redirect(next);
   const configured = isCustomerAuthConfigured();
-  const error = query.error && Object.hasOwn(errorMessages, query.error) ? errorMessages[query.error] : null;
+  const demo = demoPaymentsEnabled();
+  const error = query.error && Object.hasOwn(errorMessages, query.error)
+    ? demo ? "Không thể mở phiên dùng thử. Vui lòng thử lại." : errorMessages[query.error] : null;
 
   return <div className={`${styles.frame} ${page.loginFrame}`}>
     <Link href={next} className={page.textLink}><span aria-hidden="true">←</span>{" " + t("Quay lại")}</Link>
@@ -38,9 +41,11 @@ export default async function CustomerLoginPage({ searchParams }: { searchParams
         <p>{t("Đặt vé, xem lịch sử hành trình và nhận hỗ trợ từ một tài khoản hành khách.")}</p>
       </div>
       <div className={page.loginOptions}>
-        <p>{t("Dùng tài khoản Google của bạn để tiếp tục.")}</p>
+        <p>{t(demo ? "Dùng phiên khách để đặt vé thử." : "Dùng tài khoản Google của bạn để tiếp tục.")}</p>
         {error ? <p className={page.stateBox} role="alert">{t(error)}</p> : null}
-        {configured ? <a className={`${styles.secondary} ${page.googleButton}`} href={`/auth/customer/google?next=${encodeURIComponent(next)}`}><GoogleMark />{" " + t("Tiếp tục với Google")}</a> : (
+        {demo ? <form method="post" action={`/auth/customer/demo?next=${encodeURIComponent(next)}`}>
+          <button type="submit" className={styles.primary}>{t("Vào bản dùng thử")}</button>
+        </form> : configured ? <a className={`${styles.secondary} ${page.googleButton}`} href={`/auth/customer/google?next=${encodeURIComponent(next)}`}><GoogleMark />{" " + t("Tiếp tục với Google")}</a> : (
           <p className={page.stateBox} role="status">{t("Đăng nhập Google chưa khả dụng.")}</p>
         )}
         <Link className={page.textLink} href="/quan-tri/dang-nhap">{t("Đăng nhập cổng quản lý") + " "}<span aria-hidden="true">→</span></Link>

@@ -374,6 +374,9 @@
 .boardingSeat p { margin: 0; color: var(--subtle); font-size: .9rem; }
 .boardingSeat .filterActions { justify-content: center; }
 .boardingSeat .boardingChecked { padding: 8px 12px; border-radius: 9px; background: var(--success-bg); color: var(--success-fg); }
+.demoPayment { display: grid; justify-items: start; gap: 10px; padding: 14px; border: 1px solid var(--stroke); border-radius: 10px; background: var(--paper); }
+.demoPayment p { margin: 0; color: var(--subtle); }
+.demoPayment canvas { display: block; width: min(260px, 100%); height: auto; border-radius: 9px; background: #fff; }
 .paymentList { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .paymentList li { border: 1px solid var(--stroke); border-radius: 8px; padding: 5px 8px; color: var(--brown); font-size: .82rem; font-weight: 680; }
 .paymentSteps { margin: 0; padding-inline-start: 20px; line-height: 1.6; }
