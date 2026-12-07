@@ -60,6 +60,8 @@ Migration `0009_customer_booking_portal.sql` adds Supabase Auth profiles, passen
 booking orders, and order items for the KumhoGo website. New Google identities are
 created as `customer`; create an email/password account in Supabase Auth, then
 run `SELECT public.promote_user_to_manager('manager@example.com');` as the migration owner.
+Set the server environment variable `KUMHOGO_MANAGER_LOGIN_EMAIL` to an issued manager's email
+to allow that manager to sign in as `admin` with their existing password.
 Apply `0010_manager_portal.sql` before enabling the combined customer/manager site.
 It preserves previously issued accounts, links shared seat inventory with individual
 bookings, and creates the manager support inbox. Configure `NEXT_PUBLIC_SUPABASE_URL`,

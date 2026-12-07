@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Đăng nhập quản lý", robots: {
 
 const errorMessages: Record<string, string> = {
   "auth-config": "Supabase Auth chưa được cấu hình cho môi trường này.",
-  credentials: "Email hoặc mật khẩu quản trị không chính xác.",
+  credentials: "Tên đăng nhập, email hoặc mật khẩu không chính xác.",
   forbidden: "Tài khoản này chưa được cấp quyền quản trị.",
 };
 
@@ -28,7 +28,7 @@ export default async function AdminLoginPage({ searchParams }: { searchParams: P
         <div className={styles.intro}><h1>Đăng nhập quản lý</h1><p>Dùng tài khoản được nhà xe cấp để quản lý vé và vận hành chuyến xe.</p></div>
         {error ? <p className={styles.alert}>{error}</p> : null}
         <form className={styles.form} action="/auth/admin/login" method="post">
-          <label>Email quản lý<input type="email" name="email" autoComplete="username" placeholder="Email được nhà xe cấp" required /></label>
+          <label>Tên đăng nhập hoặc email<input type="text" name="email" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="Nhập tài khoản quản lý" required /></label>
           <label>Mật khẩu<input type="password" name="password" autoComplete="current-password" minLength={8} placeholder="Nhập mật khẩu" required /></label>
           <button type="submit" disabled={!configured}>Đăng nhập trang quản lý</button>
         </form>
