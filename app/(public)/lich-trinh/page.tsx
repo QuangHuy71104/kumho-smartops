@@ -1,3 +1,4 @@
+import { bookingPath } from "../../../lib/booking-demo-path";
 import { localizedMetadata, publicTranslator } from "../_lib/preferences";
 import type { Metadata } from "next";
 import Form from "next/form";
@@ -58,7 +59,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
             <p>{t("Tra cứu giờ đi, giờ đến và dòng xe theo tuyến.")}</p>
           </div>
           <figure className={styles.boardingPhoto}>
-            <Image src="/kumhogo-boarding.webp" alt={t("Hai hành khách kéo vali đến cửa xe khách ở bến")} fill sizes="(max-width: 610px) 90vw, (max-width: 1330px) 40vw, 540px" />
+            <Image src={bookingPath("/kumhogo-boarding.webp")} alt={t("Hai hành khách kéo vali đến cửa xe khách ở bến")} fill sizes="(max-width: 610px) 90vw, (max-width: 1330px) 40vw, 540px" />
             <figcaption>{t("Ảnh minh họa")}</figcaption>
           </figure>
         </div>

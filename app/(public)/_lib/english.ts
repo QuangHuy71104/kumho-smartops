@@ -1,4 +1,7 @@
 export const english: Record<string, string> = {
+  "Đặt vé thử": "Try booking",
+  "Thử chọn ghế và quét QR, không thu tiền thật.": "Try choosing a seat and scanning a QR code. No real money is charged.",
+  "Về đặt vé chính": "Back to regular booking",
   "Thanh toán thử": "Test payment",
   "Bản dùng thử KumhoGo. Không thu tiền thật.": "KumhoGo demo. No real payments.",
   "Thanh toán thử. Không thu tiền thật.": "Test payment. No real money is charged.",

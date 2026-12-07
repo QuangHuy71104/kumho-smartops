@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
+import { bookingBasePath } from "../../../lib/booking-demo-path";
 import { SEAT_CODE } from "../../ve-xe/_lib/seat-layout";
 
 type CartItem = { tripId: string; seats: string[] };
-const CART_KEY = "kumhogo:cart:v1";
-const CART_EVENT = "kumhogo:cart-change";
+const CART_KEY = `kumhogo:cart:v1${bookingBasePath}`;
+const CART_EVENT = `kumhogo:cart-change${bookingBasePath}`;
 let memoryCart = "[]";
 
 function decodeCart(value: string | null): CartItem[] {

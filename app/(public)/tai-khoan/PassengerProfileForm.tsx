@@ -1,5 +1,7 @@
 "use client";
 
+import { bookingPath } from "../../../lib/booking-demo-path";
+
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import ProfileAvatar from "../_components/ProfileAvatar";
@@ -54,7 +56,7 @@ export default function PassengerProfileForm({ profile, email, today }: {
     setFeedback(null);
     setPending(true);
     try {
-      const response = await fetch("/api/customer/profile", { method: "POST", body: fields });
+      const response = await fetch(bookingPath("/api/customer/profile"), { method: "POST", body: fields });
       if (!response.ok) {
         const problem: { detail?: string } | null = await response.json().catch(() => null);
         setFeedback({ success: false, message: problem?.detail ?? "Không thể cập nhật hồ sơ. Vui lòng thử lại." });

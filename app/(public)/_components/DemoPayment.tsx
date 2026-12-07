@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { bookingPath } from "../../../lib/booking-demo-path";
 import { DEMO_PAYMENT_CODE, DEMO_PAYMENT_MINUTES, type DemoPayment as DemoPaymentRecord } from "../../../lib/demo-payments";
 import { formatDemoPrice } from "../../ve-xe/_lib/ticket-data";
 import { translator } from "../_lib/language";
@@ -15,7 +16,7 @@ type DemoCommand =
   | { action: "finish"; code: string; outcome: "paid" | "failed" };
 
 async function requestDemoPayment(command: DemoCommand, signal?: AbortSignal): Promise<DemoPaymentRecord> {
-  const result = await fetch("/api/customer/demo-payment", {
+  const result = await fetch(bookingPath("/api/customer/demo-payment"), {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(command), signal,
   });
   const body = await result.json().catch(() => null);
@@ -37,7 +38,7 @@ export function DemoPaymentQr({ orderId }: { orderId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const canvas = useRef<HTMLCanvasElement>(null);
-  const path = payment?.status === "pending" ? `/thanh-toan-thu#${payment.code}` : null;
+  const path = payment?.status === "pending" ? bookingPath(`/thanh-toan-thu#${payment.code}`) : null;
 
   useEffect(() => {
     if (!path || !canvas.current) return;

@@ -1,5 +1,7 @@
 "use client";
 
+import { bookingPath } from "../../../lib/booking-demo-path";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { translator } from "../_lib/language";
@@ -32,7 +34,7 @@ export default function OrderPaymentActions({ orderId, qrEnabled, onlinePending,
     setRunning(true);
     setFeedback(null);
     try {
-      const response = await fetch("/api/customer/payments", {
+      const response = await fetch(bookingPath("/api/customer/payments"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ orderId, intent, locale: language === "en" ? "en" : "vn" }),

@@ -1,5 +1,7 @@
 "use client";
 
+import { bookingPath } from "../../../lib/booking-demo-path";
+
 import { useState, type FormEvent } from "react";
 import type { CustomerOrder } from "../../../lib/customer-orders";
 import { translator } from "../_lib/language";
@@ -22,7 +24,7 @@ export default function TicketLookup() {
     setError("");
     setPending(true);
     try {
-      const response = await fetch("/api/customer/ticket-lookup", {
+      const response = await fetch(bookingPath("/api/customer/ticket-lookup"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ code: fields.get("code"), phone: fields.get("phone") }),

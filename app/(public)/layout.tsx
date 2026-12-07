@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { kumhoSamco } from "../../content/kumho-samco";
+import { bookingBasePath, bookingPath } from "../../lib/booking-demo-path";
 import { demoPaymentsEnabled } from "../../lib/demo-payments";
 import { getCurrentAppUser } from "../../lib/supabase/server.ts";
 import { readPassengerProfile } from "../../lib/server/db/passenger-profile.ts";
@@ -21,7 +22,7 @@ export const metadata: Metadata = {
 
 function BrandLink({ language, footer = false }: { language: PublicLanguage; footer?: boolean }) {
   return <Link className={`${styles.brand}${footer ? ` ${styles.footerBrand}` : ""}`} href="/" aria-label={translator(language)("KumhoGo – Trang chủ")}>
-    <Image className={styles.brandMark} src="/kumhogo-mark.png" alt="" width={42} height={42} unoptimized />
+    <Image className={styles.brandMark} src={bookingPath("/kumhogo-mark.png")} alt="" width={42} height={42} unoptimized />
     <span className={styles.brandName}>Kumho<span>Go</span></span>
   </Link>;
 }
@@ -49,7 +50,7 @@ export default async function PublicLayout({ children }: { children: ReactNode }
       </div>
       <PublicNav />
     </header>
-    {demo ? <p className={styles.demoNotice}>{t("Bản dùng thử KumhoGo. Không thu tiền thật.")}</p> : null}
+    {demo ? <p className={styles.demoNotice}><span>{t("Bản dùng thử KumhoGo. Không thu tiền thật.")}</span>{bookingBasePath ? <>{" "}<a href="/dat-ve">{t("Về đặt vé chính")}</a></> : null}</p> : null}
     <main className={styles.main} id="noi-dung" tabIndex={-1}>{children}</main>
     <footer className={styles.footer}>
       <div className={styles.footerFrame}>

@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { BOOKING_DEMO_PATH, bookingBasePath } from "./lib/booking-demo-path.ts";
 
 const isDevelopment = process.env.NODE_ENV === "development";
 const contentSecurityPolicy = [
@@ -17,6 +18,14 @@ const contentSecurityPolicy = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  basePath: bookingBasePath,
+  async rewrites() {
+    if (bookingBasePath) return [];
+    return [{
+      source: `${BOOKING_DEMO_PATH}/:path*`,
+      destination: `https://kumhogo-dung-thu-runtime.vercel.app${BOOKING_DEMO_PATH}/:path*`,
+    }];
+  },
   async headers() {
     return [
       {

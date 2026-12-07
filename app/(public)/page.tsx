@@ -1,3 +1,4 @@
+import { bookingPath } from "../../lib/booking-demo-path";
 import { localizedMetadata, publicTranslator } from "./_lib/preferences";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -83,7 +84,7 @@ async function TripDiscovery() {
           const query = trip ? { tuyen: id, ngay: trip.date } : { tuyen: id };
           return <Link key={id} className={styles.routeCard} href={{ pathname: "/dat-ve", query }}>
             <div className={styles.routePhoto}>
-              <Image src={photo} alt={t(alt)} fill sizes="(max-width: 530px) 90vw, (max-width: 760px) 44vw, (max-width: 1330px) 30vw, 390px" />
+              <Image src={bookingPath(photo)} alt={t(alt)} fill sizes="(max-width: 530px) 90vw, (max-width: 760px) 44vw, (max-width: 1330px) 30vw, 390px" />
             </div>
             <div className={styles.routeCardBody}>
               <div className={styles.routeStops}>
@@ -112,7 +113,7 @@ export default async function HomePage() {
   return <>
     <section className={styles.hero} aria-labelledby="home-title">
       <figure className={styles.heroMedia}>
-        <Image src="/kumhogo-coach-hero.webp" alt={t("Xe khách liên tỉnh trên cung đường qua đồi xanh")} fill fetchPriority="high" sizes="(max-width: 760px) 100vw, 61vw" />
+        <Image src={bookingPath("/kumhogo-coach-hero.webp")} alt={t("Xe khách liên tỉnh trên cung đường qua đồi xanh")} fill fetchPriority="high" sizes="(max-width: 760px) 100vw, 61vw" />
         <figcaption>{t("Ảnh minh họa")}</figcaption>
       </figure>
       <div className={`${shared.frame} ${styles.heroInner}`}>
@@ -130,7 +131,7 @@ export default async function HomePage() {
 
     <section className={`${shared.frame} ${styles.service}`} aria-labelledby="service-title">
       <figure className={styles.servicePhoto}>
-        <Image src="/kumhogo-sleeper-interior.webp" alt={t("Khoang giường nằm hai tầng với rèm và gối")} fill sizes="(max-width: 760px) 90vw, (max-width: 1330px) 44vw, 545px" />
+        <Image src={bookingPath("/kumhogo-sleeper-interior.webp")} alt={t("Khoang giường nằm hai tầng với rèm và gối")} fill sizes="(max-width: 760px) 90vw, (max-width: 1330px) 44vw, 545px" />
         <figcaption>{t("Ảnh minh họa")}</figcaption>
       </figure>
       <div className={styles.serviceCopy}>
@@ -156,7 +157,7 @@ export default async function HomePage() {
         {newsArticles.slice(0, 3).map(({ slug, title, summary, image, imageAlt }) => <article key={slug}>
           <Link className={styles.guideCard} href={`/tin-tuc/${slug}`} aria-labelledby={`guide-${slug}`}>
             <figure className={styles.guidePhoto}>
-              <Image src={image} alt={t(imageAlt)} fill sizes="(max-width: 620px) 90vw, (max-width: 900px) 44vw, (max-width: 1330px) 30vw, 390px" />
+              <Image src={bookingPath(image)} alt={t(imageAlt)} fill sizes="(max-width: 620px) 90vw, (max-width: 900px) 44vw, (max-width: 1330px) 30vw, 390px" />
               <figcaption>{t("Ảnh minh họa")}</figcaption>
             </figure>
             <div className={styles.guideCopy}>
@@ -176,7 +177,7 @@ export default async function HomePage() {
         <Link className={shared.secondary} href="/lien-he#tu-van-thue-xe">{t("Liên hệ thuê xe")}</Link>
       </div>
       <figure className={styles.groupPhoto}>
-        <Image src="/kumhogo-group-charter.webp" alt={t("Nhóm khách mang hành lý chuẩn bị lên xe đi theo đoàn")} fill sizes="(max-width: 620px) 90vw, (max-width: 1330px) 41vw, 550px" />
+        <Image src={bookingPath("/kumhogo-group-charter.webp")} alt={t("Nhóm khách mang hành lý chuẩn bị lên xe đi theo đoàn")} fill sizes="(max-width: 620px) 90vw, (max-width: 1330px) 41vw, 550px" />
         <figcaption>{t("Ảnh minh họa")}</figcaption>
       </figure>
     </section>

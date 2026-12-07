@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import type { NextRequest, NextResponse } from "next/server";
+import { bookingBasePath } from "../booking-demo-path.ts";
 import { getSupabasePublicConfig } from "./config.ts";
 
 type CookieToSet = {
@@ -13,6 +14,7 @@ export function createSupabaseRouteClient(request: NextRequest) {
   if (!config) return null;
   const cookiesToSet: CookieToSet[] = [];
   const client = createServerClient(config.url, config.publishableKey, {
+    cookieOptions: { path: bookingBasePath || "/" },
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll(values) {

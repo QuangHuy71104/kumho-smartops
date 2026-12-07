@@ -1,3 +1,4 @@
+import { bookingPath } from "../../../lib/booking-demo-path";
 import { localizedMetadata, publicTranslator } from "../_lib/preferences";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -34,7 +35,7 @@ export default async function AboutPage() {
           <Link className={styles.mastheadAction} href="/lien-he">{t("Thông tin liên hệ") + " "}<span aria-hidden="true">→</span></Link>
         </div>
         <figure className={styles.aboutPhoto}>
-          <Image src="/kumhogo-coach-office.webp" alt={t("Khu vực đón khách tại văn phòng xe liên tỉnh")} fill sizes="(max-width: 760px) 90vw, 47vw" />
+          <Image src={bookingPath("/kumhogo-coach-office.webp")} alt={t("Khu vực đón khách tại văn phòng xe liên tỉnh")} fill sizes="(max-width: 760px) 90vw, 47vw" />
           <figcaption>{t("Ảnh minh họa")}</figcaption>
         </figure>
       </div>

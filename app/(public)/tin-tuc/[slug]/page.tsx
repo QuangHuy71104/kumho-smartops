@@ -1,3 +1,4 @@
+import { bookingPath } from "../../../../lib/booking-demo-path";
 import { publicPreferences, publicTranslator } from "../../_lib/preferences";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -38,7 +39,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
         <p>{t(article.summary)}</p>
       </header>
       <figure className={styles.articleImage}>
-        <Image src={article.image} alt={t(article.imageAlt)} fill sizes="(max-width: 730px) 91vw, 940px" preload />
+        <Image src={bookingPath(article.image)} alt={t(article.imageAlt)} fill sizes="(max-width: 730px) 91vw, 940px" preload />
         <figcaption>{t("Ảnh minh họa")}</figcaption>
       </figure>
       <div className={styles.articleGrid}>

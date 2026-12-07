@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { PORTAL_ROUTES } from "./lib/access-control.ts";
+import { BOOKING_DEMO_PATH, bookingBasePath } from "./lib/booking-demo-path.ts";
 import { getAuth0Client } from "./lib/server/auth/auth0-client.ts";
 import { getServerConfig } from "./lib/server/config.ts";
 import { getSupabasePublicConfig } from "./lib/supabase/config.ts";
@@ -13,6 +14,7 @@ async function refreshSupabaseSession(request: NextRequest) {
   if (!config) return managerPage ? loginRedirect() : NextResponse.next();
   let response = NextResponse.next({ request });
   const supabase = createServerClient(config.url, config.publishableKey, {
+    cookieOptions: { path: bookingBasePath || "/" },
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll(cookiesToSet) {
@@ -32,9 +34,10 @@ async function refreshSupabaseSession(request: NextRequest) {
 }
 
 export async function proxy(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  if (!bookingBasePath && (path === BOOKING_DEMO_PATH || path.startsWith(`${BOOKING_DEMO_PATH}/`))) return NextResponse.next();
   const serverConfig = getServerConfig();
   if (serverConfig.mode === "demo") return refreshSupabaseSession(request);
-  const path = request.nextUrl.pathname;
   if (["/auth/login", "/auth/logout", "/auth/callback", "/auth/profile", "/auth/access-token", "/auth/backchannel-logout"].includes(path)) {
     return getAuth0Client().middleware(request);
   }

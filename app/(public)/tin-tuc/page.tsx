@@ -1,3 +1,4 @@
+import { bookingPath } from "../../../lib/booking-demo-path";
 import { localizedMetadata, publicTranslator } from "../_lib/preferences";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -37,7 +38,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
 
     {!topic ? <article className={styles.lead}>
       <figure className={styles.leadImage}>
-        <Image src={lead.image} alt={t(lead.imageAlt)} fill sizes="(max-width: 720px) 92vw, 55vw" preload />
+        <Image src={bookingPath(lead.image)} alt={t(lead.imageAlt)} fill sizes="(max-width: 720px) 92vw, 55vw" preload />
         <figcaption>{t("Ảnh minh họa")}</figcaption>
       </figure>
       <div className={styles.leadCopy}>
@@ -52,7 +53,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
       {articles.map((article) => (
         <article className={styles.card} key={article.slug}>
           <figure className={styles.cardImage}>
-            <Image src={article.image} alt={t(article.imageAlt)} fill sizes="(max-width: 560px) 91vw, (max-width: 900px) 44vw, 30vw" />
+            <Image src={bookingPath(article.image)} alt={t(article.imageAlt)} fill sizes="(max-width: 560px) 91vw, (max-width: 900px) 44vw, 30vw" />
             <figcaption>{t("Ảnh minh họa")}</figcaption>
           </figure>
           <div className={styles.cardCopy}>

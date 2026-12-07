@@ -1,5 +1,7 @@
 "use client";
 
+import { bookingPath } from "../../../lib/booking-demo-path";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { translator } from "../_lib/language";
@@ -19,7 +21,7 @@ export default function CancelTicket({ bookingId, paid, seatCount }: { bookingId
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/customer/tickets/cancel", {
+      const response = await fetch(bookingPath("/api/customer/tickets/cancel"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ bookingId }),

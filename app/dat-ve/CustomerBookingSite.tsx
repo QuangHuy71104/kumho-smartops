@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { kumhoSamco } from "../../content/kumho-samco";
 import type { AppUser } from "../../lib/supabase/server.ts";
 import { customerLoginHref } from "../../lib/supabase/customer-return.ts";
+import { bookingPath } from "../../lib/booking-demo-path";
 import { normalizeBookingPhone } from "../../lib/customer-orders";
 import { addOperatingDays } from "../_lib/operating-time";
 import { BOOKING_CUTOFF_MINUTES, BOOKING_CUTOFF_MS, tripDepartureAt, tripSaleState } from "../_lib/ticket-sale";
@@ -66,7 +67,7 @@ function BookingGuide() {
   const t = translator(usePublicLanguage());
   return <section className={styles.bookingGuide} id="huong-dan-dat-ve" aria-labelledby="booking-guide-title">
     <figure className={styles.guidePicture}>
-      <Image src="/kumhogo-sleeper-interior.webp" alt={t("Khoang xe giường nằm với lối đi ở giữa")} fill sizes="(max-width: 720px) 90vw, (max-width: 1100px) 33vw, 390px" />
+      <Image src={bookingPath("/kumhogo-sleeper-interior.webp")} alt={t("Khoang xe giường nằm với lối đi ở giữa")} fill sizes="(max-width: 720px) 90vw, (max-width: 1100px) 33vw, 390px" />
       <figcaption>{t("Ảnh minh họa")}</figcaption>
     </figure>
     <div className={styles.guideContent}>
@@ -241,7 +242,7 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
     setSubmitting(true);
     setCheckoutError("");
     try {
-      const response = await fetch("/api/customer/orders", {
+      const response = await fetch(bookingPath("/api/customer/orders"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ customerName, customerPhone, paymentMethod: fields.get("paymentMethod"), items: cart }),

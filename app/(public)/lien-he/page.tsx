@@ -1,3 +1,4 @@
+import { bookingPath } from "../../../lib/booking-demo-path";
 import { localizedMetadata, publicTranslator } from "../_lib/preferences";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -38,7 +39,7 @@ export default async function SupportPage() {
           </div>
         </div>
         <figure className={`${page.aboutPhoto} ${page.contactPhoto}`}>
-          <Image src="/kumhogo-ticket-counter.webp" alt={t("Nhân viên quầy vé hướng dẫn hành khách xem thông tin chuyến đi")} fill sizes="(max-width: 740px) 90vw, (max-width: 1330px) 47vw, 620px" />
+          <Image src={bookingPath("/kumhogo-ticket-counter.webp")} alt={t("Nhân viên quầy vé hướng dẫn hành khách xem thông tin chuyến đi")} fill sizes="(max-width: 740px) 90vw, (max-width: 1330px) 47vw, 620px" />
           <figcaption>{t("Ảnh minh họa")}</figcaption>
         </figure>
       </div>

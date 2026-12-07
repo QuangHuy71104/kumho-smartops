@@ -1,5 +1,7 @@
 "use client";
 
+import { bookingPath } from "../../../lib/booking-demo-path";
+
 import { translator } from "../_lib/language";
 import { usePublicLanguage } from "./PublicPreferences";
 import Link from "next/link";
@@ -24,7 +26,7 @@ export default function CustomerOrders({ recent = false }: { recent?: boolean })
   useEffect(() => {
     const controller = new AbortController();
     const endpoint = search.code ? `/api/customer/orders?${new URLSearchParams({ code: search.code })}` : "/api/customer/orders";
-    void fetch(endpoint, { signal: controller.signal, cache: "no-store" }).then(async (response) => {
+    void fetch(bookingPath(endpoint), { signal: controller.signal, cache: "no-store" }).then(async (response) => {
       if (!response.ok) throw new Error();
       const result: { orders: CustomerOrder[] } = await response.json();
       if (!Array.isArray(result.orders)) throw new Error();

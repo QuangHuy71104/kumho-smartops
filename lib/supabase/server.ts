@@ -4,6 +4,7 @@ import { createServerClient } from "@supabase/ssr";
 import type { User } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { cache } from "react";
+import { bookingBasePath } from "../booking-demo-path.ts";
 import { getWorkspacePool } from "../server/db/workspace-pool.ts";
 import { ApplicationError } from "../../modules/shared/application/errors.ts";
 import { getSupabasePublicConfig } from "./config.ts";
@@ -24,6 +25,7 @@ export async function createSupabaseServerClient() {
   if (!config) return null;
 
   return createServerClient(config.url, config.publishableKey, {
+    cookieOptions: { path: bookingBasePath || "/" },
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll(cookiesToSet) {

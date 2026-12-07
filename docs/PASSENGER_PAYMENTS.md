@@ -30,9 +30,11 @@ Khi cổng hoạt động, khách dùng **Mở mã QR thanh toán** để đư�
 
 ## Trình diễn thanh toán thử
 
-Bản Vercel Preview dùng một project Supabase riêng có bật đăng nhập khách ẩn danh. Áp dụng các migration và dữ liệu mẫu vào project thử. Trong môi trường Preview của nhánh demo, đặt `KUMHOGO_DEMO_PROJECT_REF` bằng mã project Supabase thử, cùng `DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL` và `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` của project đó.
+Bấm **Đặt vé thử** từ trang **Đặt vé** chính. Các trang trình diễn nằm dưới `/dung-thu` trên cùng tên miền, còn các lượt đặt thử lưu trong project Supabase riêng có bật đăng nhập khách ẩn danh. Giỏ và phiên khách thử có phạm vi riêng.
 
-Khách vào bản dùng thử, đặt chỗ và mở mã QR thanh toán. Có thể quét bằng điện thoại hoặc mở trang QR trên cùng thiết bị. Kết quả **Thử thất bại** giữ đơn ở trạng thái chờ thanh toán. **Thử thành công** cập nhật đơn và cấp vé lên xe trong **Vé của tôi**. Mỗi phiên thử hết hạn sau 10 phút.
+Khách đặt chỗ và mở mã QR thanh toán, rồi quét bằng điện thoại hoặc mở trên cùng thiết bị. Bấm **Xác nhận chuyển khoản thử** để cập nhật đơn thử và cấp vé lên xe trong **Vé của tôi**. Mục **Tùy chọn kiểm thử** cho phép thử giao dịch thất bại và tạo mã mới. Mỗi phiên thử hết hạn sau 10 phút.
+
+Triển khai backend thử dưới dạng Vercel Preview với `NEXT_PUBLIC_KUMHOGO_MOUNT_DEMO=1` lúc build và chạy, cùng `KUMHOGO_DEMO_PROJECT_REF`, `DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL` và `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` của project thử. Gán `kumhogo-dung-thu-runtime.vercel.app` cho deployment này. Trang chính rewrite `/dung-thu` đến deployment đó.
 
 ## Hủy vé và ghi nhận hoàn tiền
 

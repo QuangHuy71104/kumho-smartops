@@ -2,6 +2,7 @@ import { localizedMetadata, publicTranslator } from "../../_lib/preferences";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { bookingPath } from "../../../../lib/booking-demo-path";
 import { demoPaymentsEnabled } from "../../../../lib/demo-payments";
 import { isCustomerAuthConfigured } from "../../../../lib/supabase/config.ts";
 import { customerReturn } from "../../../../lib/supabase/customer-return.ts";
@@ -43,7 +44,7 @@ export default async function CustomerLoginPage({ searchParams }: { searchParams
       <div className={page.loginOptions}>
         <p>{t(demo ? "Dùng phiên khách để đặt vé thử." : "Dùng tài khoản Google của bạn để tiếp tục.")}</p>
         {error ? <p className={page.stateBox} role="alert">{t(error)}</p> : null}
-        {demo ? <form method="post" action={`/auth/customer/demo?next=${encodeURIComponent(next)}`}>
+        {demo ? <form method="post" action={bookingPath(`/auth/customer/demo?next=${encodeURIComponent(next)}`)}>
           <button type="submit" className={styles.primary}>{t("Vào bản dùng thử")}</button>
         </form> : configured ? <a className={`${styles.secondary} ${page.googleButton}`} href={`/auth/customer/google?next=${encodeURIComponent(next)}`}><GoogleMark />{" " + t("Tiếp tục với Google")}</a> : (
           <p className={page.stateBox} role="status">{t("Đăng nhập Google chưa khả dụng.")}</p>

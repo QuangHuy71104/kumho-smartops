@@ -1,5 +1,7 @@
 "use client";
 
+import { bookingPath } from "../../../lib/booking-demo-path";
+
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { translator } from "../_lib/language";
@@ -49,7 +51,7 @@ export default function CustomerAccount({ name, email, avatarUrl }: { name: stri
         <li><Link href="/lich-su-mua-ve" onClick={close}><span aria-hidden="true">◷</span>{t("Lịch sử mua vé")}</Link></li>
         <li><Link href="/hoa-don" onClick={close}><span aria-hidden="true">▤</span>{t("Hóa đơn")}</Link></li>
       </ul>
-      <form action="/auth/customer/signout" method="post">
+      <form action={bookingPath("/auth/customer/signout")} method="post">
         <button type="submit"><span aria-hidden="true">↪</span>{t("Đăng xuất")}</button>
       </form>
     </div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { bookingPath } from "../../../lib/booking-demo-path";
+
 import { translator } from "../_lib/language";
 import { usePublicLanguage } from "./PublicPreferences";
 import { useState, type FormEvent } from "react";
@@ -22,7 +24,7 @@ export default function SupportRequestForm({ invoice = false }: { invoice?: bool
     setSending(true);
     setFeedback(null);
     try {
-      const response = await fetch("/api/customer/support", {
+      const response = await fetch(bookingPath("/api/customer/support"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(payload),
