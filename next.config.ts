@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
-import { BOOKING_DEMO_PATH, bookingBasePath } from "./lib/booking-demo-path.ts";
+import { BOOKING_DEMO_PATH, bookingBasePath, LEGACY_BOOKING_DEMO_PATH, VNPAY_CALLBACK_PATH } from "./lib/booking-demo-path.ts";
 
 const isDevelopment = process.env.NODE_ENV === "development";
+const onlineBookingOrigin = "https://kumhogo-booking-runtime.vercel.app";
 const contentSecurityPolicy = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -21,10 +22,14 @@ const nextConfig: NextConfig = {
   basePath: bookingBasePath,
   async rewrites() {
     if (bookingBasePath) return [];
-    return [{
-      source: `${BOOKING_DEMO_PATH}/:path*`,
-      destination: `https://kumhogo-dung-thu-runtime.vercel.app${BOOKING_DEMO_PATH}/:path*`,
-    }];
+    const onlineBooking = onlineBookingOrigin + BOOKING_DEMO_PATH;
+    return {
+      beforeFiles: [
+        { source: `${VNPAY_CALLBACK_PATH}/:callback(ipn|return)`, destination: `${onlineBooking}${VNPAY_CALLBACK_PATH}/:callback` },
+        { source: `${LEGACY_BOOKING_DEMO_PATH}${VNPAY_CALLBACK_PATH}/ipn`, destination: `${onlineBooking}${VNPAY_CALLBACK_PATH}/ipn` },
+      ],
+      afterFiles: [{ source: `${BOOKING_DEMO_PATH}/:path*`, destination: `${onlineBooking}/:path*` }],
+    };
   },
   async headers() {
     return [

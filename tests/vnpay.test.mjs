@@ -53,7 +53,7 @@ test("VNPay checkout signs the URL-encoded amount, reference, Vietnam dates, and
   assert.equal(params.get("vnp_TxnRef"), reference);
   assert.equal(params.get("vnp_CreateDate"), "20261207140000");
   assert.equal(params.get("vnp_ExpireDate"), "20261207141000");
-  assert.equal(params.get("vnp_ReturnUrl"), config.origin + "/dung-thu/api/customer/payments/vnpay/return");
+  assert.equal(params.get("vnp_ReturnUrl"), config.origin + "/api/customer/payments/vnpay/return");
   const signature = params.get("vnp_SecureHash");
   params.delete("vnp_SecureHash");
   assert.match(params.toString(), /vnp_OrderInfo=Thanh\+toan\+ve\+/u);

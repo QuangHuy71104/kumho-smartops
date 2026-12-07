@@ -1,8 +1,8 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import { createServerClient } from "@supabase/ssr";
+import { createServerClient, DEFAULT_COOKIE_OPTIONS } from "@supabase/ssr";
 import { PORTAL_ROUTES } from "./lib/access-control.ts";
-import { BOOKING_DEMO_PATH, bookingBasePath } from "./lib/booking-demo-path.ts";
+import { BOOKING_DEMO_PATH, bookingBasePath, LEGACY_BOOKING_DEMO_PATH, VNPAY_CALLBACK_PATH } from "./lib/booking-demo-path.ts";
 import { getAuth0Client } from "./lib/server/auth/auth0-client.ts";
 import { getServerConfig } from "./lib/server/config.ts";
 import { getSupabasePublicConfig } from "./lib/supabase/config.ts";
@@ -35,7 +35,14 @@ async function refreshSupabaseSession(request: NextRequest) {
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
-  if (!bookingBasePath && (path === BOOKING_DEMO_PATH || path.startsWith(`${BOOKING_DEMO_PATH}/`))) return NextResponse.next();
+  if (!bookingBasePath) {
+    if (path === BOOKING_DEMO_PATH || path.startsWith(`${BOOKING_DEMO_PATH}/`) ||
+        path === `${VNPAY_CALLBACK_PATH}/ipn` || path === `${VNPAY_CALLBACK_PATH}/return` ||
+        path === `${LEGACY_BOOKING_DEMO_PATH}${VNPAY_CALLBACK_PATH}/ipn`) return NextResponse.next();
+    if (path === LEGACY_BOOKING_DEMO_PATH || path.startsWith(`${LEGACY_BOOKING_DEMO_PATH}/`)) {
+      return redirectLegacyBooking(request);
+    }
+  }
   const serverConfig = getServerConfig();
   if (serverConfig.mode === "demo") return refreshSupabaseSession(request);
   if (["/auth/login", "/auth/logout", "/auth/callback", "/auth/profile", "/auth/access-token", "/auth/backchannel-logout"].includes(path)) {
@@ -45,6 +52,27 @@ export async function proxy(request: NextRequest) {
   if (!auth0Response.headers.has("x-middleware-next")) return auth0Response;
   const response = await refreshSupabaseSession(request);
   for (const cookie of auth0Response.cookies.getAll()) response.cookies.set(cookie);
+  return response;
+}
+
+function redirectLegacyBooking(request: NextRequest) {
+  const destination = request.nextUrl.clone();
+  destination.pathname = BOOKING_DEMO_PATH + destination.pathname.slice(LEGACY_BOOKING_DEMO_PATH.length);
+  const response = NextResponse.redirect(destination, 307);
+  response.headers.set("cache-control", "no-store");
+
+  const ref = process.env.KUMHOGO_DEMO_PROJECT_REF;
+  if (ref && /^[a-z]{20}$/u.test(ref)) {
+    const cookieName = new RegExp(`^sb-${ref}-auth-token(?:\\.\\d+)?$`, "u");
+    const cookies = request.cookies.getAll().filter(({ name }) => cookieName.test(name));
+    const secure = destination.protocol === "https:";
+    for (const { name, value } of cookies) {
+      response.cookies.set(name, value, { ...DEFAULT_COOKIE_OPTIONS, path: BOOKING_DEMO_PATH, secure });
+    }
+    for (const { name } of cookies) {
+      response.headers.append("set-cookie", `${name}=; Path=${LEGACY_BOOKING_DEMO_PATH}; Max-Age=0; SameSite=Lax${secure ? "; Secure" : ""}`);
+    }
+  }
   return response;
 }
 

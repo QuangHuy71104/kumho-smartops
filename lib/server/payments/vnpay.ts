@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { BOOKING_DEMO_PATH } from "../../booking-demo-path.ts";
+import { VNPAY_CALLBACK_PATH } from "../../booking-demo-path.ts";
 import { ORDER_CODE } from "../../customer-orders.ts";
 import { demoPaymentsEnabled } from "../../demo-payments.ts";
 
@@ -73,7 +73,7 @@ export function vnPayCheckoutUrl(config: VNPayConfig, payment: {
     vnp_OrderInfo: orderPrefix + payment.orderId,
     vnp_OrderType: "other",
     vnp_Locale: payment.locale,
-    vnp_ReturnUrl: `${config.origin}${BOOKING_DEMO_PATH}/api/customer/payments/vnpay/return`,
+    vnp_ReturnUrl: `${config.origin}${VNPAY_CALLBACK_PATH}/return`,
     vnp_IpAddr: payment.ip,
     vnp_CreateDate: vnPayDate(payment.createdAt),
     vnp_ExpireDate: vnPayDate(payment.expiresAt),
