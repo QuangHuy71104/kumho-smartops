@@ -55,11 +55,12 @@ export const getCurrentAppUser = cache(async (): Promise<AppUser | null> => {
   if (error || !data.user) return null;
 
   const metadata = data.user.user_metadata ?? {};
+  const fullName = data.user.is_anonymous && metadata.full_name === "Khách dùng thử" ? "Khách hàng" : metadata.full_name;
   return {
     id: data.user.id,
     email: data.user.email ?? "",
-    displayName: typeof metadata.full_name === "string"
-      ? metadata.full_name
+    displayName: typeof fullName === "string"
+      ? fullName
       : typeof metadata.name === "string" ? metadata.name : data.user.email?.split("@")[0] ?? "Khách hàng",
     avatarUrl: typeof metadata.avatar_url === "string" ? metadata.avatar_url : null,
     role: await profileRole(data.user),

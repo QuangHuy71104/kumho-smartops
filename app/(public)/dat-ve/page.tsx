@@ -24,8 +24,8 @@ export default async function CustomerBookingPage({ searchParams }: { searchPara
   const search = resolveBookingSearch(bookingData.catalog, query.tuyen, query.ngay, today);
   return <>
     {!demoPaymentsEnabled() ? <div className={`${styles.frame} ${page.demoEntry}`}>
-      <a className={styles.secondary} href={`${BOOKING_DEMO_PATH}/dat-ve`}>{t("Đặt vé thử")}</a>
-      <span>{t("Thử chọn ghế và quét QR, không thu tiền thật.")}</span>
+      <a className={styles.secondary} href={`${BOOKING_DEMO_PATH}/dat-ve`}>{t("Đặt vé và thanh toán QR")}</a>
+      <span>{t("Không thu tiền thật.")}</span>
     </div> : null}
     <CustomerBookingSite {...bookingData} search={search} today={today} />
   </>;

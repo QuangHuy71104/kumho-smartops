@@ -60,7 +60,7 @@ const demoPaymentFields = `order_id AS "orderId", amount::text, reference AS cod
   CASE WHEN status = 'pending' AND expires_at <= clock_timestamp() THEN 'expired' ELSE status END AS status`;
 
 function requireDemoPayment() {
-  if (!demoPaymentsEnabled()) throw new ApplicationError("NOT_FOUND", "Không tìm thấy phiên thanh toán thử.");
+  if (!demoPaymentsEnabled()) throw new ApplicationError("NOT_FOUND", "Không tìm thấy phiên thanh toán.");
 }
 
 export async function startDemoPayment(id: string, userId: string): Promise<DemoPayment> {
@@ -75,7 +75,7 @@ export async function startDemoPayment(id: string, userId: string): Promise<Demo
     await ensureNoOnlinePayment(client, id);
     const { active, unpaid, due, departure_at } = await bookingBalances(client, id);
     if (!departure_at || departure_at - Date.now() <= BOOKING_CUTOFF_MS || active !== unpaid || Number(due) <= 0) {
-      throw new ApplicationError("INVALID_TRANSITION", "Đơn chưa đủ điều kiện thanh toán thử.");
+      throw new ApplicationError("INVALID_TRANSITION", "Đơn chưa đủ điều kiện thanh toán.");
     }
     const reference = randomBytes(16).toString("hex").toUpperCase();
     const { rows: [payment] } = await client.query<DemoPayment>(
@@ -89,12 +89,12 @@ export async function startDemoPayment(id: string, userId: string): Promise<Demo
 
 export async function resolveDemoPayment(code: string, outcome?: "paid" | "failed"): Promise<DemoPayment> {
   requireDemoPayment();
-  if (!DEMO_PAYMENT_CODE.test(code)) throw new ApplicationError("NOT_FOUND", "Không tìm thấy phiên thanh toán thử.");
+  if (!DEMO_PAYMENT_CODE.test(code)) throw new ApplicationError("NOT_FOUND", "Không tìm thấy phiên thanh toán.");
   return bookingTransaction(async (client) => {
     const { rows: [reference] } = await client.query<{ order_id: string }>(
       "SELECT order_id FROM public.passenger_order_payments WHERE reference = $1 AND mode = 'demo'", [code],
     );
-    if (!reference) throw new ApplicationError("NOT_FOUND", "Không tìm thấy phiên thanh toán thử.");
+    if (!reference) throw new ApplicationError("NOT_FOUND", "Không tìm thấy phiên thanh toán.");
     if (outcome) await client.query("SELECT id FROM public.passenger_booking_orders WHERE id = $1 FOR UPDATE", [reference.order_id]);
     const { rows: [payment] } = await client.query<DemoPayment>(
       `SELECT ${demoPaymentFields} FROM public.passenger_order_payments WHERE reference = $1 AND mode = 'demo'`, [code],
@@ -103,7 +103,7 @@ export async function resolveDemoPayment(code: string, outcome?: "paid" | "faile
     if (outcome === "paid") {
       const { active, unpaid, due, departure_at } = await bookingBalances(client, payment.orderId);
       if (!departure_at || departure_at <= Date.now() || active !== unpaid || due !== payment.amount) {
-        throw new ApplicationError("INVALID_TRANSITION", "Đơn đã thay đổi. Hãy mở lại mã thanh toán thử.");
+        throw new ApplicationError("INVALID_TRANSITION", "Đơn đã thay đổi. Hãy mở lại mã QR.");
       }
       await confirmPaidOrder(client, payment.orderId);
     }

@@ -32,7 +32,7 @@ export default async function CustomerLoginPage({ searchParams }: { searchParams
   const configured = isCustomerAuthConfigured();
   const demo = demoPaymentsEnabled();
   const error = query.error && Object.hasOwn(errorMessages, query.error)
-    ? demo ? "Không thể mở phiên dùng thử. Vui lòng thử lại." : errorMessages[query.error] : null;
+    ? demo ? "Không thể mở phiên khách. Vui lòng thử lại." : errorMessages[query.error] : null;
 
   return <div className={`${styles.frame} ${page.loginFrame}`}>
     <Link href={next} className={page.textLink}><span aria-hidden="true">←</span>{" " + t("Quay lại")}</Link>
@@ -42,10 +42,10 @@ export default async function CustomerLoginPage({ searchParams }: { searchParams
         <p>{t("Đặt vé, xem lịch sử hành trình và nhận hỗ trợ từ một tài khoản hành khách.")}</p>
       </div>
       <div className={page.loginOptions}>
-        <p>{t(demo ? "Dùng phiên khách để đặt vé thử." : "Dùng tài khoản Google của bạn để tiếp tục.")}</p>
+        <p>{t(demo ? "Dùng phiên khách để đặt vé và xem vé của bạn." : "Dùng tài khoản Google của bạn để tiếp tục.")}</p>
         {error ? <p className={page.stateBox} role="alert">{t(error)}</p> : null}
         {demo ? <form method="post" action={bookingPath(`/auth/customer/demo?next=${encodeURIComponent(next)}`)}>
-          <button type="submit" className={styles.primary}>{t("Vào bản dùng thử")}</button>
+          <button type="submit" className={styles.primary}>{t("Tiếp tục với tư cách khách")}</button>
         </form> : configured ? <a className={`${styles.secondary} ${page.googleButton}`} href={`/auth/customer/google?next=${encodeURIComponent(next)}`}><GoogleMark />{" " + t("Tiếp tục với Google")}</a> : (
           <p className={page.stateBox} role="status">{t("Đăng nhập Google chưa khả dụng.")}</p>
         )}

@@ -20,15 +20,15 @@ async function requestDemoPayment(command: DemoCommand, signal?: AbortSignal): P
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(command), signal,
   });
   const body = await result.json().catch(() => null);
-  if (!result.ok || !body?.payment) throw new Error(result.status < 500 && body?.detail ? body.detail : "Không thể mở phiên thanh toán thử.");
+  if (!result.ok || !body?.payment) throw new Error(result.status < 500 && body?.detail ? body.detail : "Không thể mở phiên thanh toán.");
   return body.payment;
 }
 
 const statusMessages: Record<DemoPaymentRecord["status"], string> = {
-  pending: "Chờ kết quả thanh toán thử.",
-  failed: "Thanh toán thử thất bại. Bạn có thể tạo mã mới trên thiết bị đặt vé.",
-  paid: "Thanh toán thử thành công.",
-  expired: "Mã thanh toán thử đã hết hạn.",
+  pending: "Đang chờ xác nhận thanh toán.",
+  failed: "Giao dịch chưa hoàn tất. Bạn có thể tạo mã mới trên thiết bị đặt vé.",
+  paid: "Thanh toán thành công.",
+  expired: "Mã QR đã hết hạn.",
 };
 
 export function DemoPaymentQr({ orderId }: { orderId: string }) {
@@ -45,7 +45,7 @@ export function DemoPaymentQr({ orderId }: { orderId: string }) {
     const target = canvas.current;
     const url = new URL(path, window.location.origin).href;
     void import("qrcode").then(({ toCanvas }) => toCanvas(target, url, { scale: 6, margin: 4 }))
-      .catch(() => setError("Không thể hiển thị mã QR thử."));
+      .catch(() => setError("Không thể hiển thị mã QR."));
   }, [path]);
 
   const pendingCode = payment?.status === "pending" ? payment.code : null;
@@ -70,19 +70,18 @@ export function DemoPaymentQr({ orderId }: { orderId: string }) {
       setPayment(await requestDemoPayment({ action: "start", orderId }));
       router.refresh();
     }
-    catch (failure) { setError(failure instanceof Error ? failure.message : "Không thể mở phiên thanh toán thử."); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : "Không thể mở phiên thanh toán."); }
     finally { setBusy(false); }
   }
 
   return <div className={page.demoPayment}>
     <h3>{t("Chuyển khoản ngân hàng bằng QR")}</h3>
-    <p>{t("Thanh toán thử. Không thu tiền thật.")}</p>
     {path && payment ? <>
-      <canvas ref={canvas} width={270} height={270} role="img" aria-label={t("Mã QR thanh toán thử")} />
+      <canvas ref={canvas} width={270} height={270} role="img" aria-label={t("Mã QR chuyển khoản")} />
       <p><strong>{formatDemoPrice(Number(payment.amount))}</strong> · {t("Mã đơn")} <strong>{payment.orderId}</strong></p>
       <p>{t("Quét bằng camera điện thoại. Mã có hiệu lực {minutes} phút.", { minutes: DEMO_PAYMENT_MINUTES })}</p>
       <a className={styles.secondary} href={path} target="_blank" rel="noreferrer">{t("Mở trên thiết bị này")}</a>
-    </> : <button type="button" disabled={busy} className={styles.primary} onClick={() => void start()}>{t("Mở mã QR thanh toán thử")}</button>}
+    </> : <button type="button" disabled={busy} className={styles.primary} onClick={() => void start()}>{t("Mở mã QR chuyển khoản")}</button>}
     {payment ? <p role="status">{t(statusMessages[payment.status])}</p> : null}
     {error ? <p role="alert">{t(error)}</p> : null}
   </div>;
@@ -105,10 +104,10 @@ export function DemoPaymentPhone() {
       try {
         const record = await (DEMO_PAYMENT_CODE.test(code)
           ? requestDemoPayment({ action: "inspect", code }, request.signal)
-          : Promise.reject(new Error("Không tìm thấy phiên thanh toán thử.")));
+          : Promise.reject(new Error("Không tìm thấy phiên thanh toán.")));
         if (!request.signal.aborted) setPayment(record);
       } catch (failure) {
-        if (!request.signal.aborted) setError(failure instanceof Error ? failure.message : "Không thể mở phiên thanh toán thử.");
+        if (!request.signal.aborted) setError(failure instanceof Error ? failure.message : "Không thể mở phiên thanh toán.");
       } finally {
         if (!request.signal.aborted) setBusy(false);
       }
@@ -138,33 +137,27 @@ export function DemoPaymentPhone() {
       const record = await requestDemoPayment({ action: "finish", code, outcome });
       if (window.location.hash === `#${code}`) setPayment(record);
     } catch (failure) {
-      if (window.location.hash === `#${code}`) setError(failure instanceof Error ? failure.message : "Không thể mở phiên thanh toán thử.");
+      if (window.location.hash === `#${code}`) setError(failure instanceof Error ? failure.message : "Không thể mở phiên thanh toán.");
     } finally {
       if (window.location.hash === `#${code}`) setBusy(false);
     }
   }
 
   return <section className={page.panel} aria-labelledby="transfer-heading" aria-busy={busy}>
-    <div className={page.transferHeader}>
-      <h2 id="transfer-heading">{t(payment?.status === "paid" ? "Biên nhận chuyển khoản thử" : "Xác nhận chuyển khoản")}</h2>
-      <p>{t("Thanh toán thử. Không thu tiền thật.")}</p>
-    </div>
+    <h2 id="transfer-heading">{t(payment?.status === "paid" ? "Biên nhận chuyển khoản" : "Kiểm tra thông tin chuyển khoản")}</h2>
     {payment ? <>
       <dl className={page.transferDetails}>
-        <div className={page.transferAmount}><dt>{t("Số tiền thử")}</dt><dd>{formatDemoPrice(Number(payment.amount))}</dd></div>
-        <div><dt>{t("Tài khoản nhận")}</dt><dd>{t("Tài khoản mẫu KumhoGo")}</dd></div>
+        <div className={page.transferAmount}><dt>{t("Số tiền")}</dt><dd>{formatDemoPrice(Number(payment.amount))}</dd></div>
+        <div><dt>{t("Đơn vị nhận")}</dt><dd>KumhoGo</dd></div>
         <div><dt>{t("Nội dung chuyển khoản")}</dt><dd>{payment.orderId}</dd></div>
       </dl>
       <p className={page.transferStatus} data-paid={payment.status === "paid" || undefined} role="status">
         {t(statusMessages[payment.status])}
       </p>
-      {payment.status === "pending" ? <>
-        <button type="button" className={styles.primary} disabled={busy} onClick={() => void finish("paid")}>{t("Xác nhận chuyển khoản thử")}</button>
-        <details className={page.transferOptions} key={payment.code}>
-          <summary>{t("Tùy chọn kiểm thử")}</summary>
-          <button type="button" className={styles.secondary} disabled={busy} onClick={() => void finish("failed")}>{t("Thử thất bại")}</button>
-        </details>
-      </> : <p>{t("Quay lại thiết bị đặt vé để xem trạng thái đơn.")}</p>}
+      {payment.status === "pending" ? <div className={page.filterActions}>
+        <button type="button" className={styles.primary} disabled={busy} onClick={() => void finish("paid")}>{t("Xác nhận chuyển khoản")}</button>
+        <button type="button" className={styles.secondary} disabled={busy} onClick={() => void finish("failed")}>{t("Hủy giao dịch")}</button>
+      </div> : <p>{t("Quay lại thiết bị đặt vé để xem trạng thái đơn.")}</p>}
     </> : busy ? <p role="status">{t("Đang tải…")}</p> : null}
     {error ? <p role="alert">{t(error)}</p> : null}
   </section>;

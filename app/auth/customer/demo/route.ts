@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
     requireSameHostMutation(request);
     if (!await getCurrentAppUser()) {
       const supabase = await createSupabaseServerClient();
-      const result = await supabase?.auth.signInAnonymously({ options: { data: { full_name: "Khách dùng thử" } } });
+      const result = await supabase?.auth.signInAnonymously({ options: { data: { full_name: "Khách hàng" } } });
       if (!result?.data.session) throw new Error("Demo session unavailable");
     }
     return new NextResponse(null, { status: 303, headers: { location: bookingPath(next) } });

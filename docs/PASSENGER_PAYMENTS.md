@@ -30,9 +30,9 @@ Khi cổng hoạt động, khách dùng **Mở mã QR thanh toán** để đư�
 
 ## Trình diễn thanh toán thử
 
-Bấm **Đặt vé thử** từ trang **Đặt vé** chính. Các trang trình diễn nằm dưới `/dung-thu` trên cùng tên miền, còn các lượt đặt thử lưu trong project Supabase riêng có bật đăng nhập khách ẩn danh. Giỏ và phiên khách thử có phạm vi riêng.
+Bấm **Đặt vé và thanh toán QR** từ trang **Đặt vé** chính. Các trang trình diễn nằm dưới `/dung-thu` trên cùng tên miền, còn các lượt đặt thử lưu trong project Supabase riêng có bật đăng nhập khách ẩn danh. Giỏ và phiên khách thử có phạm vi riêng. Giao diện hiển thị thông báo **Không thu tiền thật**.
 
-Khách đặt chỗ và mở mã QR thanh toán, rồi quét bằng điện thoại hoặc mở trên cùng thiết bị. Bấm **Xác nhận chuyển khoản thử** để cập nhật đơn thử và cấp vé lên xe trong **Vé của tôi**. Mục **Tùy chọn kiểm thử** cho phép thử giao dịch thất bại và tạo mã mới. Mỗi phiên thử hết hạn sau 10 phút.
+Khách đặt chỗ và mở mã QR chuyển khoản, rồi quét bằng điện thoại hoặc mở trên cùng thiết bị. Bấm **Xác nhận chuyển khoản** để cập nhật đơn thử và cấp vé lên xe trong **Vé của tôi**. Có thể bấm **Hủy giao dịch** để quay lại thiết bị đặt vé và tạo mã mới. Mỗi phiên thử hết hạn sau 10 phút.
 
 Triển khai backend thử dưới dạng Vercel Preview với `NEXT_PUBLIC_KUMHOGO_MOUNT_DEMO=1` lúc build và chạy, cùng `KUMHOGO_DEMO_PROJECT_REF`, `DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL` và `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` của project thử. Gán `kumhogo-dung-thu-runtime.vercel.app` cho deployment này. Trang chính rewrite `/dung-thu` đến deployment đó.
 
@@ -48,7 +48,7 @@ Triển khai backend thử dưới dạng Vercel Preview với `NEXT_PUBLIC_KUMH
 | Return | `https://kumho-smartops.vercel.app/dung-thu/api/customer/payments/vnpay/return` |
 | IPN | `https://kumho-smartops.vercel.app/dung-thu/api/customer/payments/vnpay/ipn` |
 
-Chọn **Thanh toán qua VNPay Sandbox** trên đơn thử khi kết nối đã được kích hoạt. Website chỉ xác nhận đơn khi kết quả đã được kiểm tra chữ ký, mã giao dịch, số tiền và thời hạn giữ chỗ. [Tài liệu cổng thanh toán VNPay](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html)
+Chọn **Thanh toán qua VNPay** trên đơn thử khi kết nối đã được kích hoạt. Website chỉ xác nhận đơn khi kết quả đã được kiểm tra chữ ký, mã giao dịch, số tiền và thời hạn giữ chỗ. [Tài liệu cổng thanh toán VNPay](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html)
 
 ## Hủy vé và ghi nhận hoàn tiền
 

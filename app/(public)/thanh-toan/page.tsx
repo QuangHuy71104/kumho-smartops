@@ -54,8 +54,8 @@ export default async function PaymentPage({ searchParams }: { searchParams: Prom
           {review ? <p>{t("Cần kiểm tra giao dịch với bộ phận hỗ trợ. Vui lòng giữ mã đơn.")}</p>
             : order.status === "Đã xác nhận" ? <p>{t("Thanh toán đã được xác nhận. Hãy giữ mã đơn để nhận vé.")}</p>
               : order.status === "Đã hủy" ? <p>{t("Đơn vé đã hủy. Liên hệ hỗ trợ nếu bạn đã thanh toán.")}</p>
-                : onlinePending ? <p>{t(vnPayPending ? "Hệ thống đang chờ xác nhận từ VNPay Sandbox."
-                  : demo ? "Chờ kết quả thanh toán thử." : "Hệ thống đang chờ kết quả từ OnePay. Nếu đã trả tiền, hãy cập nhật trạng thái trước khi thử lại.")}</p>
+                : onlinePending ? <p>{t(vnPayPending ? "Đang chờ xác nhận từ VNPay."
+                  : demo ? "Đang chờ xác nhận thanh toán." : "Hệ thống đang chờ kết quả từ OnePay. Nếu đã trả tiền, hãy cập nhật trạng thái trước khi thử lại.")}</p>
                   : order.expired ? <p>{t("Thời hạn thanh toán đã qua. Liên hệ hỗ trợ nếu bạn cần kiểm tra đơn.")}</p>
                     : <>
                       <p>{t("Số tiền còn phải trả")} <strong>{formatDemoPrice(Number(order.balance))}</strong></p>
@@ -76,9 +76,8 @@ export default async function PaymentPage({ searchParams }: { searchParams: Prom
                     </>}
           {order.status === "Chờ thanh toán" && !review ? <>
             {demo && eligible && !order.expired && !onlinePending ? <div className={page.demoPayment}>
-              <h3>VNPay Sandbox</h3>
-              <p>{t(vnPayEnabled ? "Mở cổng VNPay để thanh toán thử. Giao dịch không thu tiền thật."
-                : "Cần kết nối tài khoản VNPay Sandbox để sử dụng phương thức này.")}</p>
+              <h3>VNPay</h3>
+              <p>{t(vnPayEnabled ? "Bạn sẽ được chuyển đến cổng thanh toán VNPay." : "VNPay hiện chưa khả dụng.")}</p>
             </div> : null}
             <OrderPaymentActions orderId={order.id} qrEnabled={qrEnabled} vnPayEnabled={vnPayEnabled} vnPayPending={vnPayPending}
               onlinePending={onlinePending} cash={cash} expired={order.expired} />
@@ -89,7 +88,7 @@ export default async function PaymentPage({ searchParams }: { searchParams: Prom
         </section>
       </> : <section className={page.panel}>
         <p>{t(code && !user ? "Đăng nhập để xem tình trạng thanh toán của các đơn đã đặt." : "Không tìm thấy đơn vé trong tài khoản này.")}</p>
-        {code && !user ? <Link className={styles.primary} href={customerLoginHref(next)}>{t(demo ? "Vào bản dùng thử" : "Đăng nhập bằng Google")}</Link>
+        {code && !user ? <Link className={styles.primary} href={customerLoginHref(next)}>{t(demo ? "Tiếp tục với tư cách khách" : "Đăng nhập bằng Google")}</Link>
           : <Link className={styles.primary} href="/lich-su-mua-ve">{t("Lịch sử mua vé")}</Link>}
       </section>}
     </div>

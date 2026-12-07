@@ -286,16 +286,15 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
               <label>{t("Họ và tên người đặt")}<input name="customerName" defaultValue={user.displayName} autoComplete="name" required minLength={2} maxLength={100} /></label>
               <label>{t("Số điện thoại")}<input type="tel" name="customerPhone" autoComplete="tel" required maxLength={32} /></label>
               <label>{t("Phương thức thanh toán")}<select name="paymentMethod" defaultValue={qrEnabled || demoPayments ? "Ví điện tử" : "Tiền mặt"}>
-                {demoPayments ? <option value="Ví điện tử">{t("Thanh toán thử")}</option> : null}
+                {demoPayments ? <option value="Ví điện tử">{t("Thanh toán trực tuyến")}</option> : null}
                 {qrEnabled ? <option value="Ví điện tử">{t("Quét QR qua OnePay")}</option> : null}
                 <option value="Tiền mặt">{t("Tiền mặt tại quầy")}</option>
               </select></label>
-              {demoPayments ? <p>{t("Thanh toán thử. Không thu tiền thật.")}</p>
-                : qrEnabled ? null : <p>{t("Thanh toán QR đang chưa khả dụng. Bạn có thể trả tiền mặt tại quầy.")}</p>}
+              {!demoPayments && !qrEnabled ? <p>{t("Thanh toán QR đang chưa khả dụng. Bạn có thể trả tiền mặt tại quầy.")}</p> : null}
               <button className={styles.action} type="submit" disabled={submitting}>{submitting ? t("Đang giữ ghế…") : t("Xác nhận đặt vé")}</button>
               <p>{t("Đơn mới ở trạng thái chờ thanh toán.")}</p>
             </form> : canBook ? <Link className={styles.outline} href={customerLoginHref("/gio-ve")}>
-              {demoPayments ? t("Vào bản dùng thử") : <><GoogleMark />{" " + t("Đăng nhập Google để đặt vé")}</>}
+              {demoPayments ? t("Tiếp tục với tư cách khách") : <><GoogleMark />{" " + t("Đăng nhập Google để đặt vé")}</>}
             </Link>
               : <p>{t("Đặt vé trực tuyến hiện chưa khả dụng.")}</p>}
       {checkoutError ? <p className={styles.alert} role="alert">{t(checkoutError)}</p> : null}

@@ -42,15 +42,15 @@ export default async function PublicLayout({ children }: { children: ReactNode }
           <PreferenceControls />
           <TicketCartLink />
           {user ? <CustomerAccount name={profile?.name ?? user.displayName} email={user.email} avatarUrl={profile?.avatarUrl} />
-            : <Link className={styles.signIn} href="/dat-ve/dang-nhap" aria-label={t(demo ? "Vào bản dùng thử" : "Đăng nhập")} title={t(demo ? "Vào bản dùng thử" : "Đăng nhập")}>
-              {demo ? <><span aria-hidden="true">↗</span><span className={styles.authLabel}>{t("Vào bản dùng thử")}</span></> : <><GoogleMark /><span className={styles.authLabel}>{t("Đăng nhập")}</span></>}
+            : <Link className={styles.signIn} href="/dat-ve/dang-nhap" aria-label={t(demo ? "Tiếp tục với tư cách khách" : "Đăng nhập")} title={t(demo ? "Tiếp tục với tư cách khách" : "Đăng nhập")}>
+              {demo ? <><span aria-hidden="true">↗</span><span className={styles.authLabel}>{t("Tiếp tục với tư cách khách")}</span></> : <><GoogleMark /><span className={styles.authLabel}>{t("Đăng nhập")}</span></>}
             </Link>}
           <Link className={`${styles.primary} ${styles.headerBook}`} href="/dat-ve">{t("Đặt vé")}</Link>
         </div>
       </div>
       <PublicNav />
     </header>
-    {demo ? <p className={styles.demoNotice}><span>{t("Bản dùng thử KumhoGo. Không thu tiền thật.")}</span>{bookingBasePath ? <>{" "}<a href="/dat-ve">{t("Về đặt vé chính")}</a></> : null}</p> : null}
+    {demo ? <p className={styles.demoNotice}><span>{t("Không thu tiền thật.")}</span>{bookingBasePath ? <>{" "}<a href="/dat-ve">{t("Về đặt vé chính")}</a></> : null}</p> : null}
     <main className={styles.main} id="noi-dung" tabIndex={-1}>{children}</main>
     <footer className={styles.footer}>
       <div className={styles.footerFrame}>

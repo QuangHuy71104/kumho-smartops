@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
     if (intent === "vnpay" || intent === "vnpay-refresh") {
       const config = vnPayConfig();
       const ip = onePayIp(request.headers);
-      if (!config || !ip) throw new HttpProblem({ status: 503, code: "VNPAY_UNAVAILABLE", detail: "VNPay Sandbox chưa khả dụng." });
+      if (!config || !ip) throw new HttpProblem({ status: 503, code: "VNPAY_UNAVAILABLE", detail: "VNPay hiện chưa khả dụng." });
       if (intent === "vnpay-refresh") {
         await refreshVNPay(orderId, user.id, config, ip);
         return NextResponse.json({ ok: true }, { headers });

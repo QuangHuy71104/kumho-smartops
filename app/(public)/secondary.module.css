@@ -380,7 +380,6 @@
 .demoPayment p { margin: 0; color: var(--subtle); }
 .demoPayment canvas { display: block; width: min(260px, 100%); height: auto; border-radius: 9px; background: #fff; }
 .transferShell { max-width: 540px; padding-bottom: clamp(28px, 5vw, 58px); }
-.transferHeader p { margin: 5px 0 0; color: var(--subtle); }
 .transferDetails { display: grid; margin: 0; }
 .transferDetails > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; padding: 12px 0; border-bottom: 1px solid var(--stroke); }
 .transferDetails dt { color: var(--subtle); }
@@ -388,7 +387,6 @@
 .transferDetails .transferAmount { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--stroke); border-radius: 10px; background: var(--paper); }
 .transferAmount dd { color: var(--accent-text); font-size: clamp(1.55rem, 6vw, 2rem); font-variant-numeric: tabular-nums; }
 .transferStatus[data-paid] { padding: 8px 12px; border-radius: 8px; background: var(--success-bg); color: var(--success-fg); font-weight: 700; }
-.transferOptions summary { padding-block: 8px; color: var(--subtle); cursor: pointer; }
 .paymentList { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .paymentList li { border: 1px solid var(--stroke); border-radius: 8px; padding: 5px 8px; color: var(--brown); font-size: .82rem; font-weight: 680; }
 .paymentSteps { margin: 0; padding-inline-start: 20px; line-height: 1.6; }

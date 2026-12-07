@@ -64,7 +64,7 @@ export default function OrderPaymentActions({ orderId, qrEnabled, vnPayEnabled, 
       {vnPayPending && vnPayEnabled ? <button type="button" className={styles.primary} disabled={running} onClick={() => void act("vnpay-refresh")}>{t("Kiểm tra giao dịch VNPay")}</button> : null}
       {!onlinePending && !expired ? <>
         {qrEnabled ? <button type="button" className={styles.primary} disabled={running} onClick={() => void act("qr")}>{t("Mở mã QR thanh toán")}</button> : null}
-        {vnPayEnabled ? <button type="button" className={styles.primary} disabled={running} onClick={() => void act("vnpay")}>{t("Thanh toán qua VNPay Sandbox")}</button> : null}
+        {vnPayEnabled ? <button type="button" className={styles.primary} disabled={running} onClick={() => void act("vnpay")}>{t("Thanh toán qua VNPay")}</button> : null}
         {!cash ? <button type="button" className={styles.secondary} disabled={running} onClick={() => void act("cash")}>{t("Chọn trả tiền mặt")}</button> : null}
       </> : null}
       <button type="button" className={styles.secondary} disabled={running} onClick={() => router.refresh()}>{t("Cập nhật trạng thái")}</button>

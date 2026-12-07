@@ -16,10 +16,10 @@ const input = z.discriminatedUnion("action", [
 
 export async function POST(request: Request) {
   try {
-    if (!demoPaymentsEnabled()) throw new ApplicationError("NOT_FOUND", "Không tìm thấy phiên thanh toán thử.");
+    if (!demoPaymentsEnabled()) throw new ApplicationError("NOT_FOUND", "Không tìm thấy phiên thanh toán.");
     requireSameHostMutation(request);
     const parsed = input.safeParse(await readBoundedJson(request));
-    if (!parsed.success) throw new ApplicationError("VALIDATION_FAILED", "Thông tin thanh toán thử chưa hợp lệ.");
+    if (!parsed.success) throw new ApplicationError("VALIDATION_FAILED", "Thông tin thanh toán chưa hợp lệ.");
     const command = parsed.data;
     let payment;
     if (command.action === "start") {
