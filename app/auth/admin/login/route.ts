@@ -15,8 +15,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.redirect(new URL("/quan-tri/dang-nhap?error=auth-config", request.url), 303);
   }
   const formData = await request.formData();
-  const login = String(formData.get("email") ?? "").trim();
-  const email = login.toLowerCase() === "admin" ? process.env.KUMHOGO_MANAGER_LOGIN_EMAIL?.trim() : login;
+  const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
   if (!email || password.length < 8) {
     return NextResponse.redirect(new URL("/quan-tri/dang-nhap?error=credentials", request.url), 303);
