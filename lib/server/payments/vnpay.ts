@@ -3,7 +3,7 @@ import { VNPAY_CALLBACK_PATH } from "../../booking-demo-path.ts";
 import { ORDER_CODE } from "../../customer-orders.ts";
 import { demoPaymentsEnabled } from "../../demo-payments.ts";
 
-const gateway = "https://sandbox.vnpayment.vn";
+const gateway = "https://sandbox.vnpaytest.vn";
 const orderPrefix = "Thanh toan ve ";
 const responseFields = [
   "vnp_ResponseId", "vnp_Command", "vnp_ResponseCode", "vnp_Message", "vnp_TmnCode", "vnp_TxnRef",

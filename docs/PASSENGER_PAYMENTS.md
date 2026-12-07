@@ -48,7 +48,7 @@ Triển khai backend thử dưới dạng Vercel Preview với `NEXT_PUBLIC_KUMH
 | Return | `https://kumho-smartops.vercel.app/api/customer/payments/vnpay/return` |
 | IPN | `https://kumho-smartops.vercel.app/api/customer/payments/vnpay/ipn` |
 
-Chọn **Thanh toán qua VNPay** trên đơn thử khi kết nối đã được kích hoạt. Website chỉ xác nhận đơn khi kết quả đã được kiểm tra chữ ký, mã giao dịch, số tiền và thời hạn giữ chỗ. [Tài liệu cổng thanh toán VNPay](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html)
+Chọn **Thanh toán qua VNPay** trên đơn thử khi kết nối đã được kích hoạt. Website chỉ xác nhận đơn khi kết quả đã được kiểm tra chữ ký, mã giao dịch, số tiền và thời hạn giữ chỗ. [Tài liệu cổng thanh toán VNPay](https://sandbox.vnpaytest.vn/apis/docs/thanh-toan-pay/pay.html)
 
 ## Hủy vé và ghi nhận hoàn tiền
 

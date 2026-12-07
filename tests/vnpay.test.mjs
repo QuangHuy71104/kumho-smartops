@@ -47,7 +47,7 @@ test("VNPay checkout signs the URL-encoded amount, reference, Vietnam dates, and
     reference, orderId, amount: "180000", ip: "192.0.2.10", locale: "vn",
     createdAt: new Date(createDate), expiresAt: new Date(expireDate),
   }));
-  assert.equal(url.origin + url.pathname, "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html");
+  assert.equal(url.origin + url.pathname, "https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html");
   const params = url.searchParams;
   assert.equal(params.get("vnp_Amount"), "18000000");
   assert.equal(params.get("vnp_TxnRef"), reference);
@@ -83,7 +83,7 @@ test("VNPay QueryDr signs the request in protocol order and accepts only a match
     vnp_TransactionStatus: "00", vnp_OrderInfo: orderInfo, vnp_PromotionCode: "", vnp_PromotionAmount: "",
   };
   t.mock.method(globalThis, "fetch", async (url, options) => {
-    assert.equal(url, "https://sandbox.vnpayment.vn/merchant_webapi/api/transaction");
+    assert.equal(url, "https://sandbox.vnpaytest.vn/merchant_webapi/api/transaction");
     const body = JSON.parse(options.body);
     assert.equal(body.vnp_SecureHash, hash([
       body.vnp_RequestId, "2.1.0", "querydr", config.terminal, reference, "20261207140000",
