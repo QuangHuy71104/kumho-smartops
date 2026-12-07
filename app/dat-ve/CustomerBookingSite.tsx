@@ -244,20 +244,35 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
     setCheckoutError("");
     try {
       const useVNPay = vnPayCheckout && fields.get("paymentMethod") === "vnpay";
+      let items = cart;
       if (useVNPay) {
-        for (const path of [VNPAY_SESSION_PATH, BOOKING_DEMO_PATH + VNPAY_SESSION_PATH]) {
-          const session = await fetch(path, { method: "POST" });
-          if (!session.ok) {
-            const problem = await session.json().catch(() => null) as { detail?: string } | null;
-            throw new Error(problem?.detail ?? "Không thể mở phiên thanh toán VNPay lúc này.");
-          }
-        }
+        const session = await fetch(VNPAY_SESSION_PATH, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ tripIds: cart.map(({ tripId }) => tripId) }),
+        });
+        const primary = await session.json().catch(() => null) as { tripPlan?: string; detail?: string } | null;
+        if (!session.ok || !primary?.tripPlan) throw new Error(primary?.detail ?? "Không thể mở phiên thanh toán VNPay lúc này.");
+
+        const mappedSession = await fetch(BOOKING_DEMO_PATH + VNPAY_SESSION_PATH, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ tripPlan: primary.tripPlan }),
+        });
+        const online = await mappedSession.json().catch(() => null) as { tripMapping?: Record<string, string>; detail?: string } | null;
+        const tripMapping = online?.tripMapping;
+        if (!mappedSession.ok || !tripMapping) throw new Error(online?.detail ?? "Không thể mở phiên thanh toán VNPay lúc này.");
+        items = cart.map(({ tripId, seats }) => {
+          const mappedId = tripMapping[tripId];
+          if (!mappedId) throw new Error("Không thể mở phiên thanh toán VNPay lúc này.");
+          return { tripId: mappedId, seats };
+        });
       }
       const endpoint = useVNPay ? BOOKING_DEMO_PATH + "/api/customer/orders" : bookingPath("/api/customer/orders");
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ customerName, customerPhone, paymentMethod: useVNPay ? "Ví điện tử" : fields.get("paymentMethod"), items: cart }),
+        body: JSON.stringify({ customerName, customerPhone, paymentMethod: useVNPay ? "Ví điện tử" : fields.get("paymentMethod"), items }),
       });
       const payload = await response.json().catch(() => null) as { order?: { id: string }; detail?: string } | null;
       if (!response.ok || !payload?.order) throw new Error(payload?.detail ?? "Không thể giữ chỗ lúc này.");

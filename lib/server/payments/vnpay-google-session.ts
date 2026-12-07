@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { BOOKING_DEMO_PATH, VNPAY_SESSION_PATH, bookingBasePath } from "../../booking-demo-path.ts";
+import type { TicketRoute, TicketTrip } from "../../../app/ve-xe/_lib/ticket-data.ts";
 
 const accountSuffix = "@google-kumhogo.example.com";
 const version = "kumhogo:vnpay:google:v1";
@@ -28,8 +29,8 @@ export function isOnlineGoogleEmail(email: string | undefined) {
 
 type Identity = { id: string; name: string; email: string };
 
-function signature(encoded: string, key: string) {
-  return createHmac("sha256", Buffer.from(key, "hex")).update(version).update(".").update(encoded).digest("base64url");
+function signature(encoded: string, key: string, purpose = version) {
+  return createHmac("sha256", Buffer.from(key, "hex")).update(purpose).update(".").update(encoded).digest("base64url");
 }
 
 export function issueOnlineGoogleGrant(identity: Identity, key: string, now = Date.now()) {
@@ -53,4 +54,23 @@ export function readOnlineGoogleGrant(token: string | undefined, key: string, no
   } catch {
     return null;
   }
+}
+
+export type VNPayTrip = Omit<TicketTrip, "reservedSeats"> & { route: TicketRoute };
+
+export function issueVNPayTripPlan(trips: VNPayTrip[], id: string, key: string, now = Date.now()) {
+  const encoded = Buffer.from(JSON.stringify({ trips, exp: now + ONLINE_GOOGLE_GRANT_SECONDS * 1000 })).toString("base64url");
+  return `${encoded}.${signature(encoded, key, `kumhogo:vnpay:trips:v1:${id}`)}`;
+}
+
+export function readVNPayTripPlan(token: string, id: string, key: string, now = Date.now()): VNPayTrip[] | null {
+  const match = /^([A-Za-z0-9_-]{1,32768})\.([A-Za-z0-9_-]{43})$/u.exec(token);
+  if (!match) return null;
+  const [, encoded, supplied] = match;
+  const expected = signature(encoded, key, `kumhogo:vnpay:trips:v1:${id}`);
+  if (!timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))) return null;
+
+  // The authenticated payload was produced by issueVNPayTripPlan from the primary catalog.
+  const { trips, exp } = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as { trips: VNPayTrip[]; exp: number };
+  return exp > now && exp <= now + ONLINE_GOOGLE_GRANT_SECONDS * 1000 ? trips : null;
 }

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  isOnlineGoogleEmail, issueOnlineGoogleGrant, onlineGoogleEmail, ONLINE_GOOGLE_GRANT_SECONDS,
-  primaryVNPayCheckoutEnabled, readOnlineGoogleGrant,
+  isOnlineGoogleEmail, issueOnlineGoogleGrant, issueVNPayTripPlan, onlineGoogleEmail, ONLINE_GOOGLE_GRANT_SECONDS,
+  primaryVNPayCheckoutEnabled, readOnlineGoogleGrant, readVNPayTripPlan,
 } from "../lib/server/payments/vnpay-google-session.ts";
 
 const now = Date.UTC(2026, 11, 7, 12);
@@ -38,4 +38,24 @@ test("the account mapping is stable per Google account and the main checkout req
   assert.equal(primaryVNPayCheckoutEnabled({ VERCEL_ENV: "production", KUMHOGO_VNPAY_SESSION_KEY: key }), true);
   assert.equal(primaryVNPayCheckoutEnabled({ VERCEL_ENV: "production", KUMHOGO_VNPAY_SESSION_KEY: "invalid" }), false);
   assert.equal(primaryVNPayCheckoutEnabled({ VERCEL_ENV: "preview", KUMHOGO_VNPAY_SESSION_KEY: key }), false);
+});
+
+test("a VNPay trip plan preserves the requested departure and fare and is bound to the Google account", () => {
+  const trip = {
+    id: "TRP-261209-01", routeId: "RT-SG-BMT", date: "2026-12-09", departure: "07:30", arrival: "13:45",
+    vehicle: "Xe giường 24 chỗ", seatLayout: "sleeper", serviceClass: "Giường nằm",
+    pickupPoint: "Bến xe Miền Đông Mới", dropoffPoint: "Bến xe phía Nam Buôn Ma Thuột", capacity: 24, price: 320000,
+    route: { id: "RT-SG-BMT", origin: "Bến xe Miền Đông Mới", destination: "Bến xe phía Nam Buôn Ma Thuột", duration: "6 giờ 15 phút" },
+  };
+  const plan = issueVNPayTripPlan([trip], identity.id, key, now);
+  assert.deepEqual(readVNPayTripPlan(plan, identity.id, key, now + 1000), [trip]);
+  assert.equal(readVNPayTripPlan(plan, "da2eec19-be2d-4187-8ac4-1fd743a1e8c8", key, now), null);
+  assert.equal(readVNPayTripPlan(plan, identity.id, key, now + ONLINE_GOOGLE_GRANT_SECONDS * 1000), null);
+  assert.equal(readVNPayTripPlan(issueOnlineGoogleGrant(identity, key, now), identity.id, key, now), null);
+
+  const [payload, signature] = plan.split(".");
+  const changed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+  changed.trips[0].price = 1000;
+  const modified = Buffer.from(JSON.stringify(changed)).toString("base64url");
+  assert.equal(readVNPayTripPlan(`${modified}.${signature}`, identity.id, key, now), null);
 });

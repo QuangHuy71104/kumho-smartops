@@ -1,14 +1,17 @@
 import { DEFAULT_COOKIE_OPTIONS } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { BOOKING_DEMO_PATH, bookingBasePath } from "../../../../../lib/booking-demo-path.ts";
 import { demoPaymentsEnabled } from "../../../../../lib/demo-payments.ts";
+import { prepareVNPayTrips, readVNPayTrips } from "../../../../../lib/server/db/vnpay-trips.ts";
+import { readBoundedJson } from "../../../../../lib/server/http/json-body.ts";
 import { errorProblemResponse, HttpProblem } from "../../../../../lib/server/http/problem.ts";
 import { vnPayConfig } from "../../../../../lib/server/payments/vnpay.ts";
 import {
-  issueOnlineGoogleGrant, onlineGoogleEmail, onlineGoogleKey, ONLINE_GOOGLE_GRANT_COOKIE,
+  issueOnlineGoogleGrant, issueVNPayTripPlan, onlineGoogleEmail, onlineGoogleKey, ONLINE_GOOGLE_GRANT_COOKIE,
   ONLINE_GOOGLE_GRANT_PATH, ONLINE_GOOGLE_GRANT_SECONDS, ONLINE_GOOGLE_SESSION_COOKIE,
-  primaryVNPayCheckoutEnabled, readOnlineGoogleGrant,
+  primaryVNPayCheckoutEnabled, readOnlineGoogleGrant, readVNPayTripPlan,
 } from "../../../../../lib/server/payments/vnpay-google-session.ts";
 import { getSupabasePublicConfig } from "../../../../../lib/supabase/config.ts";
 import { customerReturn } from "../../../../../lib/supabase/customer-return.ts";
@@ -23,6 +26,14 @@ const needsGoogle = () => new HttpProblem({
 const unavailable = () => new HttpProblem({
   status: 503, code: "VNPAY_SESSION_UNAVAILABLE", detail: "Không thể mở phiên thanh toán VNPay lúc này.",
 });
+const invalidCart = () => new HttpProblem({
+  status: 400, code: "VNPAY_CART_INVALID", detail: "Giỏ vé VNPay không hợp lệ hoặc đã hết phiên. Vui lòng thử lại.",
+});
+const primaryCart = z.object({
+  tripIds: z.array(z.string().regex(/^TRP-[A-Z0-9-]{5,20}$/u)).min(1).max(5)
+    .refine((ids) => new Set(ids).size === ids.length),
+});
+const onlineCart = z.object({ tripPlan: z.string().min(1).max(32_812) });
 
 export async function POST(request: NextRequest) {
   try {
@@ -30,6 +41,7 @@ export async function POST(request: NextRequest) {
     const key = onlineGoogleKey();
     const secure = request.nextUrl.protocol === "https:";
     const next = request.nextUrl.searchParams.get("next");
+    const hasCart = next === null && request.headers.has("content-type");
     const cookie = { httpOnly: true, sameSite: "lax" as const, secure };
 
     if (!bookingBasePath && key && primaryVNPayCheckoutEnabled()) {
@@ -38,11 +50,18 @@ export async function POST(request: NextRequest) {
       const user = result?.data.user;
       const google = user?.app_metadata.provider === "google" || user?.identities?.some(({ provider }) => provider === "google");
       if (result?.error || !user || !google) throw needsGoogle();
+      let tripPlan: string | undefined;
+      if (hasCart) {
+        const parsed = primaryCart.safeParse(await readBoundedJson(request));
+        if (!parsed.success) throw invalidCart();
+        const trips = await readVNPayTrips(parsed.data.tripIds);
+        tripPlan = issueVNPayTripPlan(trips, user.id, key);
+      }
       const name = user.user_metadata.full_name ?? user.user_metadata.name;
       const grant = issueOnlineGoogleGrant({
         id: user.id, name: typeof name === "string" ? name : "Khách hàng", email: user.email ?? "",
       }, key);
-      const response = next === null ? NextResponse.json({ ok: true }, { headers: noCache })
+      const response = next === null ? NextResponse.json({ ok: true, tripPlan }, { headers: noCache })
         : new NextResponse(null, { status: 307, headers: { ...noCache, location: `${ONLINE_GOOGLE_GRANT_PATH}?${new URLSearchParams({ next: customerReturn(next) })}` } });
       response.cookies.set(ONLINE_GOOGLE_GRANT_COOKIE, grant, { ...cookie, path: ONLINE_GOOGLE_GRANT_PATH, maxAge: ONLINE_GOOGLE_GRANT_SECONDS });
       return response;
@@ -55,6 +74,14 @@ export async function POST(request: NextRequest) {
     const routeClient = createSupabaseRouteClient(request);
     const adminKey = process.env.KUMHOGO_VNPAY_AUTH_ADMIN_KEY;
     if (!config || !routeClient || !adminKey) throw unavailable();
+
+    let tripMapping: Record<string, string> | undefined;
+    if (hasCart) {
+      const parsed = onlineCart.safeParse(await readBoundedJson(request));
+      const trips = parsed.success ? readVNPayTripPlan(parsed.data.tripPlan, grant.id, key) : null;
+      if (!trips) throw invalidCart();
+      tripMapping = await prepareVNPayTrips(trips);
+    }
 
     const email = onlineGoogleEmail(grant.id);
     const current = await routeClient.client.auth.getUser();
@@ -70,7 +97,7 @@ export async function POST(request: NextRequest) {
       user = signedIn.data.user;
     }
 
-    const response = next === null ? NextResponse.json({ ok: true }, { headers: noCache })
+    const response = next === null ? NextResponse.json({ ok: true, tripMapping }, { headers: noCache })
       : new NextResponse(null, { status: 303, headers: { ...noCache, location: BOOKING_DEMO_PATH + customerReturn(next) } });
     response.cookies.set(ONLINE_GOOGLE_GRANT_COOKIE, "", { ...cookie, path: ONLINE_GOOGLE_GRANT_PATH, maxAge: 0 });
     response.cookies.set(ONLINE_GOOGLE_SESSION_COOKIE, user.id, { ...cookie, path: BOOKING_DEMO_PATH, maxAge: DEFAULT_COOKIE_OPTIONS.maxAge });
