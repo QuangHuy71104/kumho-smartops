@@ -6,14 +6,14 @@ import styles from "../public.module.css";
 import page from "../secondary.module.css";
 
 export function generateMetadata() {
-  return localizedMetadata({ title: "Thanh toán thử", robots: { index: false, follow: false } });
+  return localizedMetadata({ title: "Chuyển khoản ngân hàng bằng QR", robots: { index: false, follow: false } });
 }
 
 export default async function DemoPaymentPage() {
   if (!demoPaymentsEnabled()) notFound();
   const t = await publicTranslator();
   return <>
-    <section className={page.masthead}><div className={`${styles.frame} ${page.mastheadInner}`}><h1>{t("Thanh toán thử")}</h1></div></section>
-    <div className={`${styles.frame} ${page.shell} ${page.boardingList}`}><DemoPaymentPhone /></div>
+    <section className={page.masthead}><div className={`${styles.frame} ${page.mastheadInner}`}><h1>{t("Chuyển khoản ngân hàng bằng QR")}</h1></div></section>
+    <div className={`${styles.frame} ${page.shell} ${page.transferShell}`}><DemoPaymentPhone /></div>
   </>;
 }

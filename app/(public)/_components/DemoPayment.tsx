@@ -71,9 +71,11 @@ export function DemoPaymentQr({ orderId }: { orderId: string }) {
   }
 
   return <div className={page.demoPayment}>
+    <h3>{t("Chuyển khoản ngân hàng bằng QR")}</h3>
     <p>{t("Thanh toán thử. Không thu tiền thật.")}</p>
-    {path ? <>
+    {path && payment ? <>
       <canvas ref={canvas} width={270} height={270} role="img" aria-label={t("Mã QR thanh toán thử")} />
+      <p><strong>{formatDemoPrice(Number(payment.amount))}</strong> · {t("Mã đơn")} <strong>{payment.orderId}</strong></p>
       <p>{t("Quét bằng camera điện thoại. Mã có hiệu lực {minutes} phút.", { minutes: DEMO_PAYMENT_MINUTES })}</p>
       <a className={styles.secondary} href={path} target="_blank" rel="noreferrer">{t("Mở trên thiết bị này")}</a>
     </> : <button type="button" disabled={busy} className={styles.primary} onClick={() => void start()}>{t("Mở mã QR thanh toán thử")}</button>}
@@ -138,16 +140,27 @@ export function DemoPaymentPhone() {
     }
   }
 
-  return <section className={page.panel} aria-busy={busy}>
-    <h2>{t("Thanh toán thử. Không thu tiền thật.")}</h2>
+  return <section className={page.panel} aria-labelledby="transfer-heading" aria-busy={busy}>
+    <div className={page.transferHeader}>
+      <h2 id="transfer-heading">{t(payment?.status === "paid" ? "Biên nhận chuyển khoản thử" : "Xác nhận chuyển khoản")}</h2>
+      <p>{t("Thanh toán thử. Không thu tiền thật.")}</p>
+    </div>
     {payment ? <>
-      <p>{t("Mã đơn")} <strong>{payment.orderId}</strong></p>
-      <p>{t("Số tiền thử")} <strong>{formatDemoPrice(Number(payment.amount))}</strong></p>
-      <p role="status">{t(statusMessages[payment.status])}</p>
-      {payment.status === "pending" ? <div className={page.filterActions}>
-        <button type="button" className={styles.primary} disabled={busy} onClick={() => void finish("paid")}>{t("Thử thành công")}</button>
-        <button type="button" className={styles.secondary} disabled={busy} onClick={() => void finish("failed")}>{t("Thử thất bại")}</button>
-      </div> : <p>{t("Quay lại thiết bị đặt vé để xem trạng thái đơn.")}</p>}
+      <dl className={page.transferDetails}>
+        <div className={page.transferAmount}><dt>{t("Số tiền thử")}</dt><dd>{formatDemoPrice(Number(payment.amount))}</dd></div>
+        <div><dt>{t("Tài khoản nhận")}</dt><dd>{t("Tài khoản mẫu KumhoGo")}</dd></div>
+        <div><dt>{t("Nội dung chuyển khoản")}</dt><dd>{payment.orderId}</dd></div>
+      </dl>
+      <p className={page.transferStatus} data-paid={payment.status === "paid" || undefined} role="status">
+        {t(statusMessages[payment.status])}
+      </p>
+      {payment.status === "pending" ? <>
+        <button type="button" className={styles.primary} disabled={busy} onClick={() => void finish("paid")}>{t("Xác nhận chuyển khoản thử")}</button>
+        <details className={page.transferOptions} key={payment.code}>
+          <summary>{t("Tùy chọn kiểm thử")}</summary>
+          <button type="button" className={styles.secondary} disabled={busy} onClick={() => void finish("failed")}>{t("Thử thất bại")}</button>
+        </details>
+      </> : <p>{t("Quay lại thiết bị đặt vé để xem trạng thái đơn.")}</p>}
     </> : busy ? <p role="status">{t("Đang tải…")}</p> : null}
     {error ? <p role="alert">{t(error)}</p> : null}
   </section>;
