@@ -305,8 +305,7 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
                 {qrEnabled ? <option value="Ví điện tử">{t("Quét QR qua OnePay")}</option> : null}
                 <option value="Tiền mặt">{t("Tiền mặt tại quầy")}</option>
               </select></label>
-              {vnPayCheckout ? <p>{t("VNPay không thu tiền thật trong luồng này.")}</p>
-                : !demoPayments && !qrEnabled ? <p>{t("Thanh toán QR đang chưa khả dụng. Bạn có thể trả tiền mặt tại quầy.")}</p> : null}
+              {!vnPayCheckout && !demoPayments && !qrEnabled ? <p>{t("Thanh toán QR đang chưa khả dụng. Bạn có thể trả tiền mặt tại quầy.")}</p> : null}
               <button className={styles.action} type="submit" disabled={submitting}>{submitting ? t("Đang giữ ghế…") : t("Xác nhận đặt vé")}</button>
               <p>{t("Đơn mới ở trạng thái chờ thanh toán.")}</p>
             </form> : canBook ? <Link className={styles.outline} href={customerLoginHref("/gio-ve")}>
