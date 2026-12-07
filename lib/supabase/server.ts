@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 import { bookingBasePath } from "../booking-demo-path.ts";
 import { getWorkspacePool } from "../server/db/workspace-pool.ts";
+import { isOnlineGoogleEmail, ONLINE_GOOGLE_SESSION_COOKIE } from "../server/payments/vnpay-google-session.ts";
 import { ApplicationError } from "../../modules/shared/application/errors.ts";
 import { getSupabasePublicConfig } from "./config.ts";
 
@@ -55,10 +56,13 @@ export const getCurrentAppUser = cache(async (): Promise<AppUser | null> => {
   if (error || !data.user) return null;
 
   const metadata = data.user.user_metadata ?? {};
+  const onlineGoogle = !!bookingBasePath && isOnlineGoogleEmail(data.user.email);
+  if (onlineGoogle && (await cookies()).get(ONLINE_GOOGLE_SESSION_COOKIE)?.value !== data.user.id) return null;
   const fullName = data.user.is_anonymous && metadata.full_name === "Khách dùng thử" ? "Khách hàng" : metadata.full_name;
+  const email = onlineGoogle ? metadata.contact_email : data.user.email;
   return {
     id: data.user.id,
-    email: data.user.email ?? "",
+    email: typeof email === "string" ? email : "",
     displayName: typeof fullName === "string"
       ? fullName
       : typeof metadata.name === "string" ? metadata.name : data.user.email?.split("@")[0] ?? "Khách hàng",

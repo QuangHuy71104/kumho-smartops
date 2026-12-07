@@ -50,6 +50,12 @@ Triển khai backend thử dưới dạng Vercel Preview với `NEXT_PUBLIC_KUMH
 
 Chọn **Thanh toán qua VNPay** trên đơn thử khi kết nối đã được kích hoạt. Website chỉ xác nhận đơn khi kết quả đã được kiểm tra chữ ký, mã giao dịch, số tiền và thời hạn giữ chỗ. [Tài liệu cổng thanh toán VNPay](https://sandbox.vnpaytest.vn/apis/docs/thanh-toan-pay/pay.html)
 
+### VNPay trong giỏ vé sau khi đăng nhập Google
+
+Khách có thể chọn **Thanh toán qua VNPay** ngay ở giỏ vé chính. KumhoGo xác thực phiên Google hiện tại rồi tạo đơn trong cơ sở dữ liệu Sandbox. Mục **Vé thanh toán VNPay** trong menu tài khoản đưa khách về các vé đã đặt bằng cùng tài khoản Google.
+
+Cấu hình `KUMHOGO_VNPAY_SESSION_KEY` bằng cùng một khóa 32 byte mã hóa hex trong Vercel Production của trang chính và Vercel Preview của backend thử. Cấu hình thêm `KUMHOGO_VNPAY_AUTH_ADMIN_KEY` từ project Supabase thử ở Preview. Hai khóa dùng chế độ Sensitive. Backend tạo tài khoản thử theo định danh Google đã xác thực và lưu phiên dưới `/dat-ve-online`.
+
 ## Hủy vé và ghi nhận hoàn tiền
 
 Khách có thể tự hủy vé của từng chuyến trong lịch sử mua vé. Hạn hủy là 2 giờ trước giờ khởi hành đối với vé chưa thanh toán và 24 giờ đối với vé đã thanh toán. Khi hủy thành công, tất cả chỗ trên vé của chuyến đó được mở bán lại.

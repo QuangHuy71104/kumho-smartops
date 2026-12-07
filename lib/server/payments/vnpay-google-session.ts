@@ -1,0 +1,56 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { BOOKING_DEMO_PATH, VNPAY_SESSION_PATH, bookingBasePath } from "../../booking-demo-path.ts";
+
+const accountSuffix = "@google-kumhogo.example.com";
+const version = "kumhogo:vnpay:google:v1";
+const userId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iu;
+export const ONLINE_GOOGLE_GRANT_SECONDS = 90;
+export const ONLINE_GOOGLE_GRANT_COOKIE = "kumhogo_vnpay_google_grant";
+export const ONLINE_GOOGLE_GRANT_PATH = BOOKING_DEMO_PATH + VNPAY_SESSION_PATH;
+export const ONLINE_GOOGLE_SESSION_COOKIE = "kumhogo_vnpay_google_session";
+
+export function onlineGoogleKey(env = process.env) {
+  const key = env.KUMHOGO_VNPAY_SESSION_KEY;
+  return key && /^[a-f0-9]{64}$/iu.test(key) ? key : null;
+}
+
+export function primaryVNPayCheckoutEnabled(env = process.env) {
+  return !bookingBasePath && env.VERCEL_ENV === "production" && !!onlineGoogleKey(env);
+}
+
+export function onlineGoogleEmail(primaryUserId: string) {
+  return primaryUserId.toLowerCase() + accountSuffix;
+}
+
+export function isOnlineGoogleEmail(email: string | undefined) {
+  return !!email?.endsWith(accountSuffix) && userId.test(email.slice(0, -accountSuffix.length));
+}
+
+type Identity = { id: string; name: string; email: string };
+
+function signature(encoded: string, key: string) {
+  return createHmac("sha256", Buffer.from(key, "hex")).update(version).update(".").update(encoded).digest("base64url");
+}
+
+export function issueOnlineGoogleGrant(identity: Identity, key: string, now = Date.now()) {
+  const payload = { ...identity, name: identity.name.slice(0, 100), email: identity.email.slice(0, 254), exp: now + ONLINE_GOOGLE_GRANT_SECONDS * 1000 };
+  const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  return `${encoded}.${signature(encoded, key)}`;
+}
+
+export function readOnlineGoogleGrant(token: string | undefined, key: string, now = Date.now()): Identity | null {
+  const match = /^([A-Za-z0-9_-]{1,2048})\.([A-Za-z0-9_-]{43})$/u.exec(token ?? "");
+  if (!match) return null;
+  const [, encoded, supplied] = match;
+  if (!timingSafeEqual(Buffer.from(supplied), Buffer.from(signature(encoded, key)))) return null;
+  try {
+    const value = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
+    if (!value || typeof value.id !== "string" || !userId.test(value.id) ||
+        typeof value.name !== "string" || value.name.length > 100 ||
+        typeof value.email !== "string" || value.email.length > 254 ||
+        !Number.isSafeInteger(value.exp) || value.exp <= now || value.exp > now + ONLINE_GOOGLE_GRANT_SECONDS * 1000) return null;
+    return { id: value.id, name: value.name, email: value.email };
+  } catch {
+    return null;
+  }
+}

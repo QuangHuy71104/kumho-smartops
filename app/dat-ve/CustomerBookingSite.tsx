@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { kumhoSamco } from "../../content/kumho-samco";
 import type { AppUser } from "../../lib/supabase/server.ts";
 import { customerLoginHref } from "../../lib/supabase/customer-return.ts";
-import { bookingPath } from "../../lib/booking-demo-path";
+import { BOOKING_DEMO_PATH, VNPAY_SESSION_PATH, bookingPath } from "../../lib/booking-demo-path";
 import { normalizeBookingPhone } from "../../lib/customer-orders";
 import { addOperatingDays } from "../_lib/operating-time";
 import { BOOKING_CUTOFF_MINUTES, BOOKING_CUTOFF_MS, tripDepartureAt, tripSaleState } from "../_lib/ticket-sale";
@@ -89,7 +89,7 @@ function BookingGuide() {
   </section>;
 }
 
-export default function CustomerBookingSite({ user, authConfigured, catalog, catalogState, search, today, serverTime, cartPage = false, qrEnabled = false, demoPayments = false }: {
+export default function CustomerBookingSite({ user, authConfigured, catalog, catalogState, search, today, serverTime, cartPage = false, qrEnabled = false, demoPayments = false, vnPayCheckout = false }: {
   user: AppUser | null;
   authConfigured: boolean;
   catalog: BookingCatalog;
@@ -100,6 +100,7 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
   cartPage?: boolean;
   qrEnabled?: boolean;
   demoPayments?: boolean;
+  vnPayCheckout?: boolean;
 }) {
   const language = usePublicLanguage();
   const t = translator(language);
@@ -242,15 +243,28 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
     setSubmitting(true);
     setCheckoutError("");
     try {
-      const response = await fetch(bookingPath("/api/customer/orders"), {
+      const useVNPay = vnPayCheckout && fields.get("paymentMethod") === "vnpay";
+      if (useVNPay) {
+        for (const path of [VNPAY_SESSION_PATH, BOOKING_DEMO_PATH + VNPAY_SESSION_PATH]) {
+          const session = await fetch(path, { method: "POST" });
+          if (!session.ok) {
+            const problem = await session.json().catch(() => null) as { detail?: string } | null;
+            throw new Error(problem?.detail ?? "Không thể mở phiên thanh toán VNPay lúc này.");
+          }
+        }
+      }
+      const endpoint = useVNPay ? BOOKING_DEMO_PATH + "/api/customer/orders" : bookingPath("/api/customer/orders");
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ customerName, customerPhone, paymentMethod: fields.get("paymentMethod"), items: cart }),
+        body: JSON.stringify({ customerName, customerPhone, paymentMethod: useVNPay ? "Ví điện tử" : fields.get("paymentMethod"), items: cart }),
       });
       const payload = await response.json().catch(() => null) as { order?: { id: string }; detail?: string } | null;
       if (!response.ok || !payload?.order) throw new Error(payload?.detail ?? "Không thể giữ chỗ lúc này.");
       updateCart((current) => current.filter((item) => !cart.some((sent) => sent.tripId === item.tripId && sent.seats.join(",") === item.seats.join(","))));
-      router.push(`/thanh-toan?don=${encodeURIComponent(payload.order.id)}`);
+      const payment = `/thanh-toan?don=${encodeURIComponent(payload.order.id)}`;
+      if (useVNPay) window.location.assign(BOOKING_DEMO_PATH + payment);
+      else router.push(payment);
     } catch (error) {
       setCheckoutError(error instanceof Error ? error.message : "Không thể đặt vé lúc này.");
       setSubmitting(false);
@@ -287,10 +301,12 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
               <label>{t("Số điện thoại")}<input type="tel" name="customerPhone" autoComplete="tel" required maxLength={32} /></label>
               <label>{t("Phương thức thanh toán")}<select name="paymentMethod" defaultValue={qrEnabled || demoPayments ? "Ví điện tử" : "Tiền mặt"}>
                 {demoPayments ? <option value="Ví điện tử">{t("Thanh toán trực tuyến")}</option> : null}
+                {vnPayCheckout ? <option value="vnpay">{t("Thanh toán qua VNPay")}</option> : null}
                 {qrEnabled ? <option value="Ví điện tử">{t("Quét QR qua OnePay")}</option> : null}
                 <option value="Tiền mặt">{t("Tiền mặt tại quầy")}</option>
               </select></label>
-              {!demoPayments && !qrEnabled ? <p>{t("Thanh toán QR đang chưa khả dụng. Bạn có thể trả tiền mặt tại quầy.")}</p> : null}
+              {vnPayCheckout ? <p>{t("VNPay không thu tiền thật trong luồng này.")}</p>
+                : !demoPayments && !qrEnabled ? <p>{t("Thanh toán QR đang chưa khả dụng. Bạn có thể trả tiền mặt tại quầy.")}</p> : null}
               <button className={styles.action} type="submit" disabled={submitting}>{submitting ? t("Đang giữ ghế…") : t("Xác nhận đặt vé")}</button>
               <p>{t("Đơn mới ở trạng thái chờ thanh toán.")}</p>
             </form> : canBook ? <Link className={styles.outline} href={customerLoginHref("/gio-ve")}>

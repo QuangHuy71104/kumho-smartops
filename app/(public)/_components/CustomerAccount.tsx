@@ -1,6 +1,6 @@
 "use client";
 
-import { bookingPath } from "../../../lib/booking-demo-path";
+import { VNPAY_SESSION_PATH, bookingPath } from "../../../lib/booking-demo-path";
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
@@ -9,7 +9,9 @@ import { usePublicLanguage } from "./PublicPreferences";
 import ProfileAvatar from "./ProfileAvatar";
 import styles from "../public.module.css";
 
-export default function CustomerAccount({ name, email, avatarUrl }: { name: string; email: string; avatarUrl?: string | null }) {
+export default function CustomerAccount({ name, email, avatarUrl, vnPayCheckout = false }: {
+  name: string; email: string; avatarUrl?: string | null; vnPayCheckout?: boolean;
+}) {
   const menu = useRef<HTMLDetailsElement>(null);
   const button = useRef<HTMLElement>(null);
   const t = translator(usePublicLanguage());
@@ -51,6 +53,9 @@ export default function CustomerAccount({ name, email, avatarUrl }: { name: stri
         <li><Link href="/lich-su-mua-ve" onClick={close}><span aria-hidden="true">◷</span>{t("Lịch sử mua vé")}</Link></li>
         <li><Link href="/hoa-don" onClick={close}><span aria-hidden="true">▤</span>{t("Hóa đơn")}</Link></li>
       </ul>
+      {vnPayCheckout ? <form action={`${VNPAY_SESSION_PATH}?next=/ve-cua-toi`} method="post">
+        <button type="submit"><span aria-hidden="true">▧</span>{t("Vé thanh toán VNPay")}</button>
+      </form> : null}
       <form action={bookingPath("/auth/customer/signout")} method="post">
         <button type="submit"><span aria-hidden="true">↪</span>{t("Đăng xuất")}</button>
       </form>
