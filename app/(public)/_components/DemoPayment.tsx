@@ -66,7 +66,10 @@ export function DemoPaymentQr({ orderId }: { orderId: string }) {
   async function start() {
     setBusy(true);
     setError("");
-    try { setPayment(await requestDemoPayment({ action: "start", orderId })); }
+    try {
+      setPayment(await requestDemoPayment({ action: "start", orderId }));
+      router.refresh();
+    }
     catch (failure) { setError(failure instanceof Error ? failure.message : "Không thể mở phiên thanh toán thử."); }
     finally { setBusy(false); }
   }

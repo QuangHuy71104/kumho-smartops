@@ -4,6 +4,7 @@ import { ORDER_CODE } from "../../../lib/customer-orders";
 import { demoPaymentsEnabled } from "../../../lib/demo-payments";
 import { readCustomerOrders } from "../../../lib/server/db/customer-orders";
 import { onePayConfig } from "../../../lib/server/payments/onepay";
+import { vnPayConfig } from "../../../lib/server/payments/vnpay";
 import { customerLoginHref } from "../../../lib/supabase/customer-return";
 import { getCurrentAppUser } from "../../../lib/supabase/server";
 import { formatDemoPrice, formatTravelDate } from "../../ve-xe/_lib/ticket-data";
@@ -32,8 +33,10 @@ export default async function PaymentPage({ searchParams }: { searchParams: Prom
   const eligible = !!order && Number(order.balance) > 0
     && order.items.every((item) => item.status !== "Đã giữ chỗ" || item.paymentStatus === "Chưa thanh toán");
   const qrEnabled = !demo && !!onePayConfig() && eligible;
+  const vnPayEnabled = eligible && !!vnPayConfig();
   const cash = order?.payment_method === "Tiền mặt";
   const onlinePending = order?.online_status === "pending";
+  const vnPayPending = onlinePending && order?.online_mode === "vnpay_sandbox";
   const review = order?.online_status === "review";
 
   return <>
@@ -51,7 +54,8 @@ export default async function PaymentPage({ searchParams }: { searchParams: Prom
           {review ? <p>{t("Cần kiểm tra giao dịch với bộ phận hỗ trợ. Vui lòng giữ mã đơn.")}</p>
             : order.status === "Đã xác nhận" ? <p>{t("Thanh toán đã được xác nhận. Hãy giữ mã đơn để nhận vé.")}</p>
               : order.status === "Đã hủy" ? <p>{t("Đơn vé đã hủy. Liên hệ hỗ trợ nếu bạn đã thanh toán.")}</p>
-                : onlinePending ? <p>{t(demo ? "Chờ kết quả thanh toán thử." : "Hệ thống đang chờ kết quả từ OnePay. Nếu đã trả tiền, hãy cập nhật trạng thái trước khi thử lại.")}</p>
+                : onlinePending ? <p>{t(vnPayPending ? "Hệ thống đang chờ xác nhận từ VNPay Sandbox."
+                  : demo ? "Chờ kết quả thanh toán thử." : "Hệ thống đang chờ kết quả từ OnePay. Nếu đã trả tiền, hãy cập nhật trạng thái trước khi thử lại.")}</p>
                   : order.expired ? <p>{t("Thời hạn thanh toán đã qua. Liên hệ hỗ trợ nếu bạn cần kiểm tra đơn.")}</p>
                     : <>
                       <p>{t("Số tiền còn phải trả")} <strong>{formatDemoPrice(Number(order.balance))}</strong></p>
@@ -71,8 +75,14 @@ export default async function PaymentPage({ searchParams }: { searchParams: Prom
                       </> : null}
                     </>}
           {order.status === "Chờ thanh toán" && !review ? <>
-            {demo && eligible && !order.expired ? <DemoPaymentQr orderId={order.id} /> : null}
-            <OrderPaymentActions orderId={order.id} qrEnabled={qrEnabled} onlinePending={onlinePending} cash={cash} expired={order.expired} />
+            {demo && eligible && !order.expired && !onlinePending ? <div className={page.demoPayment}>
+              <h3>VNPay Sandbox</h3>
+              <p>{t(vnPayEnabled ? "Mở cổng VNPay để thanh toán thử. Giao dịch không thu tiền thật."
+                : "Cần kết nối tài khoản VNPay Sandbox để sử dụng phương thức này.")}</p>
+            </div> : null}
+            <OrderPaymentActions orderId={order.id} qrEnabled={qrEnabled} vnPayEnabled={vnPayEnabled} vnPayPending={vnPayPending}
+              onlinePending={onlinePending} cash={cash} expired={order.expired} />
+            {demo && eligible && !order.expired && !vnPayPending ? <DemoPaymentQr orderId={order.id} /> : null}
           </> : null}
           {order.status === "Đã xác nhận" ? <Link className={styles.primary} href="/ve-cua-toi">{t("Mở vé lên xe")}</Link> : null}
           <Link className={page.textLink} href="/lien-he#request-heading">{t("Liên hệ hỗ trợ") + " →"}</Link>

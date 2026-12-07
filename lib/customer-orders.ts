@@ -66,6 +66,7 @@ export type CustomerOrder = {
   serverTime: number;
   expired: boolean;
   online_status?: "pending" | "failed" | "paid" | "review" | null;
+  online_mode?: "live" | "sandbox" | "demo" | "vnpay_sandbox" | null;
   contact?: { name: string; phone: string; email: string };
   items: CustomerTicket[];
 };

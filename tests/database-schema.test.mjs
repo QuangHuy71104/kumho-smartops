@@ -57,6 +57,7 @@ const expectedMigrations = [
   "0015_passenger_ticket_refunds.sql",
   "0016_passenger_boarding_passes.sql",
   "0017_passenger_demo_payments.sql",
+  "0018_passenger_vnpay_sandbox.sql",
 ];
 
 async function readMigration(name) {

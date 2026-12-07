@@ -1,4 +1,9 @@
 export const english: Record<string, string> = {
+  "Thanh toán qua VNPay Sandbox": "Pay with VNPay Sandbox",
+  "Kiểm tra giao dịch VNPay": "Check VNPay transaction",
+  "Hệ thống đang chờ xác nhận từ VNPay Sandbox.": "Waiting for confirmation from VNPay Sandbox.",
+  "Mở cổng VNPay để thanh toán thử. Giao dịch không thu tiền thật.": "Open VNPay to test checkout. No real money is charged.",
+  "Cần kết nối tài khoản VNPay Sandbox để sử dụng phương thức này.": "Connect a VNPay Sandbox account to use this payment method.",
   "Đặt vé thử": "Try booking",
   "Thử chọn ghế và quét QR, không thu tiền thật.": "Try choosing a seat and scanning a QR code. No real money is charged.",
   "Về đặt vé chính": "Back to regular booking",

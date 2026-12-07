@@ -9,9 +9,13 @@ import { usePublicLanguage } from "./PublicPreferences";
 import styles from "../public.module.css";
 import page from "../secondary.module.css";
 
-export default function OrderPaymentActions({ orderId, qrEnabled, onlinePending, cash, expired }: {
+type PaymentIntent = "qr" | "cash" | "refresh" | "vnpay" | "vnpay-refresh";
+
+export default function OrderPaymentActions({ orderId, qrEnabled, vnPayEnabled, vnPayPending, onlinePending, cash, expired }: {
   orderId: string;
   qrEnabled: boolean;
+  vnPayEnabled: boolean;
+  vnPayPending: boolean;
   onlinePending: boolean;
   cash: boolean;
   expired: boolean;
@@ -30,7 +34,7 @@ export default function OrderPaymentActions({ orderId, qrEnabled, onlinePending,
     return () => window.clearInterval(timer);
   }, [onlinePending, router]);
 
-  async function act(intent: "qr" | "cash" | "refresh") {
+  async function act(intent: PaymentIntent) {
     setRunning(true);
     setFeedback(null);
     try {
@@ -45,7 +49,7 @@ export default function OrderPaymentActions({ orderId, qrEnabled, onlinePending,
         window.location.assign(result.url);
         return;
       }
-      if (intent === "refresh") setFeedback({ text: "Đã yêu cầu kiểm tra giao dịch." });
+      if (intent === "refresh" || intent === "vnpay-refresh") setFeedback({ text: "Đã yêu cầu kiểm tra giao dịch." });
       router.refresh();
     } catch (error) {
       setFeedback({ text: error instanceof Error ? error.message : "Không thể xử lý thanh toán lúc này.", error: true });
@@ -57,8 +61,10 @@ export default function OrderPaymentActions({ orderId, qrEnabled, onlinePending,
   return <>
     <div className={page.filterActions} aria-busy={running}>
       {onlinePending && qrEnabled ? <button type="button" className={styles.primary} disabled={running} onClick={() => void act("refresh")}>{t("Kiểm tra giao dịch")}</button> : null}
+      {vnPayPending && vnPayEnabled ? <button type="button" className={styles.primary} disabled={running} onClick={() => void act("vnpay-refresh")}>{t("Kiểm tra giao dịch VNPay")}</button> : null}
       {!onlinePending && !expired ? <>
         {qrEnabled ? <button type="button" className={styles.primary} disabled={running} onClick={() => void act("qr")}>{t("Mở mã QR thanh toán")}</button> : null}
+        {vnPayEnabled ? <button type="button" className={styles.primary} disabled={running} onClick={() => void act("vnpay")}>{t("Thanh toán qua VNPay Sandbox")}</button> : null}
         {!cash ? <button type="button" className={styles.secondary} disabled={running} onClick={() => void act("cash")}>{t("Chọn trả tiền mặt")}</button> : null}
       </> : null}
       <button type="button" className={styles.secondary} disabled={running} onClick={() => router.refresh()}>{t("Cập nhật trạng thái")}</button>

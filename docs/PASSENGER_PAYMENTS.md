@@ -36,6 +36,20 @@ Khách đặt chỗ và mở mã QR thanh toán, rồi quét bằng điện tho�
 
 Triển khai backend thử dưới dạng Vercel Preview với `NEXT_PUBLIC_KUMHOGO_MOUNT_DEMO=1` lúc build và chạy, cùng `KUMHOGO_DEMO_PROJECT_REF`, `DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL` và `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` của project thử. Gán `kumhogo-dung-thu-runtime.vercel.app` cho deployment này. Trang chính rewrite `/dung-thu` đến deployment đó.
 
+### Kích hoạt VNPay Sandbox
+
+1. Đăng ký tại [cổng thử nghiệm VNPay](https://pay.vnpaytest.vn/dev-registration). VNPay gửi mã kết nối qua email đăng ký.
+2. Trong **Settings → Environment Variables** của project Vercel **kumhogo-payment-demo**, thêm `VNPAY_TMN_CODE` và `VNPAY_HASH_SECRET` vào môi trường **Preview**. Đặt Hash Secret ở chế độ Sensitive. `VNPAY_ORIGIN` mặc định là `https://kumho-smartops.vercel.app`.
+3. Áp dụng migration `0018_passenger_vnpay_sandbox.sql` vào cơ sở dữ liệu thử. Triển khai lại bản Preview có `NEXT_PUBLIC_KUMHOGO_MOUNT_DEMO=1` và trỏ alias backend thử đến bản đó.
+4. Khai báo hai URL sau cho VNPay. IPN xác nhận trạng thái qua máy chủ. Trang Return chuyển khách về đơn thử để xem trạng thái. Khi IPN đến chậm, khách có thể bấm **Kiểm tra giao dịch VNPay** để đối chiếu qua QueryDr.
+
+| URL | Giá trị |
+| --- | --- |
+| Return | `https://kumho-smartops.vercel.app/dung-thu/api/customer/payments/vnpay/return` |
+| IPN | `https://kumho-smartops.vercel.app/dung-thu/api/customer/payments/vnpay/ipn` |
+
+Chọn **Thanh toán qua VNPay Sandbox** trên đơn thử khi kết nối đã được kích hoạt. Website chỉ xác nhận đơn khi kết quả đã được kiểm tra chữ ký, mã giao dịch, số tiền và thời hạn giữ chỗ. [Tài liệu cổng thanh toán VNPay](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html)
+
 ## Hủy vé và ghi nhận hoàn tiền
 
 Khách có thể tự hủy vé của từng chuyến trong lịch sử mua vé. Hạn hủy là 2 giờ trước giờ khởi hành đối với vé chưa thanh toán và 24 giờ đối với vé đã thanh toán. Khi hủy thành công, tất cả chỗ trên vé của chuyến đó được mở bán lại.

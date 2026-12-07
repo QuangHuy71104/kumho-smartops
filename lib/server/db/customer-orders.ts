@@ -19,9 +19,7 @@ export async function readCustomerOrders(
     : "";
   const { rows } = await getWorkspacePool().query<CustomerOrder>(
     `SELECT orders.id, orders.status, orders.payment_method, ${contact}
-            (SELECT CASE WHEN mode = 'demo' AND status = 'pending' AND expires_at <= statement_timestamp() THEN 'failed' ELSE status END
-              FROM public.passenger_order_payments WHERE order_id = orders.id
-              ORDER BY (status = 'review') DESC, created_at DESC LIMIT 1) AS online_status,
+            payment.status AS online_status, payment.mode AS online_mode,
             orders.created_at, orders.total_amount,
             (extract(epoch FROM statement_timestamp()) * 1000)::float8 AS "serverTime",
             coalesce(sum(items.line_total) FILTER (
@@ -46,12 +44,18 @@ export async function readCustomerOrders(
               'refundStatus', booking.refund_status, 'refundAmount', booking.refund_amount
             ) ORDER BY items.id) FILTER (WHERE items.id IS NOT NULL), '[]') AS items
        FROM public.passenger_booking_orders AS orders
+       LEFT JOIN LATERAL (
+         SELECT mode, CASE WHEN mode = 'demo' AND status = 'pending' AND expires_at <= statement_timestamp()
+           THEN 'failed' ELSE status END AS status
+         FROM public.passenger_order_payments WHERE order_id = orders.id
+         ORDER BY (passenger_order_payments.status = 'review') DESC, created_at DESC LIMIT 1
+       ) AS payment ON true
        LEFT JOIN public.passenger_booking_order_items AS items ON items.order_id = orders.id
        LEFT JOIN public.ticket_bookings AS booking ON booking.customer_order_id = orders.id AND booking.trip_id = items.trip_id
        LEFT JOIN public.ticket_trips AS trips ON trips.id = items.trip_id
        LEFT JOIN public.ticket_routes AS routes ON routes.id = trips.route_id AND routes.status = 'active'
       WHERE ${where}
-      GROUP BY orders.id
+      GROUP BY orders.id, payment.status, payment.mode
       ORDER BY orders.created_at DESC
       LIMIT 50`,
     byAccount ? [filter.userId, filter.code ?? null, OPERATING_TIME_ZONE] : [filter.code, filter.phone, OPERATING_TIME_ZONE],
