@@ -259,10 +259,11 @@ test("pilot workspace uses server identity, safe references and guarded mutation
 });
 
 test("pilot shell is honest and removes demo role gates from the pilot branch", async () => {
-  const [shell, navigation, styles] = await Promise.all([
+  const [shell, navigation, styles, account] = await Promise.all([
     read("app/_components/PortalShell.tsx"),
     read("app/_components/access/PilotNavigation.tsx"),
     read("app/_components/PortalShell.module.css"),
+    read("app/_components/ManagerAccountMenu.tsx"),
   ]);
 
   assert.match(shell, /process\.env\.KSOPS_MODE === "pilot"/);
@@ -270,7 +271,8 @@ test("pilot shell is honest and removes demo role gates from the pilot branch", 
   assert.match(shell, /\{children\}/);
   assert.doesNotMatch(shell, /DemoRoleSwitcher|DemoRouteBoundary/);
   assert.match(shell, /\/auth\/login\?returnTo=/);
-  assert.match(shell, /\/auth\/admin\/signout/);
+  assert.match(shell, /<ManagerAccountMenu\b/);
+  assert.match(account, /action="\/auth\/admin\/signout" method="post"/);
   assert.match(shell, /Dữ liệu đơn hàng đã đồng bộ/);
   assert.match(shell, /Dữ liệu hiển thị theo quyền truy cập/);
   assert.match(navigation, /isCargoPilot \? "Đã kết nối" : "Tác nghiệp"/);

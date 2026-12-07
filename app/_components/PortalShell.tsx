@@ -5,6 +5,7 @@ import { type PortalPath } from "../../lib/access-control";
 import { getCurrentAppUser } from "../../lib/supabase/server.ts";
 import DemoNavigation from "./access/DemoNavigation";
 import PilotNavigation from "./access/PilotNavigation";
+import ManagerAccountMenu from "./ManagerAccountMenu";
 import QuickSearch from "./QuickSearch";
 import styles from "./PortalShell.module.css";
 
@@ -84,10 +85,7 @@ export default async function PortalShell({
                 <a href={`/auth/login?returnTo=${encodeURIComponent(activePath)}`}>Kết nối Cargo</a>
               </nav>
             ) : null}
-            <div className={styles.operatorProfile}>
-              <span><strong>{appUser.displayName}</strong><small>Quản lý · KSOps</small></span>
-              <form action="/auth/admin/signout" method="post"><button type="submit" aria-label="Đăng xuất quản lý">ĐX</button></form>
-            </div>
+            <ManagerAccountMenu name={appUser.displayName} />
           </div>
         </header>
 
