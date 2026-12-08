@@ -1,53 +1,14 @@
 import Link from "next/link";
 import { tripSaleState } from "../../_lib/ticket-sale";
-import {
-  DEFAULT_TRAVEL_DATE,
-  formatDemoPrice,
-  formatTravelDate,
-  routeForTrip,
-  ticketTrips,
-} from "../../ve-xe/_lib/ticket-data";
+import { operatingDate } from "../../_lib/operating-time";
+import { formatTravelDate, type TicketRoute, type TicketTrip } from "../../ve-xe/_lib/ticket-data";
 import styles from "./DashboardOverview.module.css";
 
-const todayTrips = ticketTrips.filter((trip) => trip.date === DEFAULT_TRAVEL_DATE);
-const soldSeats = todayTrips.reduce((total, trip) => total + trip.reservedSeats.length, 0);
-const totalSeats = todayTrips.reduce((total, trip) => total + trip.capacity, 0);
-const occupancy = Math.round((soldSeats / totalSeats) * 100);
-const ticketRevenue = todayTrips.reduce(
-  (total, trip) => total + trip.reservedSeats.length * trip.price,
-  0,
-);
+type TicketCatalog = { routes: TicketRoute[]; trips: TicketTrip[] };
 
-const metrics = [
-  {
-    label: "Doanh thu hôm nay",
-    value: formatDemoPrice(ticketRevenue).replace("₫", "").trim(),
-    unit: "₫",
-    note: "+8,4% so với cùng kỳ",
-    tone: "brand",
-  },
-  {
-    label: "Vé đã bán",
-    value: String(soldSeats),
-    unit: `/${totalSeats} ghế`,
-    note: `${totalSeats - soldSeats} ghế còn trống`,
-    tone: "blue",
-  },
-  {
-    label: "Hệ số lấp đầy",
-    value: `${occupancy}%`,
-    unit: "",
-    note: "Mục tiêu ca 75%",
-    tone: "success",
-  },
-  {
-    label: "Chuyến mở bán",
-    value: String(todayTrips.length),
-    unit: "chuyến",
-    note: "1 chuyến sắp khởi hành",
-    tone: "warning",
-  },
-] as const;
+function openTripsToday(catalog: TicketCatalog | null, today: string, now = Date.now()) {
+  return catalog?.trips.filter((trip) => trip.date === today && tripSaleState(trip, now) === "open") ?? [];
+}
 
 const quickActions = [
   { label: "Bán vé mới", detail: "Tìm chuyến & chọn ghế", href: "/ve-xe", icon: "+" },
@@ -56,7 +17,16 @@ const quickActions = [
   { label: "Xem báo cáo", detail: "Doanh thu & hiệu suất", href: "/bao-cao", icon: "BC" },
 ] as const;
 
-function MetricCards() {
+function MetricCards({ trips }: { trips: TicketTrip[] }) {
+  const heldSeats = trips.reduce((total, trip) => total + trip.reservedSeats.length, 0);
+  const capacity = trips.reduce((total, trip) => total + trip.capacity, 0);
+  const occupancy = capacity ? Math.round(heldSeats / capacity * 100) : 0;
+  const metrics = [
+    { label: "Chuyến mở bán", value: trips.length, unit: "chuyến", tone: "brand" },
+    { label: "Ghế đã giữ", value: heldSeats, unit: "ghế", tone: "blue" },
+    { label: "Ghế còn trống", value: Math.max(0, capacity - heldSeats), unit: "ghế", tone: "success" },
+    { label: "Tỉ lệ lấp đầy", value: `${occupancy}%`, unit: "", tone: "warning" },
+  ];
   return (
     <section className={styles.metricGrid} aria-label="Chỉ số bán vé trong ngày">
       {metrics.map((metric) => (
@@ -69,20 +39,14 @@ function MetricCards() {
             <strong>{metric.value}</strong>
             {metric.unit ? <small>{metric.unit}</small> : null}
           </div>
-          <p>{metric.note}</p>
         </article>
       ))}
     </section>
   );
 }
 
-function upcomingTrips(now = Date.now()) {
-  return todayTrips.filter((trip) => tripSaleState(trip, now) === "open")
-    .sort((first, second) => first.departure.localeCompare(second.departure)).slice(0, 5);
-}
-
-function TodayTrips() {
-  const upcoming = upcomingTrips();
+function TodayTrips({ trips, routes, available }: { trips: TicketTrip[]; routes: TicketRoute[]; available: boolean }) {
+  const upcoming = trips.slice(0, 5);
   return (
     <section className={`${styles.panel} ${styles.tripsPanel}`} aria-labelledby="today-trips-title">
       <div className={styles.panelHeading}>
@@ -93,9 +57,9 @@ function TodayTrips() {
         <Link href="/ve-xe">Xem danh sách chuyến <span aria-hidden="true">→</span></Link>
       </div>
       <div className={styles.tripList}>
-        {upcoming.length === 0 && <p>Hôm nay đã hết chuyến mở bán.</p>}
+        {upcoming.length === 0 && <p role="status">{available ? "Hôm nay đã hết chuyến mở bán." : "Chưa tải được lịch chuyến."}</p>}
         {upcoming.map((trip, index) => {
-          const route = routeForTrip(trip);
+          const route = routes.find((item) => item.id === trip.routeId);
           const fill = Math.round((trip.reservedSeats.length / trip.capacity) * 100);
           return (
             <article className={styles.tripRow} key={trip.id}>
@@ -105,9 +69,9 @@ function TodayTrips() {
               </time>
               <div className={styles.tripRoute}>
                 <div>
-                  <strong>{route.origin}</strong>
+                  <strong>{route?.origin ?? trip.pickupPoint}</strong>
                   <span aria-hidden="true">→</span>
-                  <strong>{route.destination}</strong>
+                  <strong>{route?.destination ?? trip.dropoffPoint}</strong>
                 </div>
                 <small>{trip.id} · {trip.vehicle} · {trip.serviceClass}</small>
               </div>
@@ -213,23 +177,25 @@ export function ShiftOverview() {
   </div>;
 }
 
-export default function DashboardOverview() {
+export default function DashboardOverview({ catalog }: { catalog: TicketCatalog | null }) {
+  const today = operatingDate();
+  const trips = openTripsToday(catalog, today);
   return (
     <div className={styles.dashboard}>
       <section className={styles.welcome} aria-labelledby="shift-overview-title">
         <div>
           <span className={styles.live}><i aria-hidden="true" /> Đang trong ca</span>
           <h2 id="shift-overview-title">Tình hình trong ca</h2>
-          <p>{formatTravelDate(DEFAULT_TRAVEL_DATE)}</p>
+          <p>{formatTravelDate(today)}</p>
         </div>
         <div className={styles.welcomeActions}>
           <Link href="/quan-tri/trong-ca">Xem chi tiết trong ca</Link>
           <Link href="/ve-xe">+ Bán vé mới</Link>
         </div>
       </section>
-      <MetricCards />
+      {catalog && <MetricCards trips={trips} />}
       <div className={styles.primaryGrid}>
-        <TodayTrips />
+        <TodayTrips trips={trips} routes={catalog?.routes ?? []} available={catalog !== null} />
         <QuickActions />
       </div>
     </div>
