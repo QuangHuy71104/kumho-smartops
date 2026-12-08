@@ -33,7 +33,9 @@ const INITIAL_BOOKING_DETAILS: BookingDetails = {
   paymentMethod: "Chưa chọn",
 };
 
-type BookingWorkspace = { bookings: DemoBooking[]; routes: TicketRoute[]; trips: TicketTrip[]; onlineBookingsUnavailable?: boolean };
+type ManagerTrip = TicketTrip & { operationalSeats?: string[] };
+type HeldSeat = { code: string; trip: ManagerTrip; operational: boolean };
+type BookingWorkspace = { bookings: DemoBooking[]; routes: TicketRoute[]; trips: ManagerTrip[]; onlineBookingsUnavailable?: boolean };
 const EMPTY_WORKSPACE: BookingWorkspace = { bookings: [], routes: [], trips: [] };
 
 async function bookingRequest(method = "GET", data?: unknown) {
@@ -132,6 +134,7 @@ export default function TicketBookingClient() {
   const [pendingRefundsOnly, setPendingRefundsOnly] = useState(false);
   const [onlineOnly, setOnlineOnly] = useState(false);
   const [selectedBooking, setSelectedBooking] = useState<DemoBooking | null>(null);
+  const [selectedHold, setSelectedHold] = useState<HeldSeat | null>(null);
   const [editingBooking, setEditingBooking] = useState<DemoBooking | null>(null);
   const cashOrder = selectedBooking?.source !== "vnpay" && selectedBooking?.paymentMethod === "Tiền mặt" ? selectedBooking.customerOrderId : undefined;
   const cashDue = cashOrder ? visibleBookings
@@ -178,9 +181,9 @@ export default function TicketBookingClient() {
   useEffect(() => {
     const dialog = bookingDialogRef.current;
     if (!dialog) return;
-    if (selectedBooking && !dialog.open) dialog.showModal();
-    if (!selectedBooking && dialog.open) dialog.close();
-  }, [selectedBooking]);
+    if ((selectedBooking || selectedHold) && !dialog.open) dialog.showModal();
+    if (!selectedBooking && !selectedHold && dialog.open) dialog.close();
+  }, [selectedBooking, selectedHold]);
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -235,7 +238,20 @@ export default function TicketBookingClient() {
   function openBooking(booking: DemoBooking) {
     setError("");
     setEditingBooking(null);
+    setSelectedHold(null);
     setSelectedBooking(booking);
+  }
+
+  function openSeatHold(hold: HeldSeat) {
+    setSelectedBooking(null);
+    setEditingBooking(null);
+    setSelectedHold(hold);
+  }
+
+  function closeDetails() {
+    setSelectedBooking(null);
+    setEditingBooking(null);
+    setSelectedHold(null);
   }
 
   async function savePassenger(event: FormEvent<HTMLFormElement>) {
@@ -333,7 +349,10 @@ export default function TicketBookingClient() {
                 <div><span>{selectedTrip.id}</span><h2 id="seat-map-title">Sơ đồ {selectedNoun}</h2></div>
                 <strong>{selectedTrip.vehicle}</strong>
               </div>
-              <div className={styles.legend} aria-label="Chú giải sơ đồ"><span><i data-state="available" />Còn trống</span><span><i data-state="selected" />Đang chọn</span><span><i data-state="reserved" />Đã giữ</span></div>
+              <div className={styles.legend} aria-label="Chú giải sơ đồ">
+                <span><i data-state="available" />Còn trống</span><span><i data-state="selected" />Đang chọn</span>
+                <span><i data-state="reserved" />Đã giữ</span><span><i data-hold="operational" />Giữ vận hành</span>
+              </div>
               <SeatDeckPicker key={selectedTrip.id} layout={selectedLayout} seats={seats}>{(rows, columns, deck) => (
               <div className={styles.coach} data-layout={selectedLayout}>
                 <div className={styles.driver}><span aria-hidden="true">◉</span><small>Đầu xe</small></div>
@@ -345,28 +364,37 @@ export default function TicketBookingClient() {
                         const reservation = seat.reserved
                           ? bookingForSeat(mainBookings, selectedTrip.id, seat.code)
                           : null;
+                        const operational = seat.reserved && !reservation && selectedTrip.operationalSeats?.includes(seat.code) === true;
+                        const stateLabel = reservation ? `đã giữ bởi ${reservation.customerName}`
+                          : operational ? "giữ cho vận hành" : seat.reserved ? "đã giữ" : selected ? "đang chọn" : "còn trống";
                         const tooltipId = `seat-tip-${selectedTrip.id}-${seat.code}`;
                         return (
                           <div className={styles.seatCell} key={seat.code}>
                             <button
-                              aria-describedby={reservation ? tooltipId : undefined}
-                              aria-haspopup={reservation ? "dialog" : undefined}
-                              aria-label={`${selectedNoun} ${seat.code}: ${seat.reserved ? `đã giữ${reservation ? ` bởi ${reservation.customerName}` : ""}` : selected ? "đang chọn" : "còn trống"}`}
+                              aria-describedby={seat.reserved ? tooltipId : undefined}
+                              aria-haspopup={seat.reserved ? "dialog" : undefined}
+                              aria-label={`${selectedNoun} ${seat.code}: ${stateLabel}`}
                               aria-pressed={seat.reserved ? undefined : selected}
-                              disabled={seat.reserved && !reservation}
                               className={styles.seat}
                               data-state={seat.reserved ? "reserved" : selected ? "selected" : "available"}
-                              onClick={() => reservation ? openBooking(reservation) : toggleSeat(seat.code)}
+                              data-hold={operational ? "operational" : undefined}
+                              onClick={() => {
+                                if (reservation) openBooking(reservation);
+                                else if (seat.reserved) openSeatHold({ code: seat.code, trip: selectedTrip, operational });
+                                else toggleSeat(seat.code);
+                              }}
                               type="button"
                             >
                               {seat.code}
                             </button>
-                            {reservation ? (
+                            {seat.reserved ? (
                               <div className={styles.seatTooltip} id={tooltipId} role="tooltip">
-                                <span>Khách đã đặt</span>
-                                <strong>{reservation.customerName}</strong>
-                                <b>{reservation.customerPhone}</b>
-                                <small>{reservation.bookingChannel} · {paymentLabel(reservation)} · {paymentMethodLabel(reservation)}</small>
+                                <span>{reservation ? "Khách đã đặt" : operational ? "Giữ cho vận hành" : "Ghế đang giữ"}</span>
+                                {reservation ? <>
+                                  <strong>{reservation.customerName}</strong>
+                                  <b>{reservation.customerPhone}</b>
+                                  <small>{reservation.bookingChannel} · {paymentLabel(reservation)} · {paymentMethodLabel(reservation)}</small>
+                                </> : <small>Chưa có vé hành khách liên kết.</small>}
                                 <em>Bấm để xem đầy đủ</em>
                               </div>
                             ) : null}
@@ -506,7 +534,7 @@ export default function TicketBookingClient() {
       <dialog
         aria-labelledby="booking-detail-title"
         className={styles.bookingDialog}
-        onCancel={() => setSelectedBooking(null)}
+        onCancel={closeDetails}
         ref={bookingDialogRef}
       >
         {selectedBooking ? (
@@ -517,7 +545,7 @@ export default function TicketBookingClient() {
                 <h2 id="booking-detail-title">{selectedBooking.customerName}</h2>
                 <p>{selectedBooking.id}</p>
               </div>
-              <button aria-label="Đóng thông tin đặt vé" onClick={() => setSelectedBooking(null)} type="button">×</button>
+              <button aria-label="Đóng thông tin đặt vé" onClick={closeDetails} type="button">×</button>
             </div>
             <dl className={styles.bookingDetailGrid}>
               <div><dt>Số điện thoại</dt><dd>{selectedBooking.customerPhone}</dd></div>
@@ -574,8 +602,24 @@ export default function TicketBookingClient() {
                 && selectedBooking.onlineStatus !== "pending" && selectedBooking.onlineStatus !== "review"
                 ? <button disabled={!canRecordPayment || busy} onClick={() => updateBooking(selectedBooking.id, "record-payment", { cashAmount: cashDue })} type="button">{cashOrder ? "Xác nhận đã thu tiền mặt cả đơn" : "Ghi nhận đã thanh toán"}</button>
                 : null}
-              <button onClick={() => setSelectedBooking(null)} type="button">Đóng</button>
+              <button onClick={closeDetails} type="button">Đóng</button>
             </div>
+          </div>
+        ) : selectedHold ? (
+          <div className={styles.bookingDialogCard}>
+            <div className={styles.bookingDialogHeading}>
+              <div><h2 id="booking-detail-title">Ghế {selectedHold.code}</h2><p>{selectedHold.trip.id}</p></div>
+              <button aria-label="Đóng thông tin ghế" onClick={closeDetails} type="button">×</button>
+            </div>
+            <dl className={styles.bookingDetailGrid}>
+              <div><dt>Trạng thái</dt><dd>{selectedHold.operational ? "Giữ cho vận hành" : "Đang giữ chỗ"}</dd></div>
+              <div><dt>Khởi hành</dt><dd>{formatTravelDate(selectedHold.trip.date)} · {selectedHold.trip.departure}</dd></div>
+              <div className={styles.bookingDetailWide}><dt>Hành trình</dt><dd>{selectedRoute ? routeLabel(selectedRoute) : selectedHold.trip.routeId}</dd></div>
+              <div><dt>Điểm đón</dt><dd>{selectedHold.trip.pickupPoint}</dd></div>
+              <div><dt>Điểm trả</dt><dd>{selectedHold.trip.dropoffPoint}</dd></div>
+            </dl>
+            <p>Ghế này chưa có vé hành khách liên kết.</p>
+            <div className={styles.bookingDialogActions}><button onClick={closeDetails} type="button">Đóng</button></div>
           </div>
         ) : null}
       </dialog>

@@ -179,7 +179,7 @@ async function ensureDailyTicketTrips(queryable: Queryable) {
     ON CONFLICT DO NOTHING`, [OPERATING_TIME_ZONE, JSON.stringify(buildTicketTrips())]);
 }
 
-export async function readTicketCatalog(queryable: Queryable = getWorkspacePool()) {
+export async function readTicketCatalog(queryable: Queryable = getWorkspacePool(), includeOperationalSeats = false) {
   await ensureDailyTicketTrips(queryable);
   const [routeRows, tripRows, seatRows] = await Promise.all([
     rows(queryable, "SELECT * FROM public.ticket_routes WHERE status = 'active' ORDER BY id"),
@@ -188,26 +188,32 @@ export async function readTicketCatalog(queryable: Queryable = getWorkspacePool(
       WHERE status IN ('scheduled', 'boarding')
         AND service_date + departure_time > clock_timestamp() AT TIME ZONE $1
       ORDER BY service_date, departure_time, id`, [OPERATING_TIME_ZONE]),
-    rows(queryable, "SELECT trip_id, seat_code FROM public.trip_reserved_seats ORDER BY trip_id, seat_code"),
+    rows(queryable, "SELECT trip_id, seat_code, reservation_type FROM public.trip_reserved_seats ORDER BY trip_id, seat_code"),
   ]);
   return {
     routes: routeRows.map((row) => ({ id: row.id, origin: row.origin, destination: row.destination, duration: row.duration_label })),
-    trips: tripRows.filter((row) => routeRows.some((route) => route.id === row.route_id)).map((row) => ({
-      id: row.id,
-      routeId: row.route_id,
-      date: isoDate(row.service_date),
-      departure: timeLabel(row.departure_time),
-      departureAt: Number(row.departure_at),
-      arrival: timeLabel(row.arrival_time),
-      vehicle: row.vehicle_display,
-      seatLayout: seatLayout(row.seat_layout),
-      serviceClass: row.service_class,
-      pickupPoint: row.pickup_point,
-      dropoffPoint: row.dropoff_point,
-      capacity: Number(row.seat_capacity),
-      price: Number(row.ticket_price),
-      reservedSeats: seatRows.filter((seat) => seat.trip_id === row.id).map((seat) => seat.seat_code),
-    })),
+    trips: tripRows.filter((row) => routeRows.some((route) => route.id === row.route_id)).map((row) => {
+      const reservations = seatRows.filter((seat) => seat.trip_id === row.id);
+      return {
+        id: row.id,
+        routeId: row.route_id,
+        date: isoDate(row.service_date),
+        departure: timeLabel(row.departure_time),
+        departureAt: Number(row.departure_at),
+        arrival: timeLabel(row.arrival_time),
+        vehicle: row.vehicle_display,
+        seatLayout: seatLayout(row.seat_layout),
+        serviceClass: row.service_class,
+        pickupPoint: row.pickup_point,
+        dropoffPoint: row.dropoff_point,
+        capacity: Number(row.seat_capacity),
+        price: Number(row.ticket_price),
+        reservedSeats: reservations.map((seat) => seat.seat_code),
+        ...(includeOperationalSeats ? {
+          operationalSeats: reservations.filter((seat) => seat.reservation_type === "operational").map((seat) => seat.seat_code),
+        } : {}),
+      };
+    }),
   };
 }
 

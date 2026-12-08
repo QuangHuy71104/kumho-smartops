@@ -32,7 +32,7 @@ export async function GET() {
   try {
     await requireManager();
     const [catalog, mainBookings, onlineBookings] = await Promise.all([
-      readTicketCatalog(), readBookings(),
+      readTicketCatalog(undefined, true), readBookings(),
       primaryVNPayCheckoutEnabled() ? requestVNPayBookings({ action: "list" }).catch(() => null) : [],
     ]);
     const bookings = [...mainBookings, ...(onlineBookings ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt));

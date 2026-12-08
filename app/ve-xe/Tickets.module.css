@@ -59,6 +59,9 @@
 .seat[data-state="selected"] { border-color: #c91524; background: #c91524; color: #fff; box-shadow: 0 4px 9px rgba(201,21,36,.18); }
 .seat[data-state="reserved"] { border-color: #d3d9e0; background: #e9ebee; color: #4f5a68; cursor: pointer; }
 .seat[data-state="reserved"]:not(:disabled):hover { border-color: #8e98a6; background: #dfe3e8; color: #222d3b; }
+.legend i[data-hold="operational"],
+.seat[data-hold="operational"] { border-color: #d7bc81; background: #fff3d8; color: #785016; }
+.seat[data-hold="operational"]:not(:disabled):hover { border-color: #b08b3d; background: #ffebbd; color: #65410d; }
 .seat:disabled { cursor: not-allowed; }
 .seat:focus-visible { outline: 3px solid rgba(201,21,36,.22); outline-offset: 2px; }
 .seatTooltip { position: absolute; z-index: 20; left: 50%; bottom: calc(100% + 9px); width: 225px; display: grid; padding: 12px 13px; border: 1px solid #303846; border-radius: 10px; background: #171d28; color: #fff; box-shadow: 0 14px 30px rgba(16,24,40,.24); opacity: 0; pointer-events: none; transform: translate(-50%,5px); visibility: hidden; transition: opacity .14s ease,transform .14s ease,visibility .14s ease; }
