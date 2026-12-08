@@ -76,11 +76,13 @@ function MetricCards() {
   );
 }
 
-function TodayTrips() {
-  const now = Date.now();
-  const upcoming = todayTrips.filter((trip) => tripSaleState(trip, now) === "open")
+function upcomingTrips(now = Date.now()) {
+  return todayTrips.filter((trip) => tripSaleState(trip, now) === "open")
     .sort((first, second) => first.departure.localeCompare(second.departure)).slice(0, 5);
+}
 
+function TodayTrips() {
+  const upcoming = upcomingTrips();
   return (
     <section className={`${styles.panel} ${styles.tripsPanel}`} aria-labelledby="today-trips-title">
       <div className={styles.panelHeading}>
