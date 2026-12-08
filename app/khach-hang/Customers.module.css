@@ -77,6 +77,12 @@
   .customerTable .detailLink { padding-inline: 0; }
 }
 
+@media (max-width: 600px) {
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+  .metrics article { padding: .85rem; }
+}
+
 @media (max-width: 450px) {
-  .filters, .formGrid { grid-template-columns: minmax(0, 1fr); }
+  .filters { gap: .65rem; }
+  .formGrid { grid-template-columns: minmax(0, 1fr); }
 }
