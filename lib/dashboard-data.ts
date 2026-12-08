@@ -32,10 +32,10 @@ export type DashboardOrder = {
   href: string;
 };
 
-export const createOrderHref = "/don-hang?new=1";
+export const createOrderHref = "/don-hang/them";
 
 export function getOrderDetailsHref(orderId: string) {
-  return `/don-hang?id=${encodeURIComponent(orderId)}`;
+  return `/don-hang/${encodeURIComponent(orderId)}`;
 }
 
 export function buildDashboardOrder(order: TransportOrder): DashboardOrder {

@@ -1,6 +1,8 @@
 "use client";
 
 import { type FormEvent, useEffect, useMemo, useState } from "react";
+import PortalPageLink from "../../_components/PortalPageLink";
+import listStyles from "../../_components/PortalRecords.module.css";
 import { useDemoAccess } from "../../_components/access/DemoAccessProvider";
 import { useWorkspaceState } from "../../_hooks/useWorkspaceState";
 import {
@@ -70,50 +72,6 @@ function Utilization({ task, compact = false }: { task: DispatchTask; compact?: 
       </span>
       {!compact ? <small>{task.capacityLabel}</small> : null}
     </div>
-  );
-}
-
-function DispatchCard({
-  task,
-  selected,
-  onSelect,
-}: {
-  task: DispatchTask;
-  selected: boolean;
-  onSelect: (task: DispatchTask) => void;
-}) {
-  return (
-    <button
-      className={selected ? styles.taskCardSelected : styles.taskCard}
-      type="button"
-      aria-pressed={selected}
-      onClick={() => onSelect(task)}
-    >
-      <span className={styles.taskTopline}>
-        <span className={styles.typePill}>{task.type}</span>
-        <StatusBadge status={task.status} />
-      </span>
-      <span className={styles.taskIdentity}>
-        <strong>{task.id}</strong>
-        <small>{task.routeCode} · {task.time}</small>
-      </span>
-      <span className={styles.taskRoute}>
-        <strong>{task.origin}</strong><i aria-hidden="true">→</i><strong>{task.destination}</strong>
-      </span>
-      <span className={styles.resourcePair}>
-        <span><i aria-hidden="true">XE</i><span>{task.vehicleAlias}</span></span>
-        <span><i aria-hidden="true">TX</i><span>{task.driverAlias}</span></span>
-      </span>
-      <Utilization task={task} compact />
-      {task.warnings.length ? (
-        <span className={`${styles.cardWarning} ${riskClass[task.risk]}`}>
-          <i aria-hidden="true">!</i> {task.warnings[0]}
-          {task.warnings.length > 1 ? ` +${task.warnings.length - 1}` : ""}
-        </span>
-      ) : (
-        <span className={styles.cardClear}><i aria-hidden="true">✓</i> Không có cảnh báo đang mở</span>
-      )}
-    </button>
   );
 }
 
@@ -219,35 +177,29 @@ function AssignmentPanel({
   );
 }
 
-export default function DispatchBoard() {
+export default function DispatchBoard({ taskId }: { taskId?: string }) {
   const { can } = useDemoAccess();
   const canAssign = can("dispatch:assign");
   const canAutoAssign = can("dispatch:auto-assign");
-  const [tasks, setTasks, resetTasks] = useWorkspaceState({
+  const [tasks, setTasks, resetTasks, loaded] = useWorkspaceState({
     stateKey: "dispatch",
     cacheKey: "ksops:transport:dispatch:v1",
     initialValue: demoDispatchTasks,
     decode: decodeStoredDispatchTasks,
   });
   const [filters, setFilters] = useState(initialFilters);
-  const [selectedId, setSelectedId] = useState(demoDispatchTasks[0].id);
-  const [announcement, setAnnouncement] = useState("Bảng điều phối đã sẵn sàng.");
+  const [announcement, setAnnouncement] = useState("");
   const [now, setNow] = useState(() => new Date());
 
   const liveTasks = useMemo(() => deriveLiveDispatchTasks(tasks, now), [now, tasks]);
   const visibleTasks = useMemo(() => filterDispatchTasks(liveTasks, filters), [filters, liveTasks]);
   const summary = useMemo(() => getDispatchSummary(liveTasks, filters.date), [filters.date, liveTasks]);
-  const selectedTask = visibleTasks.find((task) => task.id === selectedId) ?? visibleTasks[0] ?? null;
+  const selectedTask = liveTasks.find((task) => task.id === taskId);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30_000);
     return () => window.clearInterval(timer);
   }, []);
-
-  function selectTask(task: DispatchTask) {
-    setSelectedId(task.id);
-    setAnnouncement(`Đã mở lệnh ${task.id}.`);
-  }
 
   function assignTask(task: DispatchTask, vehicle: string, driver: string) {
     if (!canAssign) {
@@ -256,7 +208,6 @@ export default function DispatchBoard() {
     }
     const result = simulateAssignment(tasks, task.id, vehicle, driver);
     setTasks(result.tasks);
-    setSelectedId(task.id);
     setAnnouncement(result.message);
   }
 
@@ -280,8 +231,19 @@ export default function DispatchBoard() {
   function resetBoard() {
     resetTasks();
     setFilters(initialFilters);
-    setSelectedId(demoDispatchTasks[0].id);
     setAnnouncement("Đã tải lại kế hoạch điều phối mới nhất.");
+  }
+
+  if (taskId) {
+    return <div className={styles.page}>
+      <p role="status" aria-live="polite">{announcement}</p>
+      {selectedTask ? <AssignmentPanel
+        task={selectedTask}
+        canAssign={canAssign}
+        onAssign={assignTask}
+        onDenied={() => setAnnouncement("Vai trò hiện tại không có quyền gán xe và tài xế.")}
+      /> : <p role="status">{loaded ? "Không tìm thấy lệnh điều phối." : "Đang tải lệnh điều phối…"}</p>}
+    </div>;
   }
 
   return (
@@ -317,7 +279,7 @@ export default function DispatchBoard() {
 
       <section className={styles.boardPanel} aria-labelledby="dispatch-board-title">
         <div className={styles.panelHeading}>
-          <div><span className={styles.eyebrow}>Bảng ca</span><h2 id="dispatch-board-title">Điều phối theo thời gian</h2><p>Chọn một lệnh để xem tải, cảnh báo và thử gán nguồn lực.</p></div>
+          <div><span className={styles.eyebrow}>Bảng ca</span><h2 id="dispatch-board-title">Điều phối theo thời gian</h2><p>Mở một lệnh để xem tải, cảnh báo và gán xe, tài xế.</p></div>
           <span className={styles.resultCount} role="status" aria-live="polite">{visibleTasks.length} lệnh phù hợp</span>
         </div>
 
@@ -329,38 +291,18 @@ export default function DispatchBoard() {
           <button className={styles.clearButton} type="button" onClick={() => setFilters((current) => ({ ...initialFilters, date: current.date }))}>Xóa lọc</button>
         </div>
 
-        <div className={styles.workspace}>
-          <div className={styles.lanes}>
-            {DISPATCH_SHIFTS.map((shift) => {
-              const shiftTasks = visibleTasks.filter((task) => task.shift === shift);
-              if (!shiftTasks.length && filters.shift !== shift) return null;
-              return (
-                <section className={styles.lane} key={shift} aria-labelledby={`lane-${shift.replace(" ", "-")}`}>
-                  <div className={styles.laneHeading}>
-                    <div><span aria-hidden="true">{shift === "Ca sáng" ? "☀" : shift === "Ca chiều" ? "◒" : "☾"}</span><h3 id={`lane-${shift.replace(" ", "-")}`}>{shift}</h3></div>
-                    <small>{shiftTasks.length} lệnh</small>
-                  </div>
-                  {shiftTasks.length ? (
-                    <div className={styles.laneCards}>
-                      {shiftTasks.map((task) => <DispatchCard key={task.id} task={task} selected={selectedTask?.id === task.id} onSelect={selectTask} />)}
-                    </div>
-                  ) : <p className={styles.emptyLane}>Không có lệnh trong ca theo bộ lọc.</p>}
-                </section>
-              );
-            })}
-            {!visibleTasks.length && filters.shift === "Tất cả ca" ? (
-              <div className={styles.emptyBoard}><span aria-hidden="true">◇</span><h3>Chưa có lệnh phù hợp</h3><p>Hãy chọn ngày khác hoặc xóa bớt bộ lọc.</p></div>
-            ) : null}
-          </div>
-          {selectedTask ? (
-            <AssignmentPanel
-              task={selectedTask}
-              canAssign={canAssign}
-              onAssign={assignTask}
-              onDenied={() => setAnnouncement("Vai trò hiện tại không có quyền gán xe và tài xế.")}
-            />
-          ) : null}
-        </div>
+        {visibleTasks.length ? <div className={listStyles.tableWrap}>
+          <table className={listStyles.table} aria-labelledby="dispatch-board-title">
+            <thead><tr>{["Lệnh", "Tuyến", "Ca làm", "Trạng thái", "Thao tác"].map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+            <tbody>{visibleTasks.map((task) => <tr key={task.id}>
+              <td><strong>{task.id}</strong><small>{task.type}</small><small className={listStyles.mobileInfo}>{task.origin} → {task.destination} · {task.status}</small></td>
+              <td>{task.origin} → {task.destination}<small>{task.routeCode}</small></td>
+              <td>{task.shift}<small>{task.time}</small></td>
+              <td><StatusBadge status={task.status} />{task.warnings.length > 0 && <small>{task.warnings.length} cảnh báo</small>}</td>
+              <td><PortalPageLink href={`/dieu-phoi/${encodeURIComponent(task.id)}`} label={`Xem thêm lệnh ${task.id}`}>Xem thêm</PortalPageLink></td>
+            </tr>)}</tbody>
+          </table>
+        </div> : <p className={listStyles.empty}>Chưa có lệnh phù hợp.</p>}
       </section>
     </div>
   );

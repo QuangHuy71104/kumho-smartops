@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import PortalPageLink from "../_components/PortalPageLink";
 import PortalShell from "../_components/PortalShell";
 import DriversDashboard from "./_components/DriversDashboard";
 
@@ -13,7 +14,8 @@ export default function DriversPage() {
       activePath="/tai-xe"
       eyebrow="Nguồn lực vận hành"
       title="Điều hành tài xế"
-      subtitle="Ca trực · Hồ sơ · Sẵn sàng"
+      subtitle="Tra cứu danh sách và hồ sơ tài xế."
+      headerActions={<PortalPageLink href="/tai-xe/ca-lam">Xem ca làm</PortalPageLink>}
     >
       <DriversDashboard />
     </PortalShell>

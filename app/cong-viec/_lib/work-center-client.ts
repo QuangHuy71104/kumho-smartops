@@ -127,8 +127,8 @@ function apiErrorMessage(payload: unknown, fallback: string) {
   return fallback;
 }
 
-export async function fetchWorkCenter(signal?: AbortSignal): Promise<WorkCenterData> {
-  const response = await fetch("/api/v1/work-items", {
+export async function fetchWorkCenter(signal?: AbortSignal, itemId?: string): Promise<WorkCenterData> {
+  const response = await fetch(itemId ? `/api/v1/work-items?id=${encodeURIComponent(itemId)}` : "/api/v1/work-items", {
     cache: "no-store",
     signal,
   });
@@ -168,7 +168,7 @@ export async function performWorkAction(
   if (!response.ok) throw new Error(apiErrorMessage(payload, "Không thể cập nhật công việc."));
 }
 
-export async function createWorkItem(input: CreateWorkItemInput): Promise<void> {
+export async function createWorkItem(input: CreateWorkItemInput): Promise<WorkItem> {
   const response = await fetch("/api/v1/work-items", {
     method: "POST",
     headers: {
@@ -178,6 +178,9 @@ export async function createWorkItem(input: CreateWorkItemInput): Promise<void> 
   });
   const payload = await readJson(response);
   if (!response.ok) throw new Error(apiErrorMessage(payload, "Không thể giao công việc."));
+  const item = (payload as { data?: WorkItem } | null)?.data;
+  if (!item || typeof item.id !== "string") throw new Error("Chưa tải được mã công việc vừa tạo.");
+  return item;
 }
 
 export async function fetchRoleNotifications(

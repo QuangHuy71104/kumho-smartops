@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, type RefObject, useRef, useState } from "react";
+import { type FormEvent, useState } from "react";
 import {
   CARGO_TYPES,
   SERVICE_TYPES,
@@ -8,13 +8,9 @@ import {
   type CreateOrderInput,
   type ServiceType,
 } from "../_lib/orders";
+import PortalPageLink from "../../_components/PortalPageLink";
+import recordStyles from "../../_components/PortalRecords.module.css";
 import styles from "../page.module.css";
-
-type CreateOrderDialogProps = {
-  dialogRef: RefObject<HTMLDialogElement | null>;
-  returnFocusRef: RefObject<HTMLButtonElement | null>;
-  onCreate: (input: CreateOrderInput) => void;
-};
 
 const initialDraft = {
   customerAlias: "Công ty TNHH Thành Công",
@@ -35,18 +31,9 @@ function toPickupLabel(value: string) {
   return `${day}/${month}/${year} · ${time}`;
 }
 
-export default function CreateOrderDialog({
-  dialogRef,
-  returnFocusRef,
-  onCreate,
-}: CreateOrderDialogProps) {
-  const firstInputRef = useRef<HTMLInputElement>(null);
+export default function CreateOrderForm({ onCreate }: { onCreate: (input: CreateOrderInput) => void }) {
   const [draft, setDraft] = useState(initialDraft);
   const [formError, setFormError] = useState("");
-
-  function closeDialog() {
-    dialogRef.current?.close();
-  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -75,17 +62,10 @@ export default function CreateOrderDialog({
     });
     setDraft(initialDraft);
     setFormError("");
-    closeDialog();
   }
 
   return (
-    <dialog
-      className={styles.dialog}
-      ref={dialogRef}
-      aria-labelledby="create-order-title"
-      aria-describedby="create-order-description"
-      onClose={() => returnFocusRef.current?.focus()}
-    >
+    <section className={recordStyles.panel} aria-labelledby="create-order-title" aria-describedby="create-order-description">
       <form className={styles.dialogForm} onSubmit={handleSubmit}>
         <div className={styles.dialogHeading}>
           <div>
@@ -95,16 +75,12 @@ export default function CreateOrderDialog({
               Đơn hàng sẽ được bổ sung vào danh sách vận hành sau khi xác nhận.
             </p>
           </div>
-          <button className={styles.iconButton} type="button" onClick={closeDialog} aria-label="Đóng hộp thoại tạo đơn">
-            ×
-          </button>
         </div>
 
         <div className={styles.dialogGrid}>
           <label className={styles.fieldWide}>
             <span>Tên gợi nhớ khách hàng</span>
             <input
-              ref={firstInputRef}
               required
               maxLength={80}
               value={draft.customerAlias}
@@ -207,10 +183,10 @@ export default function CreateOrderDialog({
         {formError ? <p className={styles.formError} role="alert">{formError}</p> : null}
 
         <div className={styles.dialogActions}>
-          <button className={styles.secondaryButton} type="button" onClick={closeDialog}>Hủy</button>
+          <PortalPageLink href="/don-hang">Hủy</PortalPageLink>
           <button className={styles.primaryButton} type="submit">Lưu đơn</button>
         </div>
       </form>
-    </dialog>
+    </section>
   );
 }

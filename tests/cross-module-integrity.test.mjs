@@ -42,23 +42,26 @@ test("dashboard order mapper preserves the canonical id and encodes its deep lin
   const mapped = buildDashboardOrder(fixture);
 
   assert.equal(mapped.id, fixture.id);
-  assert.equal(mapped.href, `/don-hang?id=${encodeURIComponent(fixture.id)}`);
+  assert.equal(mapped.href, `/don-hang/${encodeURIComponent(fixture.id)}`);
   assert.equal(mapped.assignee, fixture.assigneeAlias);
   assert.match(mapped.title, new RegExp(fixture.origin));
-  assert.equal(createOrderHref, "/don-hang?new=1");
+  assert.equal(createOrderHref, "/don-hang/them");
 });
 
-test("order workspace consumes deep-link id and create intents below Suspense", async () => {
-  const [page, workspace] = await Promise.all([
+test("order list links to separate detail and create pages and redirects legacy links", async () => {
+  const [page, workspace, detail, create] = await Promise.all([
     read("app/don-hang/page.tsx"),
     read("app/don-hang/_components/OrderWorkspace.tsx"),
+    read("app/don-hang/[id]/page.tsx"),
+    read("app/don-hang/them/page.tsx"),
   ]);
 
   assert.match(page, /<Suspense[\s\S]*<OrderWorkspace \/>[\s\S]*<\/Suspense>/);
-  assert.match(workspace, /useSearchParams\(\)/);
-  assert.match(workspace, /searchParams\.get\("id"\)/);
-  assert.match(workspace, /searchParams\.get\("new"\) === "1"/);
-  assert.match(workspace, /dialog\.showModal\(\)/);
+  assert.match(page, /legacy\.new === "1"\) redirect\("\/don-hang\/them"\)/);
+  assert.match(page, /redirect\(`\/don-hang\/\$\{encodeURIComponent\(legacy\.id\)\}`\)/);
+  assert.match(workspace, /href=\{`\/don-hang\/\$\{order\.id\}`\}/);
+  assert.match(detail, /<OrderWorkspace orderId=\{id\} \/>/);
+  assert.match(create, /<OrderWorkspace create \/>/);
 });
 
 test("dispatch assignments reference canonical fleet and driver resources", () => {

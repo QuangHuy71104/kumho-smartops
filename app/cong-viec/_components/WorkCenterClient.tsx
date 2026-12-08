@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import PortalPageLink from "../../_components/PortalPageLink";
+import tableStyles from "../../_components/PortalRecords.module.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEMO_ROLES, type DemoRoleId } from "../../../lib/access-control";
 import { managerWorkflowGroup, workItemActionsFor, type WorkCenterRoleId } from "../../../lib/work-center";
@@ -284,11 +287,11 @@ function Timeline({ item }: { item: WorkItem }) {
   );
 }
 
-export default function WorkCenterClient() {
+export default function WorkCenterClient({ itemId, create = false }: { itemId?: string; create?: boolean }) {
+  const router = useRouter();
   const [items, setItems] = useState<WorkItem[]>([]);
   const [summary, setSummary] = useState(EMPTY_SUMMARY);
   const [notifications, setNotifications] = useState<RoleNotification[]>([]);
-  const [selectedId, setSelectedId] = useState("");
   const [queue, setQueue] = useState<QueueFilter>("all");
   const [query, setQuery] = useState("");
   const [moduleFilter, setModuleFilter] = useState("all");
@@ -301,27 +304,18 @@ export default function WorkCenterClient() {
   const [intent, setIntent] = useState<ActionIntent | null>(null);
   const [note, setNote] = useState("");
   const [noteError, setNoteError] = useState("");
-  const [assignmentOpen, setAssignmentOpen] = useState(false);
   const [assignment, setAssignment] = useState<AssignmentDraft>(EMPTY_ASSIGNMENT);
   const [assignmentError, setAssignmentError] = useState("");
   const [creatingAssignment, setCreatingAssignment] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const noteTextareaRef = useRef<HTMLTextAreaElement>(null);
-  const assignmentTitleRef = useRef<HTMLInputElement>(null);
   const noteDialogRef = useRef<HTMLDialogElement>(null);
-  const assignmentDialogRef = useRef<HTMLDialogElement>(null);
   const actionTriggerRef = useRef<HTMLElement | null>(null);
-  const assignmentTriggerRef = useRef<HTMLElement | null>(null);
   const busyItemIdRef = useRef(busyItemId);
-  const creatingAssignmentRef = useRef(creatingAssignment);
 
   useEffect(() => {
     busyItemIdRef.current = busyItemId;
   }, [busyItemId]);
-
-  useEffect(() => {
-    creatingAssignmentRef.current = creatingAssignment;
-  }, [creatingAssignment]);
 
   const load = useCallback(async (signal?: AbortSignal, quiet = false) => {
     if (quiet) setRefreshing(true);
@@ -329,8 +323,8 @@ export default function WorkCenterClient() {
     setError("");
 
     const [workResult, notificationResult] = await Promise.allSettled([
-      fetchWorkCenter(signal),
-      fetchRoleNotifications(signal),
+      fetchWorkCenter(signal, itemId),
+      itemId ? Promise.resolve([]) : fetchRoleNotifications(signal),
     ]);
 
     if (workResult.status === "rejected") {
@@ -339,9 +333,6 @@ export default function WorkCenterClient() {
     } else {
       setItems(workResult.value.items);
       setSummary(workResult.value.summary);
-      setSelectedId((current) => workResult.value.items.some((item) => item.id === current)
-        ? current
-        : workResult.value.items[0]?.id ?? "");
     }
 
     if (notificationResult.status === "fulfilled") setNotifications(notificationResult.value);
@@ -349,16 +340,17 @@ export default function WorkCenterClient() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [itemId]);
 
   useEffect(() => {
+    if (create) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => void load(controller.signal), 0);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [load]);
+  }, [create, load]);
 
   useEffect(() => {
     if (!announcement) return;
@@ -385,24 +377,6 @@ export default function WorkCenterClient() {
   }, [intent]);
 
   useEffect(() => {
-    const dialog = assignmentDialogRef.current;
-    if (!assignmentOpen || !dialog) return;
-    if (!dialog.open) dialog.showModal();
-    assignmentTitleRef.current?.focus();
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      if (!creatingAssignmentRef.current) setAssignmentOpen(false);
-    };
-    window.addEventListener("keydown", closeOnEscape, { capture: true });
-    return () => {
-      window.removeEventListener("keydown", closeOnEscape, { capture: true });
-      if (dialog.open) dialog.close();
-      assignmentTriggerRef.current?.focus();
-    };
-  }, [assignmentOpen]);
-
-  useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(timer);
   }, []);
@@ -420,9 +394,7 @@ export default function WorkCenterClient() {
     });
   }, [items, moduleFilter, now, priorityFilter, query, queue]);
 
-  const selectedItem = visibleItems.find((item) => item.id === selectedId)
-    ?? visibleItems[0]
-    ?? null;
+  const selectedItem = items.find((item) => item.id === itemId);
   const unreadNotifications = notifications.filter((notification) => !notification.readAt);
 
   async function executeAction(item: WorkItem, action: WorkAction, actionNote = "") {
@@ -478,22 +450,9 @@ export default function WorkCenterClient() {
     }
   }
 
-  function openNotification(notification: RoleNotification) {
-    if (notification.workItemId) {
-      setQueue("all");
-      setSelectedId(notification.workItemId);
-    }
-    if (!notification.readAt) void handleMarkNotificationsRead([notification.id]);
-  }
-
-  function openAssignmentDialog() {
-    assignmentTriggerRef.current = document.activeElement as HTMLElement | null;
-    const defaultDue = new Date(Date.now() + 24 * 60 * 60 * 1_000);
-    defaultDue.setSeconds(0, 0);
-    const offset = defaultDue.getTimezoneOffset() * 60_000;
-    setAssignment({ ...EMPTY_ASSIGNMENT, dueAt: new Date(defaultDue.getTime() - offset).toISOString().slice(0, 16) });
-    setAssignmentError("");
-    setAssignmentOpen(true);
+  async function openNotification(notification: RoleNotification) {
+    if (!notification.readAt) await handleMarkNotificationsRead([notification.id]);
+    if (notification.workItemId) router.push(`/cong-viec/${encodeURIComponent(notification.workItemId)}`);
   }
 
   async function submitAssignment(event: React.FormEvent<HTMLFormElement>) {
@@ -511,7 +470,7 @@ export default function WorkCenterClient() {
     setCreatingAssignment(true);
     setAssignmentError("");
     try {
-      await createWorkItem({
+      const work = await createWorkItem({
         module: assignment.module,
         workKind: assignment.module === "audit" ? "audit" : "standard",
         title: assignment.title.trim(),
@@ -523,9 +482,7 @@ export default function WorkCenterClient() {
         assignedRole: assignment.module === "audit" ? "auditor" : "operations-manager",
         dueAt: dueAt.toISOString(),
       });
-      setAssignmentOpen(false);
-      setAnnouncement(`Đã tạo công việc “${assignment.title.trim()}”.`);
-      await load(undefined, true);
+      router.push(`/cong-viec/${encodeURIComponent(work.id)}`);
     } catch (createError) {
       setAssignmentError(createError instanceof Error ? createError.message : "Không thể giao công việc.");
     } finally {
@@ -550,6 +507,7 @@ export default function WorkCenterClient() {
         </div>
       ) : null}
 
+      {!itemId && !create && <>
       <section className={styles.metrics} aria-label="Tổng hợp công việc theo trạng thái">
         {queueMetrics.map((metric) => (
           <button
@@ -573,7 +531,7 @@ export default function WorkCenterClient() {
             <p id="notification-heading"><strong>{unreadNotifications.length} thông báo mới</strong> trong ca làm việc</p>
             <div className={styles.notificationList}>
               {unreadNotifications.slice(0, 3).map((notification) => (
-                <button key={notification.id} type="button" onClick={() => openNotification(notification)}>
+                <button key={notification.id} type="button" onClick={() => void openNotification(notification)}>
                   <strong>{notification.title}</strong>
                 </button>
               ))}
@@ -585,7 +543,7 @@ export default function WorkCenterClient() {
         </section>
       ) : null}
 
-      <section className={styles.workspace} aria-labelledby="queue-heading">
+      <section aria-labelledby="queue-heading">
         <div className={styles.queuePanel}>
           <header className={styles.panelHeading}>
             <div>
@@ -593,9 +551,7 @@ export default function WorkCenterClient() {
               <p>{summary.total} việc</p>
             </div>
             <div className={styles.headingActions}>
-              <button className={styles.assignButton} type="button" onClick={openAssignmentDialog}>
-                <span aria-hidden="true">＋</span> Tạo công việc
-              </button>
+              <PortalPageLink href="/cong-viec/them" primary>+ Tạo công việc</PortalPageLink>
               <button className={styles.refreshButton} type="button" disabled={refreshing} onClick={() => void load(undefined, true)}>
                 <span aria-hidden="true">↻</span>{refreshing ? "Đang cập nhật" : "Cập nhật"}
               </button>
@@ -656,38 +612,18 @@ export default function WorkCenterClient() {
               <button type="button" onClick={() => void load()}>Thử lại</button>
             </div>
           ) : visibleItems.length ? (
-            <ol className={styles.taskList} aria-label="Danh sách công việc">
-              {visibleItems.map((item) => {
-                const moduleInfo = moduleMeta(item.module);
-                const overdue = isOverdue(item, now);
-                return (
-                  <li key={item.id}>
-                    <button
-                      className={selectedItem?.id === item.id ? styles.taskCardSelected : styles.taskCard}
-                      type="button"
-                      aria-pressed={selectedItem?.id === item.id}
-                      onClick={() => setSelectedId(item.id)}
-                    >
-                      <span className={styles.moduleMark}>{moduleInfo.short}</span>
-                      <span className={styles.taskCopy}>
-                        <span className={styles.taskTopline}>
-                          <span><code>{item.id}</code><small>{moduleInfo.label}</small></span>
-                          <PriorityBadge priority={item.priority} />
-                        </span>
-                        <strong>{item.title}</strong>
-                        <p>{item.description}</p>
-                        <span className={styles.taskFooter}>
-                          <StatusBadge status={item.status} />
-                          <span className={overdue ? styles.dueOverdue : styles.due}><i aria-hidden="true">◷</i>{dueLabel(item, now)}</span>
-                          {item.comments.length ? <span className={styles.commentCount}>↗ {item.comments.length}</span> : null}
-                        </span>
-                      </span>
-                      <span className={styles.cardArrow} aria-hidden="true">›</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
+            <div className={tableStyles.tableWrap}>
+              <table className={tableStyles.table} aria-labelledby="queue-heading">
+                <thead><tr>{["Công việc", "Mức ưu tiên", "Trạng thái", "Thời hạn", "Thao tác"].map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+                <tbody>{visibleItems.map((item) => <tr key={item.id}>
+                  <td><strong>{item.title}</strong><small>{item.id} · {moduleMeta(item.module).label}</small><small className={tableStyles.mobileInfo}>{STATUS_META[item.status].label} · {dueLabel(item, now)}</small></td>
+                  <td><PriorityBadge priority={item.priority} /></td>
+                  <td><StatusBadge status={item.status} /></td>
+                  <td><span className={isOverdue(item, now) ? styles.dueOverdue : styles.due}>{dueLabel(item, now)}</span></td>
+                  <td><PortalPageLink href={`/cong-viec/${encodeURIComponent(item.id)}`} label={`Xem thêm công việc ${item.title}`}>Xem thêm</PortalPageLink></td>
+                </tr>)}</tbody>
+              </table>
+            </div>
           ) : (
             <div className={styles.emptyState}>
               <span aria-hidden="true">✓</span>
@@ -703,7 +639,10 @@ export default function WorkCenterClient() {
           )}
         </div>
 
-        <aside className={styles.detailPanel} aria-labelledby="work-detail-heading">
+      </section>
+      </>}
+
+      {itemId && <section className={styles.detailPanel} aria-labelledby="work-detail-heading">
           {selectedItem ? (
             <>
               <div className={styles.detailHeader}>
@@ -770,12 +709,11 @@ export default function WorkCenterClient() {
           ) : (
             <div className={styles.detailEmpty}>
               <span aria-hidden="true">CV</span>
-              <h2 id="work-detail-heading">Chọn một công việc</h2>
-              <p>Chọn việc để xem chi tiết.</p>
+              <h2 id="work-detail-heading">{loading ? "Đang tải công việc…" : error || "Không tìm thấy công việc."}</h2>
+              {error && <PortalPageLink href="/cong-viec">Về danh sách</PortalPageLink>}
             </div>
           )}
-        </aside>
-      </section>
+      </section>}
 
       {intent ? (
           <dialog
@@ -824,32 +762,21 @@ export default function WorkCenterClient() {
           </dialog>
       ) : null}
 
-      {assignmentOpen ? (
-          <dialog
-            ref={assignmentDialogRef}
-            className={`${styles.noteDialog} ${styles.assignmentDialog}`}
-            aria-modal="true"
-            aria-labelledby="assignment-heading"
-            onCancel={(event) => {
-              event.preventDefault();
-              if (!creatingAssignment) setAssignmentOpen(false);
-            }}
-          >
+      {create && (
+          <section className={`${styles.noteDialog} ${styles.assignmentPage}`} aria-labelledby="assignment-heading">
             <form onSubmit={submitAssignment}>
               <header>
                 <span>CV</span>
                 <div><small>Điều hành công việc</small><h2 id="assignment-heading">Tạo công việc mới</h2></div>
-                <button type="button" aria-label="Đóng" disabled={creatingAssignment} onClick={() => setAssignmentOpen(false)}>×</button>
               </header>
-              <p className={styles.assignmentIntro}>Giao đúng người, theo dõi đến khi hoàn tất.</p>
               <div className={styles.assignmentGrid}>
                 <label className={styles.assignmentWide}>
                   <span>Tiêu đề công việc <b>*</b></span>
-                  <input ref={assignmentTitleRef} value={assignment.title} placeholder="Ví dụ: Xác nhận tài xế cho chuyến KS-317" onChange={(event) => setAssignment((current) => ({ ...current, title: event.target.value }))} />
+                  <input required value={assignment.title} placeholder="Ví dụ: Xác nhận tài xế cho chuyến KS-317" onChange={(event) => setAssignment((current) => ({ ...current, title: event.target.value }))} />
                 </label>
                 <label className={styles.assignmentWide}>
                   <span>Mô tả kết quả <b>*</b></span>
-                  <textarea rows={3} value={assignment.description} placeholder="Nêu yêu cầu và kết quả cần đạt." onChange={(event) => setAssignment((current) => ({ ...current, description: event.target.value }))} />
+                  <textarea rows={3} required value={assignment.description} placeholder="Nêu yêu cầu và kết quả cần đạt." onChange={(event) => setAssignment((current) => ({ ...current, description: event.target.value }))} />
                 </label>
                 <label>
                   <span>Phân hệ</span>
@@ -865,18 +792,17 @@ export default function WorkCenterClient() {
                 </label>
                 <label>
                   <span>Hạn xử lý <b>*</b></span>
-                  <input type="datetime-local" value={assignment.dueAt} onChange={(event) => setAssignment((current) => ({ ...current, dueAt: event.target.value }))} />
+                  <input type="datetime-local" required value={assignment.dueAt} onChange={(event) => setAssignment((current) => ({ ...current, dueAt: event.target.value }))} />
                 </label>
               </div>
               {assignmentError ? <p className={styles.noteError} role="alert">{assignmentError}</p> : null}
-              {!assignmentError ? <p className={styles.assignmentReady}><span aria-hidden="true">✓</span> Biểu mẫu sẵn sàng gửi</p> : null}
               <footer>
-                <button type="button" disabled={creatingAssignment} onClick={() => setAssignmentOpen(false)}>Hủy</button>
+                <PortalPageLink href="/cong-viec">Hủy</PortalPageLink>
                 <button className={styles.confirmButton} type="submit" disabled={creatingAssignment}>{creatingAssignment ? "Đang giao việc…" : "Giao việc"}</button>
               </footer>
             </form>
-          </dialog>
-      ) : null}
+          </section>
+      )}
     </div>
   );
 }

@@ -1,10 +1,12 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
+import PortalPageLink from "../../_components/PortalPageLink";
+import listStyles from "../../_components/PortalRecords.module.css";
 import { useDemoAccess } from "../../_components/access/DemoAccessProvider";
 import { useWorkspaceState } from "../../_hooks/useWorkspaceState";
-import CreateOrderDialog from "./CreateOrderDialog";
+import CreateOrderForm from "./CreateOrderForm";
 import {
   ORDER_STATUSES,
   ORDER_STORAGE_KEY,
@@ -75,7 +77,7 @@ function OrderDetail({
   const activeIndex = workflow.indexOf(order.status);
 
   return (
-    <aside className={styles.detailPanel} aria-labelledby="order-detail-title">
+    <section className={styles.detailPanel} aria-labelledby="order-detail-title">
       <div className={styles.detailHeading}>
         <div>
           <span className={styles.eyebrow}>Chi tiết lệnh vận chuyển</span>
@@ -143,67 +145,25 @@ function OrderDetail({
         </button>
         <small>Trạng thái mới được ghi nhận vào nhật ký vận hành.</small>
       </div>
-    </aside>
+    </section>
   );
 }
 
-export default function OrderWorkspace() {
+export default function OrderWorkspace({ orderId, create = false }: { orderId?: string; create?: boolean }) {
+  const router = useRouter();
   const { can } = useDemoAccess();
   const canCreateOrder = can("cargo-order:create");
-  const searchParams = useSearchParams();
-  const requestedOrderId = searchParams.get("id")?.trim() ?? "";
-  const requestedOrder = /^DH-\d{6}-\d{4}$/u.test(requestedOrderId)
-    ? demoOrders.find((order) => order.id === requestedOrderId)
-    : undefined;
-  const initialSelectedId = requestedOrder?.id ?? demoOrders[0].id;
-  const shouldOpenCreateDialog = searchParams.get("new") === "1";
-  const [orders, setOrders, resetOrders] = useWorkspaceState({
+  const [orders, setOrders, , loaded] = useWorkspaceState({
     stateKey: "orders",
     cacheKey: ORDER_STORAGE_KEY,
     initialValue: demoOrders,
     decode: decodeStoredOrders,
   });
   const [filters, setFilters] = useState(initialFilters);
-  const [selectedId, setSelectedId] = useState(initialSelectedId);
-  const [announcement, setAnnouncement] = useState(
-    requestedOrder
-      ? `Đã mở đơn ${initialSelectedId} từ liên kết tổng quan.`
-      : requestedOrderId
-        ? "Không tìm thấy mã đơn; đang hiển thị đơn đầu tiên."
-        : "Dữ liệu vận tải đã sẵn sàng.",
-  );
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const createButtonRef = useRef<HTMLButtonElement>(null);
-  const openedCreateIntentRef = useRef(false);
-
+  const [announcement, setAnnouncement] = useState("");
   const summary = useMemo(() => getOrderSummary(orders), [orders]);
   const visibleOrders = useMemo(() => filterOrders(orders, filters), [filters, orders]);
-  const selectedOrder = visibleOrders.find((order) => order.id === selectedId) ?? visibleOrders[0] ?? null;
-
-  useEffect(() => {
-    if (!shouldOpenCreateDialog || !canCreateOrder) {
-      openedCreateIntentRef.current = false;
-      return;
-    }
-    if (openedCreateIntentRef.current) return;
-
-    const dialog = dialogRef.current;
-    if (!dialog || dialog.open) return;
-    openedCreateIntentRef.current = true;
-    dialog.showModal();
-    window.requestAnimationFrame(() => dialog.querySelector<HTMLInputElement>("input")?.focus());
-  }, [canCreateOrder, shouldOpenCreateDialog]);
-
-  function openCreateDialog() {
-    if (!canCreateOrder) {
-      setAnnouncement("Vai trò hiện tại không có quyền tạo đơn hàng.");
-      return;
-    }
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    dialog.showModal();
-    window.requestAnimationFrame(() => dialog.querySelector<HTMLInputElement>("input")?.focus());
-  }
+  const selectedOrder = orders.find((order) => order.id === orderId);
 
   function handleCreate(input: CreateOrderInput) {
     if (!canCreateOrder) {
@@ -212,8 +172,7 @@ export default function OrderWorkspace() {
     }
     const order = createDemoOrder(input);
     setOrders((current) => [order, ...current]);
-    setFilters(initialFilters);
-    setSelectedId(order.id);
+    router.push(`/don-hang/${encodeURIComponent(order.id)}`);
     setAnnouncement(`Đã tạo ${order.id} và cập nhật danh sách vận hành.`);
   }
 
@@ -231,38 +190,20 @@ export default function OrderWorkspace() {
     setAnnouncement(`${order.id} đã chuyển sang trạng thái ${nextStatus}.`);
   }
 
-  function handleReset() {
-    resetOrders();
-    setFilters(initialFilters);
-    setSelectedId(demoOrders[0].id);
-    setAnnouncement("Đã tải lại danh sách đơn hàng mới nhất.");
-  }
+  if (create) return canCreateOrder ? <CreateOrderForm onCreate={handleCreate} />
+    : <p role="status">Vai trò hiện tại không có quyền tạo đơn hàng.</p>;
+
+  if (orderId) return <div className={styles.page}>
+    <p role="status" aria-live="polite">{announcement}</p>
+    {selectedOrder ? <OrderDetail
+      order={selectedOrder}
+      onAdvance={handleAdvance}
+      canAdvance={can(selectedOrder.status === "Cần xử lý" ? "cargo-order:resolve-exception" : "cargo-order:transition")}
+    /> : <p role="status">{loaded ? "Không tìm thấy đơn vận tải." : "Đang tải đơn vận tải…"}</p>}
+  </div>;
 
   return (
     <div className={styles.page}>
-      <p className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">{announcement}</p>
-
-      <section className={styles.hero} aria-labelledby="orders-hero-title">
-        <div>
-          <span className={styles.eyebrow}>ĐIỀU HÀNH ĐƠN HÀNG</span>
-          <h2 id="orders-hero-title">Theo sát từng đơn đến khi hoàn tất</h2>
-          <p>Hàng ghép · Nguyên chuyến · Giao chặng cuối</p>
-        </div>
-        <div className={styles.heroActions}>
-          <button className={styles.ghostButtonDark} type="button" onClick={handleReset}>Tải lại dữ liệu</button>
-          <button
-            className={styles.heroButton}
-            ref={createButtonRef}
-            type="button"
-            disabled={!canCreateOrder}
-            title={!canCreateOrder ? "Vai trò hiện tại không có quyền tạo đơn" : undefined}
-            onClick={openCreateDialog}
-          >
-            <span aria-hidden="true">＋</span> Tạo đơn
-          </button>
-        </div>
-      </section>
-
       <section className={styles.metrics} aria-label="Tổng hợp đơn vận tải">
         <article className={styles.metricCard}>
           <span className={styles.metricIcon}>ĐH</span>
@@ -289,7 +230,10 @@ export default function OrderWorkspace() {
             <h2 id="order-list-title">Danh sách đơn vận tải</h2>
             <p>Tìm bằng mã đơn, khách hàng, hàng hóa hoặc tuyến vận chuyển.</p>
           </div>
-          <span className={styles.resultCount} role="status" aria-live="polite">{visibleOrders.length} kết quả</span>
+          <div className={listStyles.actions}>
+            <span className={styles.resultCount} role="status" aria-live="polite">{visibleOrders.length} kết quả</span>
+            {canCreateOrder && <PortalPageLink href="/don-hang/them" primary>+ Tạo đơn</PortalPageLink>}
+          </div>
         </div>
 
         <div className={styles.filters}>
@@ -330,57 +274,19 @@ export default function OrderWorkspace() {
           <button className={styles.clearButton} type="button" onClick={() => setFilters(initialFilters)}>Xóa lọc</button>
         </div>
 
-        <div className={styles.workspace}>
-          <div className={styles.orderListWrap}>
-            {visibleOrders.length ? (
-              <ol className={styles.orderList} aria-label="Các đơn vận tải phù hợp">
-                {visibleOrders.map((order) => (
-                  <li key={order.id}>
-                    <button
-                      className={selectedOrder?.id === order.id ? styles.orderCardSelected : styles.orderCard}
-                      type="button"
-                      aria-pressed={selectedOrder?.id === order.id}
-                      onClick={() => setSelectedId(order.id)}
-                    >
-                      <span className={styles.orderTopline}>
-                        <span><strong>{order.id}</strong><small>{order.service}</small></span>
-                        <StatusBadge status={order.status} />
-                      </span>
-                      <span className={styles.orderRoute}>
-                        <strong>{order.origin}</strong><i aria-hidden="true">→</i><strong>{order.destination}</strong>
-                      </span>
-                      <span className={styles.orderMeta}>
-                        <span>{order.customerAlias}</span>
-                        <span>{order.cargo} · {formatWeight(order.weightKg)}</span>
-                      </span>
-                      <span className={styles.orderBottomline}>
-                        <span>Lấy: {order.pickupWindow}</span>
-                        <SlaBadge state={order.slaState} />
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <div className={styles.emptyState}>
-                <span aria-hidden="true">⌕</span>
-                <h3>Chưa có đơn phù hợp</h3>
-                <p>Thử thay đổi từ khóa hoặc đưa bộ lọc về mặc định.</p>
-                <button className={styles.secondaryButton} type="button" onClick={() => setFilters(initialFilters)}>Xóa bộ lọc</button>
-              </div>
-            )}
-          </div>
-          {selectedOrder ? (
-            <OrderDetail
-              order={selectedOrder}
-              onAdvance={handleAdvance}
-              canAdvance={can(selectedOrder.status === "Cần xử lý" ? "cargo-order:resolve-exception" : "cargo-order:transition")}
-            />
-          ) : null}
-        </div>
+        {visibleOrders.length > 0 ? <div className={listStyles.tableWrap}>
+          <table className={listStyles.table} aria-labelledby="order-list-title">
+            <thead><tr>{["Đơn hàng", "Tuyến", "Trạng thái", "Hạn xử lý", "Thao tác"].map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+            <tbody>{visibleOrders.map((order) => <tr key={order.id}>
+              <td><strong>{order.id}</strong><small>{order.customerAlias} · {order.service}</small><small className={listStyles.mobileInfo}>{order.origin} → {order.destination} · {order.status}</small></td>
+              <td>{order.origin} → {order.destination}<small>{order.cargo} · {formatWeight(order.weightKg)}</small></td>
+              <td><StatusBadge status={order.status} /></td>
+              <td><SlaBadge state={order.slaState} /><small>{order.pickupWindow}</small></td>
+              <td><PortalPageLink href={`/don-hang/${order.id}`} label={`Xem thêm đơn ${order.id}`}>Xem thêm</PortalPageLink></td>
+            </tr>)}</tbody>
+          </table>
+        </div> : <p className={listStyles.empty}>Chưa có đơn phù hợp.</p>}
       </section>
-
-      <CreateOrderDialog dialogRef={dialogRef} returnFocusRef={createButtonRef} onCreate={handleCreate} />
     </div>
   );
 }

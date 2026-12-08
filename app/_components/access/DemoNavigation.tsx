@@ -11,7 +11,7 @@ import styles from "../PortalShell.module.css";
 const OPERATOR_SECTIONS = [
   {
     label: "Bán vé & chuyến xe",
-    paths: ["/ve-xe", "/dieu-phoi", "/quan-tri", "/khach-hang", "/quan-tri/ho-tro"],
+    paths: ["/quan-tri", "/ve-xe", "/dieu-phoi", "/khach-hang", "/quan-tri/ho-tro"],
   },
   {
     label: "Khai thác",

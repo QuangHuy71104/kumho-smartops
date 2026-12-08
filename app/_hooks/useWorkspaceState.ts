@@ -1,6 +1,6 @@
 "use client";
 
-import { type SetStateAction, useCallback, useEffect } from "react";
+import { type SetStateAction, useCallback, useEffect, useState } from "react";
 import type { WorkspaceStateKey } from "../../lib/workspace-state";
 import { useLocalStorageState, type StorageDecoder } from "./useLocalStorageState";
 
@@ -12,8 +12,10 @@ type WorkspaceStateOptions<T> = {
 };
 
 const writeQueues = new Map<WorkspaceStateKey, Promise<void>>();
+const revisions = new Map<WorkspaceStateKey, number>();
 
 async function writeWorkspaceState<T>(stateKey: WorkspaceStateKey, data: T) {
+  revisions.set(stateKey, (revisions.get(stateKey) ?? 0) + 1);
   const previous = writeQueues.get(stateKey) ?? Promise.resolve();
   const next = previous.catch(() => undefined).then(async () => {
     const response = await fetch(`/api/v1/workspace-state/${encodeURIComponent(stateKey)}`, {
@@ -42,23 +44,32 @@ export function useWorkspaceState<T>({
     initialValue,
     decode,
   });
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetch(`/api/v1/workspace-state/${encodeURIComponent(stateKey)}`, {
-      headers: { accept: "application/json" },
-      cache: "no-store",
-      signal: controller.signal,
-    }).then(async (response) => {
+    async function refresh() {
+      const revision = revisions.get(stateKey);
+      await writeQueues.get(stateKey)?.catch(() => undefined);
+      if (controller.signal.aborted) return;
+      const response = await fetch(`/api/v1/workspace-state/${encodeURIComponent(stateKey)}`, {
+        headers: { accept: "application/json" },
+        cache: "no-store",
+        signal: controller.signal,
+      });
       if (!response.ok) return;
       const body = await response.json() as { data?: unknown };
+      if (controller.signal.aborted || revisions.get(stateKey) !== revision) return;
       if (body.data === null || body.data === undefined) {
         await writeWorkspaceState(stateKey, initialValue);
         return;
       }
       const decoded = decode(body.data);
       if (decoded !== null) setCachedValue(decoded);
-    }).catch(() => undefined);
+    }
+    void refresh().catch(() => undefined).finally(() => {
+      if (!controller.signal.aborted) setLoaded(true);
+    });
     return () => controller.abort();
   }, [decode, initialValue, setCachedValue, stateKey]);
 
@@ -77,5 +88,5 @@ export function useWorkspaceState<T>({
     void writeWorkspaceState(stateKey, initialValue).catch(() => undefined);
   }, [initialValue, resetCachedValue, stateKey]);
 
-  return [value, setValue, resetValue] as const;
+  return [value, setValue, resetValue, loaded] as const;
 }

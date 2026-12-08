@@ -16,3 +16,6 @@
 @media (max-width: 1080px) { .metricGrid { grid-template-columns: repeat(2,1fr); }.reportGrid { grid-template-columns: 1fr; }.routeGrid { grid-template-columns: 1fr; } }
 @media (max-width: 620px) { .hero { align-items: flex-start; flex-direction: column; padding: 23px; }.hero button { width: 100%; }.toolbar { align-items: flex-start; flex-direction: column; }.metricGrid { grid-template-columns: 1fr; }.panelHeading { align-items: flex-start; flex-direction: column; }.trendChart { padding-inline: 12px; }.routeGrid { padding-inline: 12px; } }
 @media (prefers-reduced-motion: reduce) { .trendChart > span { transition: none; } }
+
+.toolbar > button { min-height: 44px; padding: .55rem .85rem; border: 1px solid #ab1223; border-radius: .55rem; background: #ab1223; color: white; font: inherit; font-weight: 750; cursor: pointer; }
+.toolbar > button:disabled { opacity: .6; cursor: not-allowed; }

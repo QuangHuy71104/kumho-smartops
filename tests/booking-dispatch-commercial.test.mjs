@@ -22,12 +22,20 @@ import { operatingDate } from "../app/_lib/operating-time.ts";
 import {
   EMPTY_CONTRACT_DRAFT,
   buildContractRequest,
+  decodeContractPathId,
   decodeCreatedContractRequests,
   estimateContractValue,
   validateContractDraft,
 } from "../app/hop-dong/_lib/contract-data.ts";
 import { decodePaidInvoiceIds } from "../app/tai-chinh/_lib/finance.ts";
 import { buildReportCsv, protectCsvCell } from "../app/bao-cao/_lib/reports.ts";
+
+test("contract details accept URL segments with Vietnamese reference codes", () => {
+  const id = "HĐ-26-1042";
+  assert.equal(decodeContractPathId(encodeURIComponent(id)), id);
+  assert.equal(decodeContractPathId(id), id);
+  assert.equal(decodeContractPathId("H%C4-26-1042"), null);
+});
 
 test("rolling operations begin today and schedule passenger trips every day", () => {
   assert.equal(DEFAULT_TRAVEL_DATE, operatingDate());

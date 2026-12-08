@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { tripSaleState } from "../../_lib/ticket-sale";
 import {
   DEFAULT_TRAVEL_DATE,
   formatDemoPrice,
@@ -49,7 +50,7 @@ const metrics = [
 ] as const;
 
 const quickActions = [
-  { label: "Bán vé mới", detail: "Tìm chuyến & chọn ghế", href: "/ve-xe#dat-cho", icon: "+" },
+  { label: "Bán vé mới", detail: "Tìm chuyến & chọn ghế", href: "/ve-xe", icon: "+" },
   { label: "Danh sách khách", detail: "Tra cứu hành khách", href: "/khach-hang", icon: "KH" },
   { label: "Điều hành chuyến", detail: "Xe, tài xế & giờ chạy", href: "/dieu-phoi", icon: "CX" },
   { label: "Xem báo cáo", detail: "Doanh thu & hiệu suất", href: "/bao-cao", icon: "BC" },
@@ -76,6 +77,10 @@ function MetricCards() {
 }
 
 function TodayTrips() {
+  const now = Date.now();
+  const upcoming = todayTrips.filter((trip) => tripSaleState(trip, now) === "open")
+    .sort((first, second) => first.departure.localeCompare(second.departure)).slice(0, 5);
+
   return (
     <section className={`${styles.panel} ${styles.tripsPanel}`} aria-labelledby="today-trips-title">
       <div className={styles.panelHeading}>
@@ -83,10 +88,11 @@ function TodayTrips() {
           <span>Lịch chạy hôm nay</span>
           <h2 id="today-trips-title">Chuyến sắp khởi hành</h2>
         </div>
-        <Link href="/dieu-phoi">Xem điều hành <span aria-hidden="true">→</span></Link>
+        <Link href="/ve-xe">Xem danh sách chuyến <span aria-hidden="true">→</span></Link>
       </div>
       <div className={styles.tripList}>
-        {todayTrips.map((trip, index) => {
+        {upcoming.length === 0 && <p>Hôm nay đã hết chuyến mở bán.</p>}
+        {upcoming.map((trip, index) => {
           const route = routeForTrip(trip);
           const fill = Math.round((trip.reservedSeats.length / trip.capacity) * 100);
           return (
@@ -109,7 +115,7 @@ function TodayTrips() {
                   <span style={{ width: `${fill}%` }} />
                 </div>
               </div>
-              <Link aria-label={`Mở bán vé chuyến ${trip.id}`} href="/ve-xe#dat-cho">Bán vé</Link>
+              <Link aria-label={`Mở bán vé chuyến ${trip.id}`} href={`/ve-xe/chuyen/${encodeURIComponent(trip.id)}?${new URLSearchParams({ tuyen: trip.routeId, ngay: trip.date })}`}>Bán vé</Link>
             </article>
           );
         })}
@@ -151,7 +157,7 @@ function AttentionPanel() {
         <strong>3 việc</strong>
       </div>
       <div className={styles.attentionList}>
-        <Link href="/ve-xe">
+        <Link href="/ve-xe/danh-sach">
           <i data-tone="warning" aria-hidden="true">!</i>
           <span><strong>3 đặt chỗ sắp hết thời gian giữ</strong><small>Xác nhận thanh toán trước 09:10</small></span>
           <em>Vé xe</em>
@@ -161,7 +167,7 @@ function AttentionPanel() {
           <span><strong>Chuyến 14:00 chưa hoàn tất danh sách khách</strong><small>TRP-D2203 · TP.HCM → Vũng Tàu</small></span>
           <em>Chuyến xe</em>
         </Link>
-        <Link href="/khach-hang">
+        <Link href="/quan-tri/ho-tro">
           <i data-tone="info" aria-hidden="true">i</i>
           <span><strong>1 phản hồi khách hàng cần gọi lại</strong><small>Hạn xử lý trong ca sáng</small></span>
           <em>CSKH</em>
@@ -198,28 +204,31 @@ function SalesMix() {
   );
 }
 
+export function ShiftOverview() {
+  return <div className={styles.secondaryGrid}>
+    <AttentionPanel />
+    <SalesMix />
+  </div>;
+}
+
 export default function DashboardOverview() {
   return (
     <div className={styles.dashboard}>
       <section className={styles.welcome} aria-labelledby="shift-overview-title">
         <div>
           <span className={styles.live}><i aria-hidden="true" /> Đang trong ca</span>
-          <h2 id="shift-overview-title">Chào buổi sáng, Minh</h2>
-          <p>{formatTravelDate(DEFAULT_TRAVEL_DATE)} · Theo dõi bán vé và chuyến xe trên một màn hình.</p>
+          <h2 id="shift-overview-title">Tình hình trong ca</h2>
+          <p>{formatTravelDate(DEFAULT_TRAVEL_DATE)}</p>
         </div>
         <div className={styles.welcomeActions}>
-          <Link href="/dieu-phoi">Mở điều hành</Link>
-          <Link href="/ve-xe#dat-cho">+ Bán vé mới</Link>
+          <Link href="/quan-tri/trong-ca">Xem chi tiết trong ca</Link>
+          <Link href="/ve-xe">+ Bán vé mới</Link>
         </div>
       </section>
       <MetricCards />
       <div className={styles.primaryGrid}>
         <TodayTrips />
         <QuickActions />
-      </div>
-      <div className={styles.secondaryGrid}>
-        <AttentionPanel />
-        <SalesMix />
       </div>
     </div>
   );

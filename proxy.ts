@@ -9,7 +9,8 @@ import { getSupabasePublicConfig } from "./lib/supabase/config.ts";
 
 async function refreshSupabaseSession(request: NextRequest) {
   const config = getSupabasePublicConfig();
-  const managerPage = PORTAL_ROUTES.some(({ path }) => path === request.nextUrl.pathname);
+  const pathname = request.nextUrl.pathname;
+  const managerPage = pathname !== "/quan-tri/dang-nhap" && PORTAL_ROUTES.some(({ path }) => pathname === path || pathname.startsWith(`${path}/`));
   const loginRedirect = () => NextResponse.redirect(new URL("/quan-tri/dang-nhap", request.url));
   if (!config) return managerPage ? loginRedirect() : NextResponse.next();
   let response = NextResponse.next({ request });

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import PortalShell from "../_components/PortalShell";
 import OrderWorkspace from "./_components/OrderWorkspace";
 import PilotOrderWorkspace from "./_components/PilotOrderWorkspace";
@@ -20,7 +21,12 @@ export function generateMetadata(): Metadata {
   };
 }
 
-export default function TransportOrdersPage() {
+export default async function TransportOrdersPage({ searchParams }: { searchParams: Promise<{ id?: string; new?: string }> }) {
+  const legacy = await searchParams;
+  if (legacy.new === "1") redirect("/don-hang/them");
+  if (typeof legacy.id === "string" && /^[-a-z0-9]{1,40}$/iu.test(legacy.id)) {
+    redirect(`/don-hang/${encodeURIComponent(legacy.id)}`);
+  }
   const mode = resolveCargoWorkspaceMode(process.env.KSOPS_MODE);
 
   return (

@@ -7,9 +7,11 @@ import { errorProblemResponse } from "../../../../lib/server/http/problem.ts";
 import { requestIdFromHeaders, REQUEST_ID_HEADER } from "../../../../lib/server/http/request-id.ts";
 import {
   decodeCreateWorkItemBody,
+  decodeWorkItemId,
   requireSameHostMutation,
 } from "../../../../lib/work-center.ts";
 import { requireManager } from "../../../../lib/supabase/server.ts";
+import { ApplicationError } from "../../../../modules/shared/application/errors.ts";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -26,7 +28,10 @@ export async function GET(request: Request) {
   const requestId = requestIdFromHeaders(request.headers);
   try {
     await requireManager();
-    const result = await listWorkItemsForManager();
+    const requestedId = new URL(request.url).searchParams.get("id");
+    const itemId = decodeWorkItemId(requestedId);
+    if (requestedId !== null && itemId === null) throw new ApplicationError("BAD_REQUEST", "Mã công việc không hợp lệ.");
+    const result = await listWorkItemsForManager(itemId ?? undefined);
     return Response.json(
       {
         data: result.items,

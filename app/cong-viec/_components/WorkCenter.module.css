@@ -539,3 +539,5 @@
   .metric, .metricActive, .taskCard, .taskCardSelected { transition: none; }
   .skeletonList span { animation: none; }
 }
+
+.assignmentPage { position: static; width: min(100%, 46rem); max-height: none; margin: 0; border: 1px solid #e2e7ee; border-radius: .85rem; box-shadow: none; }

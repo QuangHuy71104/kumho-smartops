@@ -1,5 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import PortalPageLink from "../../_components/PortalPageLink";
+import listStyles from "../../_components/PortalRecords.module.css";
 import {
   type FormEvent,
   useCallback,
@@ -238,17 +241,16 @@ function WorkspaceState({
   );
 }
 
-export default function PilotOrderWorkspace() {
+export default function PilotOrderWorkspace({ orderId, create = false }: { orderId?: string; create?: boolean }) {
+  const router = useRouter();
   const [phase, setPhase] = useState<WorkspacePhase>("loading");
   const [problem, setProblem] = useState<PilotProblem | null>(null);
   const [mutationProblem, setMutationProblem] = useState<PilotProblem | null>(null);
   const [principal, setPrincipal] = useState<PilotPrincipal | null>(null);
   const [referenceData, setReferenceData] = useState<PilotReferenceData>({ branches: [], locations: [] });
   const [orders, setOrders] = useState<readonly PilotCargoOrder[]>([]);
-  const [selectedId, setSelectedId] = useState("");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<PilotOrderStatus | "all">("all");
-  const [createOpen, setCreateOpen] = useState(false);
   const [createForm, setCreateForm] = useState<CreateFormState>(() => initialCreateForm());
   const [transitionTarget, setTransitionTarget] = useState<PilotOrderStatus | "">("");
   const [reasonCode, setReasonCode] = useState("");
@@ -263,10 +265,14 @@ export default function PilotOrderWorkspace() {
     () => localDateTimeAt(currentTime + 365 * 24 * 60 * 60 * 1000),
     [currentTime],
   );
-  const firstCreateFieldRef = useRef<HTMLSelectElement>(null);
-  const createTriggerRef = useRef<HTMLButtonElement>(null);
   const createMutationRef = useRef<PendingMutationKey | null>(null);
   const transitionMutationRef = useRef<PendingMutationKey | null>(null);
+
+  const readOrders = useCallback(async (signal?: AbortSignal) => {
+    if (!orderId) return requestJson("/api/v1/cargo-orders?limit=100", decodePilotOrdersEnvelope, { signal });
+    const order = await requestJson(`/api/v1/cargo-orders/${encodeURIComponent(orderId)}`, decodePilotOrderEnvelope, { signal });
+    return [order];
+  }, [orderId]);
 
   const loadWorkspace = useCallback(async (signal?: AbortSignal) => {
     setPhase("loading");
@@ -283,19 +289,12 @@ export default function PilotOrderWorkspace() {
           decodePilotReferenceEnvelope,
           { signal },
         ),
-        requestJson(
-          "/api/v1/cargo-orders?limit=100",
-          decodePilotOrdersEnvelope,
-          { signal },
-        ),
+        readOrders(signal),
       ]);
       if (signal?.aborted) return;
       setPrincipal(loadedPrincipal);
       setReferenceData(loadedReferences);
       setOrders(loadedOrders);
-      setSelectedId((current) => (
-        loadedOrders.some((order) => order.id === current) ? current : loadedOrders[0]?.id ?? ""
-      ));
       setCreateForm(initialCreateForm(loadedReferences, loadedPrincipal));
       setCurrentTime(Date.now());
       setPhase("ready");
@@ -308,20 +307,14 @@ export default function PilotOrderWorkspace() {
       setProblem(apiError.problem);
       setPhase(apiError.status === 401 ? "unauthenticated" : "error");
     }
-  }, []);
+  }, [readOrders]);
 
   const refreshOrders = useCallback(async () => {
-    const loadedOrders = await requestJson(
-      "/api/v1/cargo-orders?limit=100",
-      decodePilotOrdersEnvelope,
-    );
+    const loadedOrders = await readOrders();
     setOrders(loadedOrders);
-    setSelectedId((current) => (
-      loadedOrders.some((order) => order.id === current) ? current : loadedOrders[0]?.id ?? ""
-    ));
     setCurrentTime(Date.now());
     return loadedOrders;
-  }, []);
+  }, [readOrders]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -361,9 +354,7 @@ export default function PilotOrderWorkspace() {
       return searchable.includes(normalizedQuery);
     });
   }, [branchById, locationById, orders, query, statusFilter]);
-  const selectedOrder = visibleOrders.find((order) => order.id === selectedId)
-    ?? visibleOrders[0]
-    ?? null;
+  const selectedOrder = orders.find((order) => order.id === orderId);
   const transitionTargets = selectedOrder ? pilotTransitionTargets(selectedOrder.status) : [];
   const activeTransitionTarget = transitionTarget && transitionTargets.includes(transitionTarget)
     ? transitionTarget
@@ -402,17 +393,6 @@ export default function PilotOrderWorkspace() {
     } finally {
       setBusy(null);
     }
-  }
-
-  function openCreateForm() {
-    setCreateOpen(true);
-    setMutationProblem(null);
-    window.requestAnimationFrame(() => firstCreateFieldRef.current?.focus());
-  }
-
-  function closeCreateForm() {
-    setCreateOpen(false);
-    window.requestAnimationFrame(() => createTriggerRef.current?.focus());
   }
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
@@ -473,9 +453,7 @@ export default function PilotOrderWorkspace() {
         },
       );
       setOrders((current) => [created, ...current.filter((order) => order.id !== created.id)]);
-      setSelectedId(created.id);
-      setCreateForm(initialCreateForm(referenceData, principal));
-      closeCreateForm();
+      router.push(`/don-hang/${encodeURIComponent(created.id)}`);
       createMutationRef.current = null;
       setAnnouncement(`Đã tạo đơn ${created.publicCode}.`);
     } catch (error) {
@@ -578,21 +556,12 @@ export default function PilotOrderWorkspace() {
     <div className={styles.page}>
       <p className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">{announcement}</p>
 
-      <section className={`${styles.hero} ${styles.pilotHero}`} aria-labelledby="pilot-orders-title">
-        <div>
-          <span className={styles.eyebrow}>Đơn hàng theo quyền truy cập</span>
-          <h2 id="pilot-orders-title">Điều hành đơn hàng theo phạm vi của bạn.</h2>
-          <p>Dữ liệu đã đồng bộ và được kiểm tra quyền khi thao tác.</p>
-        </div>
-        <div className={styles.heroActions}>
-          <button className={styles.ghostButtonDark} type="button" disabled={busy !== null} onClick={() => void handleRefresh()}>
-            {busy === "refresh" ? "Đang tải…" : "Tải lại dữ liệu"}
-          </button>
-          <button ref={createTriggerRef} className={styles.heroButton} type="button" disabled={!canCreate || busy !== null} onClick={openCreateForm}>
-            <span aria-hidden="true">＋</span> Tạo đơn
-          </button>
-        </div>
-      </section>
+      {!orderId && !create && <div className={listStyles.actions}>
+        {canCreate && <PortalPageLink href="/don-hang/them" primary>+ Tạo đơn</PortalPageLink>}
+        <button className={styles.secondaryButton} type="button" disabled={busy !== null} onClick={() => void handleRefresh()}>
+          {busy === "refresh" ? "Đang tải…" : "Tải lại dữ liệu"}
+        </button>
+      </div>}
 
       <section className={styles.pilotIdentityBar} aria-label="Phiên và phạm vi vận hành">
         <span className={styles.pilotVerifiedDot} aria-hidden="true" />
@@ -608,16 +577,15 @@ export default function PilotOrderWorkspace() {
         </div>
       ) : null}
 
-      {createOpen ? (
+      {create ? (
         <section className={styles.pilotCreatePanel} aria-labelledby="pilot-create-title">
           <div className={styles.panelHeading}>
             <div><span className={styles.eyebrow}>Lệnh vận chuyển mới</span><h2 id="pilot-create-title">Tạo đơn vận chuyển</h2><p>Chọn chi nhánh và địa điểm vận hành.</p></div>
-            <button className={styles.iconButton} type="button" aria-label="Đóng biểu mẫu tạo đơn" onClick={closeCreateForm}>×</button>
           </div>
           <form className={styles.pilotCreateForm} aria-describedby={mutationProblem ? "pilot-mutation-problem" : undefined} onSubmit={(event) => void handleCreate(event)}>
             <fieldset aria-invalid={mutationProblem?.code === "FORM_INVALID" || undefined} disabled={busy !== null || !canCreate}>
               <legend className={styles.srOnly}>Thông tin đơn vận chuyển</legend>
-              <label className={styles.field}><span>Chi nhánh sở hữu</span><select ref={firstCreateFieldRef} required value={createForm.owningBranchId} onChange={(event) => setCreateForm((current) => ({ ...current, owningBranchId: event.target.value }))}>{creatableBranchOptions.map((branch) => <option key={branch.id} value={branch.id}>{branch.code} · {branch.name}</option>)}</select></label>
+              <label className={styles.field}><span>Chi nhánh sở hữu</span><select required value={createForm.owningBranchId} onChange={(event) => setCreateForm((current) => ({ ...current, owningBranchId: event.target.value }))}>{creatableBranchOptions.map((branch) => <option key={branch.id} value={branch.id}>{branch.code} · {branch.name}</option>)}</select></label>
               <label className={styles.field}><span>Mức dịch vụ</span><select value={createForm.serviceLevel} onChange={(event) => setCreateForm((current) => ({ ...current, serviceLevel: event.target.value as PilotServiceLevel }))}>{PILOT_SERVICE_LEVELS.map((level) => <option key={level} value={level}>{pilotServiceLevelLabel(level)}</option>)}</select></label>
               <label className={styles.field}><span>Điểm đi</span><select required value={createForm.originLocationId} onChange={(event) => setCreateForm((current) => ({ ...current, originLocationId: event.target.value }))}>{referenceData.locations.map((location) => <option key={location.id} value={location.id}>{location.publicCode} · {location.displayName}</option>)}</select></label>
               <label className={styles.field}><span>Điểm đến</span><select required value={createForm.destinationLocationId} onChange={(event) => setCreateForm((current) => ({ ...current, destinationLocationId: event.target.value }))}>{referenceData.locations.map((location) => <option key={location.id} value={location.id}>{location.publicCode} · {location.displayName}</option>)}</select></label>
@@ -631,6 +599,24 @@ export default function PilotOrderWorkspace() {
         </section>
       ) : null}
 
+      {selectedOrder && (
+            <section className={styles.detailPanel} aria-labelledby="pilot-order-detail-title">
+              <div className={styles.detailHeading}><div><span className={styles.eyebrow}>Chi tiết đơn</span><h2 id="pilot-order-detail-title">{selectedOrder.publicCode}</h2></div><StatusBadge status={selectedOrder.status} /></div>
+              <div className={styles.routeCard}><div className={styles.routeNodes} aria-hidden="true"><span>ĐI</span><i /><span>ĐẾN</span></div><div className={styles.routeCopy}><strong>{locationById.get(selectedOrder.originLocationId)?.displayName ?? selectedOrder.originLocationId}</strong><span>{pilotServiceLevelLabel(selectedOrder.serviceLevel)}</span><strong>{locationById.get(selectedOrder.destinationLocationId)?.displayName ?? selectedOrder.destinationLocationId}</strong></div></div>
+              <dl className={styles.detailGrid}>
+                <div><dt>Chi nhánh</dt><dd>{branchById.get(selectedOrder.owningBranchId)?.name ?? selectedOrder.owningBranchId}</dd></div><div><dt>Phiên bản</dt><dd>v{selectedOrder.version}</dd></div>
+                <div><dt>Số kiện</dt><dd>{selectedOrder.packageCount}</dd></div><div><dt>Khối lượng</dt><dd>{formatPilotWeight(selectedOrder.totalWeightGrams)}</dd></div>
+                <div><dt>Giá trị khai báo</dt><dd>{formatPilotMoney(selectedOrder.declaredValueMinor, selectedOrder.currency)}</dd></div><div><dt>Hạn SLA</dt><dd>{formatPilotDate(selectedOrder.slaDueAt)}</dd></div>
+                <div className={styles.detailWide}><dt>Khởi tạo / cập nhật</dt><dd>{formatPilotDate(selectedOrder.createdAt)} · {formatPilotDate(selectedOrder.updatedAt)}</dd></div>
+              </dl>
+              <form className={styles.pilotTransitionForm} aria-describedby={mutationProblem ? "pilot-mutation-problem" : undefined} onSubmit={(event) => void handleTransition(event)}>
+                <div className={styles.sectionTitleRow}><h3>Chuyển trạng thái</h3><span>Bản cập nhật {selectedOrder.version}</span></div>
+                {transitionTargets.length ? <><label className={styles.field}><span>Trạng thái đích</span><select value={activeTransitionTarget} onChange={(event) => { const target = event.target.value as PilotOrderStatus; setTransitionTarget(target); setReasonCode(reasonForTarget(target)); transitionMutationRef.current = null; }}>{transitionTargets.map((target) => <option key={target} value={target}>{pilotOrderStatusLabel(target)}</option>)}</select></label><label className={styles.field}><span>Mã lý do</span><input required minLength={3} maxLength={60} pattern="[A-Z][A-Z0-9_:-]*" value={activeReasonCode} onChange={(event) => { setReasonCode(event.target.value.toUpperCase()); setTransitionTarget(activeTransitionTarget); transitionMutationRef.current = null; }} /></label><button className={styles.primaryButton} type="submit" disabled={!canTransition || busy !== null}>{busy === "transition" ? "Đang cập nhật…" : "Xác nhận chuyển trạng thái"}</button><small>{canTransition ? "Quyền và trạng thái sẽ được kiểm tra khi xác nhận." : "Bạn không có quyền chuyển trạng thái này."}</small></> : <p className={styles.pilotTerminalNote}>Đơn ở trạng thái kết thúc, không còn bước chuyển hợp lệ.</p>}
+              </form>
+            </section>
+      )}
+
+      {!orderId && !create && <>
       <section className={styles.metrics} aria-label="Tổng hợp đơn hàng">
         <article className={styles.metricCard}><span className={styles.metricIcon}>ĐH</span><div><p>Tổng đơn được phép xem</p><strong>{orders.length}</strong><small>tối đa 100 bản ghi mới nhất</small></div></article>
         <article className={styles.metricCard}><span className={`${styles.metricIcon} ${styles.metricBlue}`}>→</span><div><p>Đang hoạt động</p><strong>{activeCount}</strong><small>chưa đối soát hoặc hủy</small></div></article>
@@ -646,29 +632,20 @@ export default function PilotOrderWorkspace() {
           <button className={styles.clearButton} type="button" onClick={() => { setQuery(""); setStatusFilter("all"); }}>Xóa lọc</button>
         </div>
 
-        <div className={styles.workspace}>
-          <div className={styles.orderListWrap}>
-            {visibleOrders.length ? <ol className={styles.orderList} aria-label="Các đơn vận tải">{visibleOrders.map((order) => <li key={order.id}><button className={selectedOrder?.id === order.id ? styles.orderCardSelected : styles.orderCard} type="button" aria-pressed={selectedOrder?.id === order.id} onClick={() => setSelectedId(order.id)}><span className={styles.orderTopline}><span><strong>{order.publicCode}</strong><small>{pilotServiceLevelLabel(order.serviceLevel)} · v{order.version}</small></span><StatusBadge status={order.status} /></span><span className={styles.orderRoute}><strong>{locationById.get(order.originLocationId)?.displayName ?? order.originLocationId}</strong><i aria-hidden="true">→</i><strong>{locationById.get(order.destinationLocationId)?.displayName ?? order.destinationLocationId}</strong></span><span className={styles.orderMeta}><span>{branchById.get(order.owningBranchId)?.name ?? order.owningBranchId}</span><span>{order.packageCount} kiện · {formatPilotWeight(order.totalWeightGrams)}</span></span><span className={styles.orderBottomline}><span>SLA: {formatPilotDate(order.slaDueAt)}</span><span>Cập nhật: {formatPilotDate(order.updatedAt)}</span></span></button></li>)}</ol> : <div className={styles.emptyState}><span aria-hidden="true">⌕</span><h3>Không có đơn phù hợp</h3><p>Thay đổi bộ lọc hoặc tạo đơn mới nếu bạn có quyền.</p></div>}
-          </div>
-
-          {selectedOrder ? (
-            <aside className={styles.detailPanel} aria-labelledby="pilot-order-detail-title">
-              <div className={styles.detailHeading}><div><span className={styles.eyebrow}>Chi tiết đơn</span><h2 id="pilot-order-detail-title">{selectedOrder.publicCode}</h2></div><StatusBadge status={selectedOrder.status} /></div>
-              <div className={styles.routeCard}><div className={styles.routeNodes} aria-hidden="true"><span>ĐI</span><i /><span>ĐẾN</span></div><div className={styles.routeCopy}><strong>{locationById.get(selectedOrder.originLocationId)?.displayName ?? selectedOrder.originLocationId}</strong><span>{pilotServiceLevelLabel(selectedOrder.serviceLevel)}</span><strong>{locationById.get(selectedOrder.destinationLocationId)?.displayName ?? selectedOrder.destinationLocationId}</strong></div></div>
-              <dl className={styles.detailGrid}>
-                <div><dt>Chi nhánh</dt><dd>{branchById.get(selectedOrder.owningBranchId)?.name ?? selectedOrder.owningBranchId}</dd></div><div><dt>Phiên bản</dt><dd>v{selectedOrder.version}</dd></div>
-                <div><dt>Số kiện</dt><dd>{selectedOrder.packageCount}</dd></div><div><dt>Khối lượng</dt><dd>{formatPilotWeight(selectedOrder.totalWeightGrams)}</dd></div>
-                <div><dt>Giá trị khai báo</dt><dd>{formatPilotMoney(selectedOrder.declaredValueMinor, selectedOrder.currency)}</dd></div><div><dt>Hạn SLA</dt><dd>{formatPilotDate(selectedOrder.slaDueAt)}</dd></div>
-                <div className={styles.detailWide}><dt>Khởi tạo / cập nhật</dt><dd>{formatPilotDate(selectedOrder.createdAt)} · {formatPilotDate(selectedOrder.updatedAt)}</dd></div>
-              </dl>
-              <form className={styles.pilotTransitionForm} aria-describedby={mutationProblem ? "pilot-mutation-problem" : undefined} onSubmit={(event) => void handleTransition(event)}>
-                <div className={styles.sectionTitleRow}><h3>Chuyển trạng thái</h3><span>Bản cập nhật {selectedOrder.version}</span></div>
-                {transitionTargets.length ? <><label className={styles.field}><span>Trạng thái đích</span><select value={activeTransitionTarget} onChange={(event) => { const target = event.target.value as PilotOrderStatus; setTransitionTarget(target); setReasonCode(reasonForTarget(target)); transitionMutationRef.current = null; }}>{transitionTargets.map((target) => <option key={target} value={target}>{pilotOrderStatusLabel(target)}</option>)}</select></label><label className={styles.field}><span>Mã lý do</span><input required minLength={3} maxLength={60} pattern="[A-Z][A-Z0-9_:-]*" value={activeReasonCode} onChange={(event) => { setReasonCode(event.target.value.toUpperCase()); setTransitionTarget(activeTransitionTarget); transitionMutationRef.current = null; }} /></label><button className={styles.primaryButton} type="submit" disabled={!canTransition || busy !== null}>{busy === "transition" ? "Đang cập nhật…" : "Xác nhận chuyển trạng thái"}</button><small>{canTransition ? "Quyền và trạng thái sẽ được kiểm tra khi xác nhận." : "Bạn không có quyền chuyển trạng thái này."}</small></> : <p className={styles.pilotTerminalNote}>Đơn ở trạng thái kết thúc, không còn bước chuyển hợp lệ.</p>}
-              </form>
-            </aside>
-          ) : null}
-        </div>
+        {visibleOrders.length > 0 ? <div className={listStyles.tableWrap}>
+          <table className={listStyles.table} aria-labelledby="pilot-order-list-title">
+            <thead><tr>{["Đơn hàng", "Tuyến", "Trạng thái", "Hạn SLA", "Thao tác"].map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+            <tbody>{visibleOrders.map((order) => <tr key={order.id}>
+              <td><strong>{order.publicCode}</strong><small>{pilotServiceLevelLabel(order.serviceLevel)}</small><small className={listStyles.mobileInfo}>{pilotOrderStatusLabel(order.status)} · {formatPilotDate(order.slaDueAt)}</small></td>
+              <td>{locationById.get(order.originLocationId)?.displayName ?? order.originLocationId} → {locationById.get(order.destinationLocationId)?.displayName ?? order.destinationLocationId}</td>
+              <td><StatusBadge status={order.status} /></td>
+              <td>{formatPilotDate(order.slaDueAt)}</td>
+              <td><PortalPageLink href={`/don-hang/${encodeURIComponent(order.id)}`} label={`Xem thêm đơn ${order.publicCode}`}>Xem thêm</PortalPageLink></td>
+            </tr>)}</tbody>
+          </table>
+        </div> : <p className={listStyles.empty}>Không có đơn phù hợp.</p>}
       </section>
+      </>}
     </div>
   );
 }

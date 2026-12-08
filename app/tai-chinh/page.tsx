@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import PortalPageLink from "../_components/PortalPageLink";
 import PortalShell from "../_components/PortalShell";
 import FinanceDashboard from "./FinanceDashboard";
 
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function FinancePage() {
   return (
-    <PortalShell activePath="/tai-chinh" eyebrow="Kiểm soát vận hành" title="Tài chính" subtitle="Doanh thu · Công nợ · Chi phí">
+    <PortalShell activePath="/tai-chinh" eyebrow="Kiểm soát vận hành" title="Tài chính" subtitle="Tra cứu hóa đơn và công nợ." headerActions={<PortalPageLink href="/tai-chinh/dong-tien">Dòng tiền và chi phí</PortalPageLink>}>
       <FinanceDashboard />
     </PortalShell>
   );

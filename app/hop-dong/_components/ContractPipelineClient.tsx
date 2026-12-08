@@ -1,6 +1,9 @@
 "use client";
 
 import { type FormEvent, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import PortalPageLink from "../../_components/PortalPageLink";
+import recordStyles from "../../_components/PortalRecords.module.css";
 import { useDemoAccess } from "../../_components/access/DemoAccessProvider";
 import { useWorkspaceState } from "../../_hooks/useWorkspaceState";
 import {
@@ -26,14 +29,14 @@ import {
 } from "../_lib/contract-data";
 import styles from "../Contracts.module.css";
 
-export default function ContractPipelineClient() {
+export default function ContractPipelineClient({ requestId, create = false }: { requestId?: string; create?: boolean }) {
+  const router = useRouter();
   const { can } = useDemoAccess();
   const canCreateContract = can("contract:create");
   const canTransitionContract = can("contract:transition");
-  const [created, setCreated, resetCreated] = useWorkspaceState({ stateKey: "contracts", cacheKey: CONTRACT_STORAGE_KEY, initialValue: EMPTY_CREATED_REQUESTS, decode: decodeCreatedContractRequests });
+  const [created, setCreated, , loaded] = useWorkspaceState({ stateKey: "contracts", cacheKey: CONTRACT_STORAGE_KEY, initialValue: EMPTY_CREATED_REQUESTS, decode: decodeCreatedContractRequests });
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<(typeof CONTRACT_FILTERS)[number]>("Tất cả");
-  const [selectedId, setSelectedId] = useState("HĐ-26-1042");
   const [draft, setDraft] = useState<ContractDraft>(EMPTY_CONTRACT_DRAFT);
   const [formError, setFormError] = useState("");
   const [announcement, setAnnouncement] = useState("");
@@ -44,7 +47,7 @@ export default function ContractPipelineClient() {
     return requests.filter((request) => (statusFilter === "Tất cả" || request.status === statusFilter)
       && (!normalized || [request.id, request.title, request.groupType, request.owner, request.destination].join(" ").toLocaleLowerCase("vi").includes(normalized)));
   }, [query, requests, statusFilter]);
-  const selected = requests.find((request) => request.id === selectedId) ?? requests[0];
+  const selected = requests.find((request) => request.id === requestId);
 
   function submitRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -61,7 +64,7 @@ export default function ContractPipelineClient() {
     }
     const request = buildContractRequest(draft, Date.now());
     setCreated((current) => [request, ...current]);
-    setSelectedId(request.id);
+    router.push(`/hop-dong/${encodeURIComponent(request.id)}`);
     setDraft(EMPTY_CONTRACT_DRAFT);
     setFormError("");
     setAnnouncement(`Đã tạo yêu cầu ${request.id}.`);
@@ -78,7 +81,6 @@ export default function ContractPipelineClient() {
     setCreated((current) => current.some((item) => item.id === request.id)
       ? current.map((item) => item.id === request.id ? updated : item)
       : [updated, ...current]);
-    setSelectedId(updated.id);
     setAnnouncement(`Đã chuyển ${request.id} sang ${nextStage}.`);
   }
 
@@ -89,38 +91,10 @@ export default function ContractPipelineClient() {
 
   const nextStage = selected ? nextContractStage(selected.status) : null;
 
-  return (
-    <div className={styles.module}>
+  if (create || requestId) {
+    return <div className={styles.module}>
       <p className="sr-only" aria-atomic="true" aria-live="polite">{announcement}</p>
-
-      <section className={styles.metrics} aria-label="Tổng hợp quy trình hợp đồng">
-        <article><span>Yêu cầu đang mở</span><strong>{String(requests.filter((item) => item.status !== "Đã xác nhận").length).padStart(2, "0")}</strong><small>toàn bộ quy trình</small></article>
-        <article><span>Chờ lập báo giá</span><strong>{String(requests.filter((item) => item.status === "Chờ báo giá").length).padStart(2, "0")}</strong><small>cần hoàn thiện phương án</small></article>
-        <article><span>Giá trị dự kiến</span><strong>{formatContractValue(requests.reduce((sum, item) => sum + item.estimatedValue, 0))}</strong><small>tổng yêu cầu đang theo dõi</small></article>
-        <article><span>Tỷ lệ xác nhận</span><strong>68%</strong><small>30 ngày gần nhất</small></article>
-      </section>
-
-      <section className={styles.controlBar} aria-label="Tìm và lọc yêu cầu">
-        <label><span>Tìm yêu cầu</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Mã, hành trình, nhóm phụ trách..." /></label>
-        <label><span>Trạng thái</span><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as (typeof CONTRACT_FILTERS)[number])}>{CONTRACT_FILTERS.map((item) => <option key={item}>{item}</option>)}</select></label>
-        {created.length > 0 ? <button onClick={resetCreated} type="button">Xóa yêu cầu tự tạo</button> : <span>{visible.length} yêu cầu phù hợp</span>}
-      </section>
-
-      <section className={styles.pipeline} aria-labelledby="pipeline-title">
-        <div className={styles.sectionHeading}><div><span>QUY TRÌNH BÁN HÀNG</span><h2 id="pipeline-title">Yêu cầu thuê xe</h2></div><p>Từ tiếp nhận đến xác nhận.</p></div>
-        <div className={styles.pipelineScroller}>
-          {CONTRACT_STAGES.map((stage) => {
-            const stageRequests = visible.filter((request) => request.status === stage);
-            return <section className={styles.stage} key={stage} aria-label={`${stage}: ${stageRequests.length} yêu cầu`}><header><span>{stage}</span><strong>{stageRequests.length}</strong></header><div>{stageRequests.map((request) => <button aria-pressed={selected?.id === request.id} className={selected?.id === request.id ? styles.requestActive : styles.requestCard} key={request.id} onClick={() => setSelectedId(request.id)} type="button"><span>{request.id}</span><strong>{request.title}</strong><small>{request.groupType} · {request.passengerCount} khách</small><dl><div><dt>Phương án</dt><dd>{request.vehicleCount} × {request.vehicleType}</dd></div><div><dt>Dự kiến</dt><dd>{formatContractValue(request.estimatedValue)}</dd></div></dl><em>{request.owner}</em></button>)}</div>{stageRequests.length === 0 ? <p>Chưa có yêu cầu</p> : null}</section>;
-          })}
-        </div>
-      </section>
-
-      <div className={styles.lowerGrid}>
-        <section className={styles.detail} aria-labelledby="request-detail-title" aria-live="polite">
-          {selected ? <><div className={styles.detailHeading}><div><span>{selected.id}</span><h2 id="request-detail-title">{selected.title}</h2><p>{selected.groupType} · Tạo {selected.createdAt}</p></div><i data-status={selected.status}>{selected.status}</i></div><dl className={styles.detailGrid}><div><dt>Quy mô đoàn</dt><dd>{selected.passengerCount} khách</dd></div><div><dt>Phương án xe</dt><dd>{selected.vehicleCount} × {selected.vehicleType}</dd></div><div><dt>Thời gian</dt><dd>{formatContractDate(selected.startDate)} – {formatContractDate(selected.endDate)}</dd></div><div><dt>Phụ trách</dt><dd>{selected.owner}</dd></div><div><dt>Điểm đón</dt><dd>{selected.pickup}</dd></div><div><dt>Điểm đến</dt><dd>{selected.destination}</dd></div></dl><div className={styles.capacity}><div><span>Nhu cầu ghế</span><strong>{selected.passengerCount}/{vehicleCapacity(selected.vehicleType) * selected.vehicleCount}</strong></div><div className={styles.capacityBar} role="progressbar" aria-label="Tỷ lệ sử dụng ghế dự kiến" aria-valuemin={0} aria-valuemax={vehicleCapacity(selected.vehicleType) * selected.vehicleCount} aria-valuenow={selected.passengerCount}><span style={{ width: `${Math.min(100, (selected.passengerCount / (vehicleCapacity(selected.vehicleType) * selected.vehicleCount)) * 100)}%` }} /></div></div><div className={styles.gates}><h3>Kiểm soát trước báo giá</h3>{["Xác nhận quy mô và thời gian", "Kiểm tra khả dụng loại xe", "Ước tính hành trình và chi phí", "Kiểm tra chéo trước khi gửi"].map((item, index) => <div key={item}><span>{index + 1}</span><p><strong>{item}</strong><small>{index < CONTRACT_STAGES.indexOf(selected.status) ? "Đã hoàn tất" : "Chờ thực hiện"}</small></p></div>)}</div>{nextStage ? <button className={styles.advanceButton} disabled={!canTransitionContract} title={canTransitionContract ? undefined : "Vai trò hiện tại không có quyền chuyển trạng thái hợp đồng."} onClick={() => advanceRequest(selected)} type="button">Chuyển sang “{nextStage}”</button> : <div className={styles.confirmed}>Yêu cầu đã ở trạng thái đã xác nhận.</div>}</> : null}
-        </section>
-
+      {create ? (
         <section className={styles.createPanel} id="tao-yeu-cau" aria-labelledby="create-request-title">
           <div className={styles.createHeading}><span>Phiếu yêu cầu mới</span><h2 id="create-request-title">Tạo yêu cầu báo giá</h2><p>Nhập đầy đủ thông tin hành trình để bộ phận điều phối khảo sát phương án xe.</p></div>
           <form onSubmit={submitRequest}>
@@ -138,7 +112,44 @@ export default function ContractPipelineClient() {
             <button className={styles.submitButton} disabled={!canCreateContract} title={canCreateContract ? undefined : "Vai trò hiện tại không có quyền tạo yêu cầu hợp đồng."} type="submit">Tạo yêu cầu</button>
           </form>
         </section>
-      </div>
+      ) : selected ? (
+        <section className={styles.detail} aria-labelledby="request-detail-title" aria-live="polite">
+          {selected ? <><div className={styles.detailHeading}><div><span>{selected.id}</span><h2 id="request-detail-title">{selected.title}</h2><p>{selected.groupType} · Tạo {selected.createdAt}</p></div><i data-status={selected.status}>{selected.status}</i></div><dl className={styles.detailGrid}><div><dt>Quy mô đoàn</dt><dd>{selected.passengerCount} khách</dd></div><div><dt>Phương án xe</dt><dd>{selected.vehicleCount} × {selected.vehicleType}</dd></div><div><dt>Thời gian</dt><dd>{formatContractDate(selected.startDate)} – {formatContractDate(selected.endDate)}</dd></div><div><dt>Phụ trách</dt><dd>{selected.owner}</dd></div><div><dt>Điểm đón</dt><dd>{selected.pickup}</dd></div><div><dt>Điểm đến</dt><dd>{selected.destination}</dd></div></dl><div className={styles.capacity}><div><span>Nhu cầu ghế</span><strong>{selected.passengerCount}/{vehicleCapacity(selected.vehicleType) * selected.vehicleCount}</strong></div><div className={styles.capacityBar} role="progressbar" aria-label="Tỷ lệ sử dụng ghế dự kiến" aria-valuemin={0} aria-valuemax={vehicleCapacity(selected.vehicleType) * selected.vehicleCount} aria-valuenow={selected.passengerCount}><span style={{ width: `${Math.min(100, (selected.passengerCount / (vehicleCapacity(selected.vehicleType) * selected.vehicleCount)) * 100)}%` }} /></div></div><div className={styles.gates}><h3>Kiểm soát trước báo giá</h3>{["Xác nhận quy mô và thời gian", "Kiểm tra khả dụng loại xe", "Ước tính hành trình và chi phí", "Kiểm tra chéo trước khi gửi"].map((item, index) => <div key={item}><span>{index + 1}</span><p><strong>{item}</strong><small>{index < CONTRACT_STAGES.indexOf(selected.status) ? "Đã hoàn tất" : "Chờ thực hiện"}</small></p></div>)}</div>{nextStage ? <button className={styles.advanceButton} disabled={!canTransitionContract} title={canTransitionContract ? undefined : "Vai trò hiện tại không có quyền chuyển trạng thái hợp đồng."} onClick={() => advanceRequest(selected)} type="button">Chuyển sang “{nextStage}”</button> : <div className={styles.confirmed}>Yêu cầu đã ở trạng thái đã xác nhận.</div>}</> : null}
+        </section>
+      ) : <p role="status">{loaded ? "Không tìm thấy yêu cầu thuê xe." : "Đang tải yêu cầu…"}</p>}
+    </div>;
+  }
+
+  return (
+    <div className={styles.module}>
+      <p className="sr-only" aria-atomic="true" aria-live="polite">{announcement}</p>
+
+      <section className={styles.metrics} aria-label="Tổng hợp quy trình hợp đồng">
+        <article><span>Yêu cầu đang mở</span><strong>{String(requests.filter((item) => item.status !== "Đã xác nhận").length).padStart(2, "0")}</strong><small>toàn bộ quy trình</small></article>
+        <article><span>Chờ lập báo giá</span><strong>{String(requests.filter((item) => item.status === "Chờ báo giá").length).padStart(2, "0")}</strong><small>cần hoàn thiện phương án</small></article>
+        <article><span>Giá trị dự kiến</span><strong>{formatContractValue(requests.reduce((sum, item) => sum + item.estimatedValue, 0))}</strong><small>tổng yêu cầu đang theo dõi</small></article>
+        <article><span>Tỷ lệ xác nhận</span><strong>68%</strong><small>30 ngày gần nhất</small></article>
+      </section>
+
+      <section className={styles.controlBar} aria-label="Tìm và lọc yêu cầu">
+        <label><span>Tìm yêu cầu</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Mã, hành trình, nhóm phụ trách..." /></label>
+        <label><span>Trạng thái</span><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as (typeof CONTRACT_FILTERS)[number])}>{CONTRACT_FILTERS.map((item) => <option key={item}>{item}</option>)}</select></label>
+        <span>{visible.length} yêu cầu phù hợp</span>
+      </section>
+
+      <section className={recordStyles.panel} aria-labelledby="pipeline-title">
+        <div className={recordStyles.panelHeader}><h2 id="pipeline-title">Yêu cầu thuê xe</h2></div>
+        {visible.length > 0 ? <div className={recordStyles.tableWrap}><table className={recordStyles.table} aria-labelledby="pipeline-title">
+          <thead><tr>{["Yêu cầu", "Phương án xe", "Trạng thái", "Giá dự kiến", "Thao tác"].map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+          <tbody>{visible.map((request) => <tr key={request.id}>
+            <td><strong>{request.title}</strong><small>{request.id} · {request.groupType}</small><small className={recordStyles.mobileInfo}>{request.status} · {formatContractValue(request.estimatedValue)}</small></td>
+            <td>{request.vehicleCount} × {request.vehicleType}<small>{request.passengerCount} khách</small></td>
+            <td>{request.status}</td>
+            <td>{formatContractValue(request.estimatedValue)}</td>
+            <td><PortalPageLink href={`/hop-dong/${encodeURIComponent(request.id)}`} label={`Xem thêm yêu cầu ${request.id}`}>Xem thêm</PortalPageLink></td>
+          </tr>)}</tbody>
+        </table></div> : <p className={recordStyles.empty}>Không có yêu cầu phù hợp.</p>}
+      </section>
     </div>
   );
 }

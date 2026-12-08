@@ -107,6 +107,14 @@ export function buildContractRequest(draft: ContractDraft, timestamp: number): C
   };
 }
 
+export function decodeContractPathId(segment: string) {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return null;
+  }
+}
+
 function isContractRequest(value: unknown): value is ContractRequest {
   if (typeof value !== "object" || value === null) return false;
   const request = value as Record<string, unknown>;

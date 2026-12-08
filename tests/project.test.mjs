@@ -52,14 +52,14 @@ test("all transport product routes and enterprise documents are present", async 
 
 test("public copy identifies the transport operations scope", async () => {
   const shell = await read("app/_components/PortalShell.tsx");
-  const dashboard = await read("app/_components/dashboard/DashboardOverview.tsx");
+  const dashboard = await read("app/quan-tri/page.tsx");
   const readme = await read("README.md");
 
   assert.match(shell, /Transport Control/);
   assert.match(shell, /Điều hành vận tải tập trung/);
   assert.match(shell, /Dữ liệu cập nhật liên tục/);
   assert.doesNotMatch(shell, /MOCK DATA|dữ liệu giả lập|không phải hệ thống chính thức/i);
-  assert.match(dashboard, /Theo dõi bán vé và chuyến xe/);
+  assert.match(dashboard, /Theo dõi bán vé, điều phối/);
   assert.match(readme, /đội xe, tài xế, đơn vận chuyển hàng hóa/i);
 });
 

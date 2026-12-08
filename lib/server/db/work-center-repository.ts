@@ -181,17 +181,17 @@ export function summarizeWorkItems(items: readonly WorkItem[]): WorkItemSummary 
   });
 }
 
-export async function listWorkItemsForManager() {
+export async function listWorkItemsForManager(itemId?: string) {
   const result = await getWorkspacePool().query<WorkItemRow>(
     `SELECT *
        FROM public.work_items
-      WHERE organization_id = $1
+      WHERE organization_id = $1 AND ($2::text IS NULL OR id = $2)
       ORDER BY
         CASE WHEN status = 'completed' THEN 1 ELSE 0 END,
         CASE priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END,
         due_at,
         id`,
-    [ORGANIZATION_ID],
+    [ORGANIZATION_ID, itemId ?? null],
   );
   const items = await hydrateWorkItems(getWorkspacePool(), result.rows);
   return Object.freeze({ items: Object.freeze(items), summary: summarizeWorkItems(items) });
