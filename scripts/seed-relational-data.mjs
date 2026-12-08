@@ -124,27 +124,20 @@ try {
     }
 
     for (const customer of customerRecords) {
-      await client.query(
+      const inserted = await client.query(
         `INSERT INTO public.customers
            (id, organization_id, display_name, customer_type, segment, risk_level, satisfaction,
             order_count, lifetime_value, last_interaction, account_owner, service_preference, note)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-         ON CONFLICT (id) DO UPDATE SET
-           display_name = EXCLUDED.display_name, customer_type = EXCLUDED.customer_type,
-           segment = EXCLUDED.segment, risk_level = EXCLUDED.risk_level,
-           satisfaction = EXCLUDED.satisfaction, order_count = EXCLUDED.order_count,
-           lifetime_value = EXCLUDED.lifetime_value, last_interaction = EXCLUDED.last_interaction,
-           account_owner = EXCLUDED.account_owner, service_preference = EXCLUDED.service_preference,
-           note = EXCLUDED.note, updated_at = now()`,
+         ON CONFLICT (id) DO NOTHING`,
         [customer.id, ORGANIZATION_ID, customer.displayName, customer.type, customer.segment, customer.risk,
           customer.satisfaction, customer.orderCount, customer.lifetimeValue, customer.lastInteraction,
           customer.owner, customer.servicePreference, customer.note],
       );
-      await client.query("DELETE FROM public.customer_tags WHERE customer_id = $1", [customer.id]);
+      if (!inserted.rowCount) continue;
       for (const tag of customer.tags) {
         await client.query("INSERT INTO public.customer_tags (customer_id, tag) VALUES ($1, $2)", [customer.id, tag]);
       }
-      await client.query("DELETE FROM public.customer_orders WHERE customer_id = $1", [customer.id]);
       for (const order of customer.orders) {
         await client.query(
           `INSERT INTO public.customer_orders

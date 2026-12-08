@@ -46,7 +46,3 @@ export const customerRecords: CustomerRecord[] = [
 export function formatCustomerValue(value: number) {
   return new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(value);
 }
-
-export function averageSatisfaction(records: CustomerRecord[]) {
-  return records.length ? records.reduce((sum, item) => sum + item.satisfaction, 0) / records.length : 0;
-}

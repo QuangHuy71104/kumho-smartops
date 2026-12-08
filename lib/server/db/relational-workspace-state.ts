@@ -12,6 +12,7 @@ import { buildTicketTrips, type DemoBooking } from "../../../app/ve-xe/_lib/tick
 import { seatLayout } from "../../../app/ve-xe/_lib/seat-layout.ts";
 import type { WorkspaceStateKey } from "../../workspace-state.ts";
 import { getWorkspacePool } from "./workspace-pool.ts";
+import { listCustomerProfiles } from "./customer-crm.ts";
 import { ONLINE_GOOGLE_EMAIL_SUFFIX } from "../payments/vnpay-google-session.ts";
 
 const ORGANIZATION_ID = "KSO-TRANSPORT";
@@ -291,37 +292,6 @@ async function readContracts(queryable: Queryable, source: "catalog" | "operator
   )).map(contractFromRow);
 }
 
-async function readCustomers(queryable: Queryable) {
-  const [customerRows, tagRows, orderRows] = await Promise.all([
-    rows(queryable, "SELECT * FROM public.customers ORDER BY id"),
-    rows(queryable, "SELECT * FROM public.customer_tags ORDER BY customer_id, tag"),
-    rows(queryable, "SELECT * FROM public.customer_orders ORDER BY customer_id, service_date DESC, id"),
-  ]);
-  return customerRows.map((row) => ({
-    id: row.id,
-    displayName: row.display_name,
-    type: row.customer_type,
-    segment: row.segment,
-    risk: row.risk_level,
-    satisfaction: Number(row.satisfaction),
-    orderCount: Number(row.order_count),
-    lifetimeValue: Number(row.lifetime_value),
-    lastInteraction: row.last_interaction,
-    owner: row.account_owner,
-    servicePreference: row.service_preference,
-    tags: tagRows.filter((tag) => tag.customer_id === row.id).map((tag) => tag.tag),
-    note: row.note,
-    orders: orderRows.filter((order) => order.customer_id === row.id).map((order) => ({
-      id: order.id,
-      date: dateLabel(order.service_date),
-      service: order.service_name,
-      route: order.route_label,
-      value: Number(order.order_value),
-      status: order.status,
-    })),
-  }));
-}
-
 export async function readMaintenance(queryable: Queryable = getWorkspacePool()): Promise<MaintenanceSnapshot> {
   const [orderRows, checklistRows, scheduleRows] = await Promise.all([
     rows(queryable, "SELECT * FROM public.maintenance_orders ORDER BY due_date, id"),
@@ -454,7 +424,7 @@ export async function readRelationalWorkspaceState(
     case "bookings": return readBookings(queryable);
     case "contract-catalog": return readContracts(queryable, "catalog");
     case "contracts": return readContracts(queryable, "operator");
-    case "customers": return readCustomers(queryable);
+    case "customers": return listCustomerProfiles();
     case "maintenance": return readMaintenance(queryable);
     case "maintenance-checklists": return readChecklistStore(queryable);
     case "finance": return readFinance(queryable);
