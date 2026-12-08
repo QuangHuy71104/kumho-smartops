@@ -16,7 +16,6 @@ import { cashFlow, decodePaidInvoiceIds, expenseBreakdown, invoices } from "../a
 import { routePerformance, servicePerformance, snapshots } from "../app/bao-cao/_lib/reports.ts";
 import {
   decodeDemoBookings,
-  INITIAL_BOOKINGS,
   ticketRoutes,
   ticketTrips,
 } from "../app/ve-xe/_lib/ticket-data.ts";
@@ -75,7 +74,8 @@ try {
 
     const currentOrders = await legacyPayload(client, "orders", decodeStoredOrders, demoOrders);
     const currentDispatch = await legacyPayload(client, "dispatch", decodeStoredDispatchTasks, demoDispatchTasks);
-    const currentBookings = await legacyPayload(client, "bookings", decodeDemoBookings, INITIAL_BOOKINGS);
+    const currentBookings = (await legacyPayload(client, "bookings", decodeDemoBookings, []))
+      .filter((booking) => !/^BK-[0-9]{6}-[0-9]{3}(?:-F)?$/u.test(booking.id));
     const createdContracts = await legacyPayload(client, "contracts", decodeCreatedContractRequests, []);
     const checklistStore = await legacyPayload(client, "maintenance-checklists", decodeChecklistStore, {});
     const manuallyPaidIds = await legacyPayload(client, "paid-invoices", decodePaidInvoiceIds, []);

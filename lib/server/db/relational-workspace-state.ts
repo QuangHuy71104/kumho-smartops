@@ -179,7 +179,7 @@ async function ensureDailyTicketTrips(queryable: Queryable) {
     ON CONFLICT DO NOTHING`, [OPERATING_TIME_ZONE, JSON.stringify(buildTicketTrips())]);
 }
 
-export async function readTicketCatalog(queryable: Queryable = getWorkspacePool(), includeOperationalSeats = false) {
+export async function readTicketCatalog(queryable: Queryable = getWorkspacePool()) {
   await ensureDailyTicketTrips(queryable);
   const [routeRows, tripRows, seatRows] = await Promise.all([
     rows(queryable, "SELECT * FROM public.ticket_routes WHERE status = 'active' ORDER BY id"),
@@ -188,7 +188,7 @@ export async function readTicketCatalog(queryable: Queryable = getWorkspacePool(
       WHERE status IN ('scheduled', 'boarding')
         AND service_date + departure_time > clock_timestamp() AT TIME ZONE $1
       ORDER BY service_date, departure_time, id`, [OPERATING_TIME_ZONE]),
-    rows(queryable, "SELECT trip_id, seat_code, reservation_type FROM public.trip_reserved_seats ORDER BY trip_id, seat_code"),
+    rows(queryable, "SELECT trip_id, seat_code FROM public.trip_reserved_seats ORDER BY trip_id, seat_code"),
   ]);
   return {
     routes: routeRows.map((row) => ({ id: row.id, origin: row.origin, destination: row.destination, duration: row.duration_label })),
@@ -209,9 +209,6 @@ export async function readTicketCatalog(queryable: Queryable = getWorkspacePool(
         capacity: Number(row.seat_capacity),
         price: Number(row.ticket_price),
         reservedSeats: reservations.map((seat) => seat.seat_code),
-        ...(includeOperationalSeats ? {
-          operationalSeats: reservations.filter((seat) => seat.reservation_type === "operational").map((seat) => seat.seat_code),
-        } : {}),
       };
     }),
   };

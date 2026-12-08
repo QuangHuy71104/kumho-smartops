@@ -1,4 +1,4 @@
-import { addOperatingDays, clockToMinutes, operatingClock, operatingDate } from "../../_lib/operating-time.ts";
+import { addOperatingDays, clockToMinutes, operatingDate } from "../../_lib/operating-time.ts";
 import { seatLayout, seatPositions, type SeatLayout } from "./seat-layout.ts";
 
 export type TicketRoute = {
@@ -86,7 +86,7 @@ export const ticketRoutes: TicketRoute[] = [
   { id: "RT-SG-CT", origin: "Bến xe Miền Đông Mới", destination: "Bến xe Trung tâm Cần Thơ", duration: "3 giờ 45 phút" },
 ];
 
-type TripTemplate = Omit<TicketTrip, "id" | "date"> & { key: string };
+type TripTemplate = Omit<TicketTrip, "id" | "date" | "reservedSeats"> & { key: string };
 
 const VEHICLE_OPTIONS = {
   sleeper: { vehicle: "Giường nằm 34 chỗ", seatLayout: "sleeper", capacity: 34, serviceClass: "Tiêu chuẩn", price: 360000 },
@@ -97,12 +97,12 @@ const VEHICLE_OPTIONS = {
 } as const;
 
 const DAILY_TRIPS: TripTemplate[] = [
-  { key: "SV0630", routeId: "RT-SG-VT", departure: "06:30", arrival: "09:00", vehicle: "Xe ghế 28 chỗ", serviceClass: "Tiêu chuẩn", pickupPoint: "Quầy đón số 3 · Bến xe Miền Đông Mới", dropoffPoint: "Bến xe Vũng Tàu", capacity: 28, price: 145000, reservedSeats: ["A01", "B01"] },
-  { key: "SV1400", routeId: "RT-SG-VT", departure: "14:00", arrival: "16:30", vehicle: "Xe ghế 28 chỗ", serviceClass: "Tiêu chuẩn", pickupPoint: "Quầy đón số 3 · Bến xe Miền Đông Mới", dropoffPoint: "Văn phòng 192 Nam Kỳ Khởi Nghĩa", capacity: 28, price: 145000, reservedSeats: ["A02", "D02"] },
-  { key: "SB2000", routeId: "RT-SG-BMT", departure: "20:00", arrival: "02:15", pickupPoint: "Quầy đón số 8 · Bến xe Miền Đông Mới", dropoffPoint: "Bến xe phía Nam Buôn Ma Thuột", reservedSeats: ["A01", "C03"], ...VEHICLE_OPTIONS.sleeper },
-  { key: "VS1000", routeId: "RT-VT-SG", departure: "10:00", arrival: "12:35", vehicle: "Xe ghế 24 chỗ", serviceClass: "Tiêu chuẩn", pickupPoint: "Quầy đón số 2 · Bến xe Vũng Tàu", dropoffPoint: "Bến xe Miền Đông Mới", capacity: 24, price: 145000, reservedSeats: ["B01", "D04"] },
-  { key: "SC0800", routeId: "RT-SG-CT", departure: "08:00", arrival: "11:45", vehicle: "Xe ghế 28 chỗ", serviceClass: "Linh hoạt", pickupPoint: "Quầy đón số 2 · Bến xe Miền Tây", dropoffPoint: "Bến xe Trung tâm Cần Thơ", capacity: 28, price: 210000, reservedSeats: ["A01", "B05"] },
-  { key: "SB2230", routeId: "RT-SG-BMT", departure: "22:30", arrival: "04:45", pickupPoint: "Quầy đón số 8 · Bến xe Miền Đông Mới", dropoffPoint: "Bến xe phía Nam Buôn Ma Thuột", reservedSeats: [], ...VEHICLE_OPTIONS.cabin24 },
+  { key: "SV0630", routeId: "RT-SG-VT", departure: "06:30", arrival: "09:00", vehicle: "Xe ghế 28 chỗ", serviceClass: "Tiêu chuẩn", pickupPoint: "Quầy đón số 3 · Bến xe Miền Đông Mới", dropoffPoint: "Bến xe Vũng Tàu", capacity: 28, price: 145000 },
+  { key: "SV1400", routeId: "RT-SG-VT", departure: "14:00", arrival: "16:30", vehicle: "Xe ghế 28 chỗ", serviceClass: "Tiêu chuẩn", pickupPoint: "Quầy đón số 3 · Bến xe Miền Đông Mới", dropoffPoint: "Văn phòng 192 Nam Kỳ Khởi Nghĩa", capacity: 28, price: 145000 },
+  { key: "SB2000", routeId: "RT-SG-BMT", departure: "20:00", arrival: "02:15", pickupPoint: "Quầy đón số 8 · Bến xe Miền Đông Mới", dropoffPoint: "Bến xe phía Nam Buôn Ma Thuột", ...VEHICLE_OPTIONS.sleeper },
+  { key: "VS1000", routeId: "RT-VT-SG", departure: "10:00", arrival: "12:35", vehicle: "Xe ghế 24 chỗ", serviceClass: "Tiêu chuẩn", pickupPoint: "Quầy đón số 2 · Bến xe Vũng Tàu", dropoffPoint: "Bến xe Miền Đông Mới", capacity: 24, price: 145000 },
+  { key: "SC0800", routeId: "RT-SG-CT", departure: "08:00", arrival: "11:45", vehicle: "Xe ghế 28 chỗ", serviceClass: "Linh hoạt", pickupPoint: "Quầy đón số 2 · Bến xe Miền Tây", dropoffPoint: "Bến xe Trung tâm Cần Thơ", capacity: 28, price: 210000 },
+  { key: "SB2230", routeId: "RT-SG-BMT", departure: "22:30", arrival: "04:45", pickupPoint: "Quầy đón số 8 · Bến xe Miền Đông Mới", dropoffPoint: "Bến xe phía Nam Buôn Ma Thuột", ...VEHICLE_OPTIONS.cabin24 },
 ];
 
 // Additional departures by day of week, Monday through Sunday.
@@ -128,7 +128,7 @@ const WEEKLY_DEPARTURES: Record<string, ReadonlyArray<readonly string[]> | undef
 export const TRAVEL_DATES = Array.from({ length: 7 }, (_, index) => addOperatingDays(DEFAULT_TRAVEL_DATE, index));
 
 function ticketTrip(date: string, { key, ...template }: TripTemplate): TicketTrip {
-  return { seatLayout: "seated", ...template, id: `TRP-${date.replaceAll("-", "").slice(2)}-${key}`, date };
+  return { seatLayout: "seated", ...template, id: `TRP-${date.replaceAll("-", "").slice(2)}-${key}`, date, reservedSeats: [] };
 }
 
 function departureVehicle(trip: TripTemplate, departure: string, index: number) {
@@ -149,7 +149,7 @@ function departuresFor(date: string): TicketTrip[] {
       const minute = String(arrivalMinutes % 60).padStart(2, "0");
       return ticketTrip(date, {
         ...trip, ...departureVehicle(trip, departure, index), key: `${trip.key.slice(0, 2)}${departure.replace(":", "")}`,
-        departure, arrival: `${hour}:${minute}`, reservedSeats: [],
+        departure, arrival: `${hour}:${minute}`,
       });
     });
   });
@@ -161,51 +161,6 @@ export function buildTicketTrips(today = operatingDate()): TicketTrip[] {
 }
 
 export const ticketTrips = buildTicketTrips(DEFAULT_TRAVEL_DATE);
-
-const FIXTURE_CUSTOMERS = [
-  "Nguyễn Minh Anh",
-  "Trần Gia Hân",
-  "Lê Hoàng Phúc",
-  "Phạm Ngọc Lan",
-  "Võ Quốc Bảo",
-  "Đặng Thu Trang",
-  "Bùi Đức Minh",
-  "Huỳnh Thanh Thảo",
-  "Ngô Gia Huy",
-  "Đỗ Khánh Linh",
-  "Trương Nhật Nam",
-] as const;
-
-const fixtureTrips = TRAVEL_DATES.flatMap((date) => DAILY_TRIPS.map((trip) => ticketTrip(date, trip)));
-const fixtureBookings = fixtureTrips.flatMap((trip, tripIndex) => {
-  const route = ticketRoutes.find((item) => item.id === trip.routeId) ?? ticketRoutes[0];
-  return trip.reservedSeats.map((seat, seatIndex) => {
-    const fixtureIndex = tripIndex * 7 + seatIndex;
-    const paymentStatus: PaymentStatus = fixtureIndex % 3 === 0 ? "Chưa thanh toán" : "Đã thanh toán";
-    const paymentMethod: PaymentMethod = paymentStatus === "Chưa thanh toán"
-      ? fixtureIndex % 2 === 0 ? "Chuyển khoản" : "Chưa chọn"
-      : (["Tiền mặt", "Chuyển khoản", "Thẻ ngân hàng", "Ví điện tử"] as const)[fixtureIndex % 4];
-
-    return {
-      id: `BK-${trip.date.replaceAll("-", "").slice(2)}-${String(tripIndex + 1).padStart(2, "0")}${seatIndex + 1}`,
-      tripId: trip.id,
-      routeLabel: `${route.origin} → ${route.destination}`,
-      date: trip.date,
-      departure: trip.departure,
-      seats: [seat],
-      total: trip.price,
-      status: "Đã giữ chỗ" as const,
-      createdAt: trip.date === DEFAULT_TRAVEL_DATE ? operatingClock() : "Đặt trước",
-      customerName: FIXTURE_CUSTOMERS[fixtureIndex % FIXTURE_CUSTOMERS.length],
-      customerPhone: `09${(fixtureIndex % 8) + 1}${String(1200000 + fixtureIndex).slice(-7)}`,
-      bookingChannel: BOOKING_CHANNELS[fixtureIndex % BOOKING_CHANNELS.length],
-      paymentStatus,
-      paymentMethod,
-    };
-  });
-});
-
-export const INITIAL_BOOKINGS: DemoBooking[] = fixtureBookings;
 
 export function routeLabel(route: TicketRoute) {
   return `${route.origin} → ${route.destination}`;
@@ -235,31 +190,6 @@ export function bookingForSeat(bookings: DemoBooking[], tripId: string, seatCode
   return bookings.find((booking) => booking.tripId === tripId
     && booking.status === "Đã giữ chỗ"
     && booking.seats.includes(seatCode)) ?? null;
-}
-
-export function withSeatBookingFixtures(bookings: DemoBooking[]) {
-  const fixtureById = new Map(INITIAL_BOOKINGS.map((booking) => [booking.id, booking]));
-  const hydratedBookings = bookings.map((booking) => {
-    const fixture = fixtureById.get(booking.id);
-    return fixture && booking.customerPhone.includes("•")
-      ? { ...booking, customerPhone: fixture.customerPhone }
-      : booking;
-  });
-  const coveredSeatKeys = new Set(
-    hydratedBookings.flatMap((booking) => booking.seats.map((seat) => `${booking.tripId}:${seat}`)),
-  );
-  const missingFixtures = INITIAL_BOOKINGS.flatMap((booking) => {
-    const missingSeats = booking.seats.filter((seat) => !coveredSeatKeys.has(`${booking.tripId}:${seat}`));
-    if (missingSeats.length === 0) return [];
-    const pricePerSeat = booking.total / booking.seats.length;
-    return [{
-      ...booking,
-      id: missingSeats.length === booking.seats.length ? booking.id : `${booking.id}-F`,
-      seats: missingSeats,
-      total: pricePerSeat * missingSeats.length,
-    }];
-  });
-  return [...hydratedBookings, ...missingFixtures];
 }
 
 export function seatsFor(trip: TicketTrip, bookings: DemoBooking[] = []): Seat[] {

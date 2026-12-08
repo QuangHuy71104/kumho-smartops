@@ -6,11 +6,9 @@ import {
   createDemoBooking,
   decodeDemoBookings,
   DEFAULT_TRAVEL_DATE,
-  INITIAL_BOOKINGS,
   seatsFor,
   ticketTrips,
   TRAVEL_DATES,
-  withSeatBookingFixtures,
 } from "../app/ve-xe/_lib/ticket-data.ts";
 import {
   demoDispatchTasks,
@@ -80,24 +78,18 @@ test("bookings retain passenger contact, sales channel and payment details", () 
   assert.deepEqual(decodeDemoBookings([booking]), [booking]);
   assert.equal(decodeDemoBookings([{ ...booking, customerName: "" }]), null);
   assert.equal(decodeDemoBookings([{ ...booking, bookingChannel: "Kênh lạ" }])?.[0].bookingChannel, "Tại quầy");
-  assert.ok(INITIAL_BOOKINGS.some((item) => item.paymentStatus === "Chưa thanh toán"));
 });
 
-test("every reserved seat exposes its active passenger booking", () => {
-  const fixtures = withSeatBookingFixtures([]);
-  for (const trip of ticketTrips) {
-    for (const seatCode of trip.reservedSeats) {
-      const booking = bookingForSeat(fixtures, trip.id, seatCode);
-      assert.ok(booking, `${trip.id} ${seatCode} should have passenger details`);
-      assert.ok(booking.customerName.length >= 2);
-      assert.match(booking.customerPhone, /^0\d{9}$/);
-    }
-  }
-
-  const booking = fixtures[0];
-  assert.equal(bookingForSeat([{ ...booking, status: "Đã hủy" }], booking.tripId, booking.seats[0]), null);
-  const migrated = withSeatBookingFixtures([{ ...booking, customerPhone: "090 ••• 1182" }]);
-  assert.match(migrated[0].customerPhone, /^0\d{9}$/);
+test("the generated timetable leaves seats free until a passenger booking holds them", () => {
+  assert.ok(ticketTrips.every((trip) => trip.reservedSeats.length === 0 && availableSeatCount(trip) === trip.capacity));
+  const trip = ticketTrips[0];
+  const code = seatsFor(trip)[0].code;
+  const booking = createDemoBooking(trip, [code], Date.now());
+  assert.equal(bookingForSeat([booking], trip.id, code), booking);
+  assert.equal(availableSeatCount(trip, [booking]), trip.capacity - 1);
+  const cancelled = { ...booking, status: "Đã hủy" };
+  assert.equal(bookingForSeat([cancelled], trip.id, code), null);
+  assert.equal(availableSeatCount(trip, [cancelled]), trip.capacity);
 });
 
 test("dispatch filtering, utilization and daily summary are bounded", () => {
