@@ -29,6 +29,12 @@ export type WorkOrder = {
   checklist: readonly ChecklistItem[];
 };
 
+export type MaintenanceSnapshot = {
+  workOrders: readonly WorkOrder[];
+  mileageAlerts: readonly WorkOrder[];
+  schedule: readonly { day: string; month: string; time: string; title: string; team: string }[];
+};
+
 export const statusOptions: readonly WorkOrderStatus[] = ["Quá hạn", "Sắp đến hạn", "Đang thực hiện", "Đã lên lịch", "Hoàn tất"];
 export const priorityOptions: readonly WorkOrderPriority[] = ["Khẩn", "Cao", "Trung bình", "Thấp"];
 
@@ -39,7 +45,7 @@ export function decodeChecklistStore(value: unknown): ChecklistStore | null {
 
   const decoded: ChecklistStore = {};
   for (const [orderId, rawItems] of orders) {
-    if (!orderId.startsWith("BD-2608-") || typeof rawItems !== "object" || rawItems === null || Array.isArray(rawItems)) {
+    if (!/^BD-[0-9]{4}-[A-Z0-9-]{1,20}$/u.test(orderId) || typeof rawItems !== "object" || rawItems === null || Array.isArray(rawItems)) {
       return null;
     }
     const items = Object.entries(rawItems);
@@ -82,12 +88,16 @@ export function filterWorkOrders(list: readonly WorkOrder[], search: string, sta
   });
 }
 
-export const maintenanceSummary = {
-  open: workOrders.filter((order) => order.status !== "Hoàn tất").length,
-  inProgress: workOrders.filter((order) => order.status === "Đang thực hiện").length,
-  dueSoon: workOrders.filter((order) => order.status === "Sắp đến hạn").length,
-  overdue: workOrders.filter((order) => order.status === "Quá hạn").length,
-};
+export function summarizeMaintenance(orders: readonly WorkOrder[]) {
+  return {
+    open: orders.filter((order) => order.status !== "Hoàn tất").length,
+    inProgress: orders.filter((order) => order.status === "Đang thực hiện").length,
+    dueSoon: orders.filter((order) => order.status === "Sắp đến hạn").length,
+    overdue: orders.filter((order) => order.status === "Quá hạn").length,
+  };
+}
+
+export const maintenanceSummary = summarizeMaintenance(workOrders);
 
 export const mileageAlerts = [...workOrders]
   .filter((order) => order.remainingKm <= order.dailyKm * 2)

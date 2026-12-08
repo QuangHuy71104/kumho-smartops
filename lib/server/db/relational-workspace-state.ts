@@ -2,7 +2,7 @@ import "server-only";
 
 import type { PoolClient, QueryResult } from "pg";
 import { ApplicationError } from "../../../modules/shared/application/errors.ts";
-import { decodeChecklistStore } from "../../../app/bao-duong/_lib/maintenance.ts";
+import { decodeChecklistStore, type MaintenanceSnapshot, type WorkOrder } from "../../../app/bao-duong/_lib/maintenance.ts";
 import { decodeStoredDispatchTasks } from "../../../app/dieu-phoi/_lib/dispatch.ts";
 import { decodeStoredOrders } from "../../../app/don-hang/_lib/orders.ts";
 import { decodeCreatedContractRequests } from "../../../app/hop-dong/_lib/contract-data.ts";
@@ -322,13 +322,13 @@ async function readCustomers(queryable: Queryable) {
   }));
 }
 
-async function readMaintenance(queryable: Queryable) {
+export async function readMaintenance(queryable: Queryable = getWorkspacePool()): Promise<MaintenanceSnapshot> {
   const [orderRows, checklistRows, scheduleRows] = await Promise.all([
     rows(queryable, "SELECT * FROM public.maintenance_orders ORDER BY due_date, id"),
     rows(queryable, "SELECT * FROM public.maintenance_checklist_items ORDER BY maintenance_order_id, sort_order"),
     rows(queryable, "SELECT * FROM public.maintenance_schedule ORDER BY schedule_date, sort_order"),
   ]);
-  const workOrders = orderRows.map((row) => ({
+  const workOrders = orderRows.map((row): WorkOrder => ({
     id: row.id,
     vehicle: row.vehicle_name,
     vehicleCode: row.vehicle_id,
@@ -357,7 +357,7 @@ async function readMaintenance(queryable: Queryable) {
       .slice(0, 4),
     schedule: scheduleRows.map((row) => ({
       day: isoDate(row.schedule_date).slice(8, 10),
-      month: "THÁNG 8",
+      month: `THÁNG ${Number(isoDate(row.schedule_date).slice(5, 7))}`,
       time: row.time_label,
       title: row.title,
       team: row.technician_team,

@@ -1,0 +1,161 @@
+.panel {
+  min-width: 0;
+  border: 1px solid #e2e7ee;
+  border-radius: 15px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+}
+
+.panelHeader h2 { margin: 0; color: #172232; font-size: clamp(1.15rem, 2vw, 1.42rem); letter-spacing: -.025em; }
+.panelHeader p { margin: 5px 0 0; color: #5b687a; font-size: .815rem; line-height: 1.5; }
+.vehicleSelect { display: grid; gap: 4px; width: min(100%, 340px); font-size: .76rem; font-weight: 700; color: #465469; }
+.vehicleSelect select { width: 100%; min-height: 44px; padding: 5px 10px; border: 1px solid #d5dfe9; border-radius: 9px; background: #f7f9fc; color: #172232; font: inherit; }
+
+.inspectionGrid { display: grid; grid-template-columns: minmax(0, 1.72fr) minmax(290px, 1fr); border-top: 1px solid #e4eaf0; }
+.modelPanel, .viewer { min-width: 0; }
+.modelPanel { display: grid; align-content: start; background: #152333; color: #f5f8fc; }
+.modelHeading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 18px 10px; }
+.modelHeading strong { font-size: .92rem; }
+.modelHeading code { color: #c4d4e7; font: 650 .8rem var(--font-mono), monospace; }
+.modelNote { margin: 0; padding: 5px 18px 13px; color: #b9c7d6; font-size: .75rem; }
+
+.stage {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: clamp(270px, 36vw, 440px);
+  overflow: hidden;
+  background: radial-gradient(ellipse at 48% 43%, #384f65 0%, #24374a 44%, #152333 78%);
+}
+
+.canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; cursor: grab; }
+.canvas:active { cursor: grabbing; }
+.viewMessage { position: relative; max-width: 320px; margin: 0; padding: 15px; text-align: center; font-size: .88rem; color: #e0eafa; }
+
+.marker, .parts button { --part-color: #536c81; --part-soft: #eff4f7; }
+[data-level="urgent"].marker, .parts button[data-level="urgent"] { --part-color: #b31334; --part-soft: #ffedf0; }
+[data-level="due"].marker, .parts button[data-level="due"] { --part-color: #925413; --part-soft: #fff3dd; }
+[data-level="inProgress"].marker, .parts button[data-level="inProgress"] { --part-color: #1a5a9a; --part-soft: #eaf3ff; }
+[data-level="planned"].marker, .parts button[data-level="planned"] { --part-color: #594a97; --part-soft: #f2efff; }
+[data-level="checked"].marker, .parts button[data-level="checked"] { --part-color: #177352; --part-soft: #e7f7ef; }
+
+.marker {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  visibility: hidden;
+  border: 0;
+  border-radius: 50%;
+  color: #1f2c3b;
+  background: transparent;
+  cursor: pointer;
+}
+
+.marker i, .parts i {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--part-color);
+}
+
+.marker i { width: 17px; height: 17px; border: 2px solid #fff; box-shadow: 0 0 0 5px var(--part-soft), 0 4px 18px #10182894; }
+.marker[aria-pressed="true"] { z-index: 4; }
+.marker:focus-visible { outline: 2px solid #fff; }
+.marker span {
+  position: absolute;
+  bottom: calc(100% - 6px);
+  left: 50%;
+  padding: 5px 7px;
+  transform: translateX(-50%);
+  border: 1px solid #dfe6f0;
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: 0 3px 10px #10182853;
+  font-size: .75rem;
+  font-weight: 750;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+.marker[aria-pressed="true"] span, .marker:hover span, .marker:focus-visible span { opacity: 1; }
+
+.controls { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; padding: 7px 15px 6px; }
+.controls > span { margin-right: auto; color: #c3d1e1; font-size: .75rem; }
+.controls button {
+  min-height: 44px;
+  padding: 0 9px;
+  border: 1px solid #516377;
+  border-radius: 8px;
+  background: #233548;
+  color: #f6f9fc;
+  font-size: .75rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.controls button:hover, .controls button:focus-visible { background: #3a5068; }
+.zoom { display: flex; gap: 4px; }
+.zoom button { min-width: 44px; padding: 0; font-size: 1.1rem; }
+
+.report { min-width: 0; padding: 14px; display: grid; align-content: start; gap: 9px; }
+.partsHeading h3, .partDetails h4 { margin: 0; font-size: .94rem; color: #172232; }
+.parts { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.parts button {
+  width: 100%;
+  min-height: 44px;
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  text-align: left;
+  background: #f6f8fb;
+  color: #273648;
+  font: inherit;
+  font-size: .79rem;
+  font-weight: 680;
+  cursor: pointer;
+}
+.parts button[aria-pressed="true"], .parts button:hover { border-color: var(--part-color); background: var(--part-soft); }
+.parts button small { padding: 3px 5px; border-radius: 5px; background: var(--part-soft); color: var(--part-color); font-size: .75rem; font-weight: 750; }
+
+.partDetails { padding: 12px; border: 1px solid #e0e7f0; border-radius: 9px; background: #fafbfd; }
+.partDetails p { margin: 6px 0; color: #59677a; font-size: .79rem; line-height: 1.5; }
+.partDetails dl { display: grid; gap: 4px; margin: 7px 0; font-size: .76rem; }
+.partDetails dl > div { display: flex; justify-content: space-between; gap: 9px; }
+.partDetails dt { color: #5d6878; }
+.partDetails dd { margin: 0; font-weight: 750; color: #28384d; }
+.partDetails a { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; color: #9d2440; font-size: .77rem; font-weight: 800; text-underline-offset: 3px; }
+.evidence { display: grid; gap: 4px; margin: 9px 0 2px; padding: 0; list-style: none; }
+.evidence li { display: flex; justify-content: space-between; align-items: baseline; gap: 7px; color: #344560; font-size: .76rem; }
+.evidence small { color: #865a22; white-space: nowrap; font-size: .75rem; }
+.evidence li[data-done="true"] small { color: #167456; }
+
+@media (max-width: 930px) {
+  .inspectionGrid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 600px) {
+  .panelHeader { align-items: stretch; flex-direction: column; padding: 14px; }
+  .vehicleSelect { width: 100%; }
+  .stage { height: 268px; }
+  .marker span { white-space: normal; width: max-content; max-width: 122px; }
+  .controls > span { width: 100%; }
+}

@@ -4,9 +4,10 @@ import { useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import { useDemoAccess } from "../../_components/access/DemoAccessProvider";
 import { useWorkspaceState } from "../../_hooks/useWorkspaceState";
-import { CHECKLIST_STORAGE_KEY, decodeChecklistStore, EMPTY_CHECKLIST_STORE, filterWorkOrders, maintenanceSchedule, maintenanceSummary, mileageAlerts, priorityOptions, statusOptions, workOrders } from "../_lib/maintenance";
-import type { ChecklistStore, WorkOrder, WorkOrderPriority, WorkOrderStatus } from "../_lib/maintenance";
+import { CHECKLIST_STORAGE_KEY, decodeChecklistStore, EMPTY_CHECKLIST_STORE, filterWorkOrders, priorityOptions, statusOptions, summarizeMaintenance } from "../_lib/maintenance";
+import type { ChecklistStore, MaintenanceSnapshot, WorkOrder, WorkOrderPriority, WorkOrderStatus } from "../_lib/maintenance";
 import styles from "../page.module.css";
+import VehicleInspector from "./VehicleInspector";
 
 const statusClass: Record<WorkOrderStatus, string> = {
   "Quá hạn": styles.statusOverdue,
@@ -27,13 +28,15 @@ function effectiveChecklist(order: WorkOrder, store: ChecklistStore) {
   return order.checklist.map((item) => ({ ...item, done: store[order.id]?.[item.id] ?? item.done }));
 }
 
-export default function MaintenanceDashboard() {
+export default function MaintenanceDashboard({ snapshot, today }: { snapshot: MaintenanceSnapshot; today: string }) {
+  const { workOrders, mileageAlerts, schedule } = snapshot;
+  const maintenanceSummary = summarizeMaintenance(workOrders);
   const { can } = useDemoAccess();
   const canUpdateChecklist = can("maintenance:update-checklist");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("Tất cả");
   const [priority, setPriority] = useState("Tất cả");
-  const [selectedId, setSelectedId] = useState(workOrders[0].id);
+  const [selectedId, setSelectedId] = useState(() => workOrders.find((order) => order.status === "Quá hạn")?.id ?? workOrders[0]?.id ?? "");
   const [checklistStore, setChecklistStore] = useWorkspaceState({
     stateKey: "maintenance-checklists",
     cacheKey: CHECKLIST_STORAGE_KEY,
@@ -43,12 +46,13 @@ export default function MaintenanceDashboard() {
 
   const filteredOrders = useMemo(
     () => filterWorkOrders(workOrders, search, status, priority),
-    [priority, search, status],
+    [priority, search, status, workOrders],
   );
   const selectedOrder = workOrders.find((order) => order.id === selectedId) ?? workOrders[0];
+  if (!selectedOrder) return <p role="status">Chưa có lệnh bảo dưỡng cho đội xe.</p>;
   const selectedChecklist = effectiveChecklist(selectedOrder, checklistStore);
   const completedItems = selectedChecklist.filter((item) => item.done).length;
-  const completion = Math.round(completedItems / selectedChecklist.length * 100);
+  const completion = selectedChecklist.length ? Math.round(completedItems / selectedChecklist.length * 100) : 0;
 
   function resetFilters() { setSearch(""); setStatus("Tất cả"); setPriority("Tất cả"); }
 
@@ -79,6 +83,9 @@ export default function MaintenanceDashboard() {
         <article><span className={styles.amber}>!</span><div><p>Sắp đến hạn</p><strong>{maintenanceSummary.dueSoon}</strong><small>Theo ngày hoặc quãng đường</small></div></article>
         <article><span className={styles.red}>×</span><div><p>Quá hạn</p><strong>{maintenanceSummary.overdue}</strong><small>Cần khóa điều phối xe</small></div></article>
       </section>
+
+      <VehicleInspector key={selectedOrder.vehicleCode} order={selectedOrder} orders={workOrders}
+        checklist={checklistStore} today={today} selectOrder={setSelectedId} />
 
       <section className={styles.alerts} aria-labelledby="mileage-alert-title">
         <div className={styles.sectionHeading}><div><span>PHÂN TÍCH QUÃNG ĐƯỜNG</span><h2 id="mileage-alert-title">Cảnh báo quãng đường</h2><p>Theo lịch khai thác gần nhất của từng xe.</p></div><b>{mileageAlerts.length} cảnh báo</b></div>
@@ -124,8 +131,8 @@ export default function MaintenanceDashboard() {
       </div>
 
       <section className={styles.scheduleStrip} aria-labelledby="workshop-schedule-title">
-        <div className={styles.sectionHeading}><div><span>Workshop calendar</span><h2 id="workshop-schedule-title">Lịch xưởng sắp tới</h2><p>Các mốc thời gian hoàn toàn hiện hành.</p></div></div>
-        <div>{maintenanceSchedule.map((item) => <article key={`${item.day}-${item.time}-${item.title}`}><span><strong>{item.day}</strong><small>{item.month}</small></span><div><time>{item.time}</time><strong>{item.title}</strong><small>{item.team}</small></div></article>)}</div>
+        <div className={styles.sectionHeading}><div><h2 id="workshop-schedule-title">Lịch xưởng</h2></div></div>
+        <div>{schedule.map((item) => <article key={`${item.day}-${item.time}-${item.title}`}><span><strong>{item.day}</strong><small>{item.month}</small></span><div><time>{item.time}</time><strong>{item.title}</strong><small>{item.team}</small></div></article>)}</div>
       </section>
     </div>
   );

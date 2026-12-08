@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { readMaintenance } from "../../lib/server/db/relational-workspace-state";
+import { getCurrentAppUser } from "../../lib/supabase/server";
 import PortalShell from "../_components/PortalShell";
+import { operatingDate } from "../_lib/operating-time";
 import MaintenanceDashboard from "./_components/MaintenanceDashboard";
 
 export const metadata: Metadata = {
@@ -7,7 +11,11 @@ export const metadata: Metadata = {
   description: "Lịch bảo dưỡng, cảnh báo quãng đường và lệnh công việc kỹ thuật của đội xe.",
 };
 
-export default function MaintenancePage() {
+export default async function MaintenancePage() {
+  const user = await getCurrentAppUser();
+  if (user?.role !== "manager") redirect("/quan-tri/dang-nhap");
+  const snapshot = await readMaintenance().catch(() => null);
+
   return (
     <PortalShell
       activePath="/bao-duong"
@@ -15,7 +23,8 @@ export default function MaintenancePage() {
       title="Bảo dưỡng đội xe"
       subtitle="Quãng đường · Lịch xưởng · Kiểm tra"
     >
-      <MaintenanceDashboard />
+      {snapshot ? <MaintenanceDashboard snapshot={snapshot} today={operatingDate()} />
+        : <p role="status">Chưa tải được dữ liệu bảo dưỡng. Vui lòng tải lại trang.</p>}
     </PortalShell>
   );
 }
