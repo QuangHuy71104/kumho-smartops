@@ -8,10 +8,11 @@ import { decodeStoredOrders } from "../../../app/don-hang/_lib/orders.ts";
 import { decodeCreatedContractRequests } from "../../../app/hop-dong/_lib/contract-data.ts";
 import { decodePaidInvoiceIds } from "../../../app/tai-chinh/_lib/finance.ts";
 import { OPERATING_TIME_ZONE } from "../../../app/_lib/operating-time.ts";
-import { buildTicketTrips } from "../../../app/ve-xe/_lib/ticket-data.ts";
+import { buildTicketTrips, type DemoBooking } from "../../../app/ve-xe/_lib/ticket-data.ts";
 import { seatLayout } from "../../../app/ve-xe/_lib/seat-layout.ts";
 import type { WorkspaceStateKey } from "../../workspace-state.ts";
 import { getWorkspacePool } from "./workspace-pool.ts";
+import { ONLINE_GOOGLE_EMAIL_SUFFIX } from "../payments/vnpay-google-session.ts";
 
 const ORGANIZATION_ID = "KSO-TRANSPORT";
 
@@ -210,32 +211,49 @@ export async function readTicketCatalog(queryable: Queryable = getWorkspacePool(
   };
 }
 
-export async function readBookings(queryable: Queryable = getWorkspacePool()) {
-  const [bookingRows, seatRows] = await Promise.all([
-    rows(queryable, `SELECT booking.*, (
-        SELECT provider_transaction FROM public.passenger_order_payments
-        WHERE order_id = booking.customer_order_id AND status = 'paid'
-        ORDER BY created_at DESC LIMIT 1
-      ) AS provider_transaction
-      FROM public.ticket_bookings AS booking ORDER BY created_at DESC, id`),
-    rows(queryable, "SELECT * FROM public.booking_seats ORDER BY booking_id, seat_code"),
-  ]);
+export async function readBookings(queryable: Queryable = getWorkspacePool(), onlineOnly = false): Promise<DemoBooking[]> {
+  const bookingRows = await rows(queryable, `
+    SELECT booking.*, coalesce(purchase.customer_email, booking.customer_email) AS contact_email,
+           payment.mode AS online_mode, payment.status AS online_status, payment.provider_transaction,
+           ARRAY(SELECT seat_code FROM public.booking_seats WHERE booking_id = booking.id ORDER BY seat_code) AS seats
+      FROM public.ticket_bookings AS booking
+      LEFT JOIN public.passenger_booking_orders AS purchase ON purchase.id = booking.customer_order_id
+      LEFT JOIN public.app_user_profiles AS account ON account.auth_user_id = booking.customer_auth_user_id
+      LEFT JOIN LATERAL (
+        SELECT mode, CASE WHEN mode = 'demo' AND status = 'pending' AND expires_at <= statement_timestamp()
+          THEN 'failed' ELSE status END AS status, provider_transaction
+          FROM public.passenger_order_payments
+         WHERE order_id = booking.customer_order_id
+           AND (booking.payment_status <> 'Đã thanh toán' OR status = 'paid')
+         ORDER BY (status = 'review') DESC, created_at DESC LIMIT 1
+      ) AS payment ON true
+     WHERE $1::text IS NULL OR (purchase.id IS NOT NULL AND right(account.email, length($1)) = $1)
+     ORDER BY booking.created_at DESC, booking.id`, [onlineOnly ? ONLINE_GOOGLE_EMAIL_SUFFIX : null]);
   return bookingRows.map((row) => ({
     id: row.id,
     tripId: row.trip_id,
     routeLabel: row.route_label,
     date: isoDate(row.service_date),
     departure: timeLabel(row.departure_time),
-    seats: seatRows.filter((seat) => seat.booking_id === row.id).map((seat) => seat.seat_code),
+    seats: row.seats,
     total: Number(row.total_amount),
     status: row.status,
     createdAt: new Date(row.created_at).toISOString(),
     customerName: row.customer_name,
     customerPhone: row.customer_phone,
+    customerEmail: row.contact_email,
+    transferAddress: row.transfer_address,
+    transferFee: row.transfer_fee,
+    parcelQuantity: row.parcel_quantity,
+    parcelNote: row.parcel_note,
     bookingChannel: row.booking_channel,
     customerOrderId: row.customer_order_id ?? undefined,
     paymentStatus: row.payment_status,
     paymentMethod: row.payment_method,
+    source: onlineOnly ? "vnpay" : "main",
+    onlineStatus: row.online_status ?? undefined,
+    paymentProvider: row.online_mode === "vnpay_sandbox" ? "VNPay"
+      : row.online_mode === "demo" ? "QR" : row.online_mode ? "OnePay" : undefined,
     refundStatus: row.refund_status ?? undefined,
     refundAmount: row.refund_amount === null ? undefined : Number(row.refund_amount),
     refundReference: row.refund_reference ?? undefined,

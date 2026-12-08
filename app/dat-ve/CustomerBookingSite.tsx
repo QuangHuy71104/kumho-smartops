@@ -11,6 +11,7 @@ import type { AppUser } from "../../lib/supabase/server.ts";
 import { customerLoginHref } from "../../lib/supabase/customer-return.ts";
 import { BOOKING_DEMO_PATH, VNPAY_SESSION_PATH, bookingPath } from "../../lib/booking-demo-path";
 import { normalizeBookingPhone } from "../../lib/customer-orders";
+import { TRANSFER_ADDRESS_MIN, TRANSFER_ADDRESS_MAX, TRANSFER_FEE } from "../../lib/passenger-services";
 import { addOperatingDays } from "../_lib/operating-time";
 import { BOOKING_CUTOFF_MINUTES, BOOKING_CUTOFF_MS, tripDepartureAt, tripSaleState } from "../_lib/ticket-sale";
 import GoogleMark from "../(public)/_components/GoogleMark";
@@ -115,6 +116,7 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
   const [selectedSeats, setSelectedSeats] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
+  const [transfers, setTransfers] = useState(new Map<string, string>());
   const [now, setNow] = useState(serverTime);
   const seatDialog = useRef<HTMLDialogElement>(null);
   const canBook = catalogState === "connected" && authConfigured;
@@ -190,6 +192,7 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
   const hasUnavailable = cartDetails.some((item) => !item.available);
   const cartPlaces = language === "en" && cartCount === 1 ? "1 place" : t("{count} chỗ", { count: cartCount });
   const cartTotal = cartDetails.reduce((sum, item) => sum + item.total, 0);
+  const transferTotal = cartDetails.reduce((sum, item) => sum + (item.available && transfers.has(item.tripId) ? TRANSFER_FEE : 0), 0);
   const seatInventory = selectedTrip ? seatsFor(selectedTrip) : [];
   const validSelection = selectedSeats.filter((code) => seatInventory.some((seat) => seat.code === code && !seat.reserved));
   const cartFull = cart.length >= 5 && !cart.some((item) => item.tripId === selectedTripId);
@@ -222,12 +225,22 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
 
   function changeQuantity(item: typeof cartDetails[number], direction: "add" | "remove") {
     if (!hydrated || submitting || (direction === "add" && (scheduleOnly || !item.available))) return;
+    if (direction === "remove" && item.seats.length === 1) updateTransfer(item.tripId, null);
     updateCart((current) => current.flatMap((entry) => {
       if (entry.tripId !== item.tripId) return [entry];
       if (direction === "remove") return entry.seats.length > 1 ? [{ ...entry, seats: entry.seats.slice(0, -1) }] : [];
       const free = item.freeSeats.find((code) => !entry.seats.includes(code));
       return free && entry.seats.length < 10 ? [{ ...entry, seats: [...entry.seats, free] }] : [entry];
     }));
+  }
+
+  function updateTransfer(tripId: string, address: string | null) {
+    setTransfers((current) => {
+      const next = new Map(current);
+      if (address === null) next.delete(tripId);
+      else next.set(tripId, address);
+      return next;
+    });
   }
 
   async function checkout(event: FormEvent<HTMLFormElement>) {
@@ -240,11 +253,16 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
       setCheckoutError("Kiểm tra lại họ tên và số điện thoại của người đặt.");
       return;
     }
+    const itemsWithTransfer = cart.map((item) => ({ ...item, transferAddress: transfers.get(item.tripId)?.trim() ?? null }));
+    if (itemsWithTransfer.some(({ transferAddress }) => transferAddress !== null && transferAddress.length < TRANSFER_ADDRESS_MIN)) {
+      setCheckoutError("Vui lòng nhập địa chỉ cho chuyến có trung chuyển.");
+      return;
+    }
     setSubmitting(true);
     setCheckoutError("");
     try {
       const useVNPay = vnPayCheckout && fields.get("paymentMethod") === "vnpay";
-      let items = cart;
+      let items = itemsWithTransfer;
       if (useVNPay) {
         const session = await fetch(VNPAY_SESSION_PATH, {
           method: "POST",
@@ -262,10 +280,10 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
         const online = await mappedSession.json().catch(() => null) as { tripMapping?: Record<string, string>; detail?: string } | null;
         const tripMapping = online?.tripMapping;
         if (!mappedSession.ok || !tripMapping) throw new Error(online?.detail ?? "Không thể mở phiên thanh toán VNPay lúc này.");
-        items = cart.map(({ tripId, seats }) => {
-          const mappedId = tripMapping[tripId];
+        items = itemsWithTransfer.map((item) => {
+          const mappedId = tripMapping[item.tripId];
           if (!mappedId) throw new Error("Không thể mở phiên thanh toán VNPay lúc này.");
-          return { tripId: mappedId, seats };
+          return { ...item, tripId: mappedId };
         });
       }
       const endpoint = useVNPay ? BOOKING_DEMO_PATH + "/api/customer/orders" : bookingPath("/api/customer/orders");
@@ -303,10 +321,14 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
           {item.trip && !item.closed && !scheduleOnly ? <button type="button" className={styles.outline} disabled={submitting} onClick={() => item.trip && chooseTrip(item.trip)}>{t("Đổi ghế")}</button> : null}
         </div> : null}
         {!item.available && !scheduleOnly ? <p className={styles.alert}>{item.closed ? t("Chuyến đã đóng đặt vé. Vui lòng bỏ chuyến này khỏi giỏ.") : t("Chỗ đã chọn không còn trống. Vui lòng chọn lại hoặc bỏ chuyến này.")}</p> : null}
-        <button className={styles.remove} type="button" disabled={submitting} onClick={() => updateCart((current) => current.filter((entry) => entry.tripId !== item.tripId))} aria-label={t("Bỏ chuyến {time} khỏi giỏ", { time: item.trip?.departure ?? item.tripId })}>×</button>
+        <button className={styles.remove} type="button" disabled={submitting} onClick={() => {
+          updateCart((current) => current.filter((entry) => entry.tripId !== item.tripId));
+          updateTransfer(item.tripId, null);
+        }} aria-label={t("Bỏ chuyến {time} khỏi giỏ", { time: item.trip?.departure ?? item.tripId })}>×</button>
       </li>
     ))}</ul> : <p className={styles.cartEmpty}>{t("Chọn chỗ từ danh sách chuyến để thêm vé vào giỏ.")}</p>}
-    {cartCount > 0 ? <div className={styles.cartTotal}><span>{t("Tạm tính")}</span><strong>{formatDemoPrice(cartTotal)}</strong></div> : null}
+    {transferTotal > 0 ? <div className={styles.cartTotal}><span>{t("Phí trung chuyển")}</span><strong>{formatDemoPrice(transferTotal)}</strong></div> : null}
+    {cartCount > 0 ? <div className={styles.cartTotal}><span>{t("Tạm tính")}</span><strong>{formatDemoPrice(cartTotal + transferTotal)}</strong></div> : null}
     <div className={styles.checkout}>
       {!cartPage ? cartCount > 0 && <Link className={styles.action} href="/gio-ve">{t("Xem giỏ vé")}</Link>
         : !cartCount ? <Link className={styles.outline} href="/dat-ve">{t("Tìm chuyến xe")}</Link>
@@ -314,6 +336,16 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
             : canBook && user ? <form onSubmit={checkout}>
               <label>{t("Họ và tên người đặt")}<input name="customerName" defaultValue={user.displayName} autoComplete="name" required minLength={2} maxLength={100} /></label>
               <label>{t("Số điện thoại")}<input type="tel" name="customerPhone" autoComplete="tel" required maxLength={32} /></label>
+              {cartDetails.map(({ tripId, trip, route: itinerary }) => <fieldset className={styles.cartTransfer} disabled={submitting} key={tripId}>
+                <legend>{t("Trung chuyển")}{itinerary && trip ? ` · ${t(itinerary.origin)} → ${t(itinerary.destination)} · ${trip.departure} ${formatTravelDate(trip.date)}` : ""}</legend>
+                <label>{t("Bạn có cần trung chuyển không?")}<select value={transfers.has(tripId) ? "yes" : "no"}
+                  onChange={(event) => updateTransfer(tripId, event.target.value === "yes" ? "" : null)}>
+                  <option value="no">{t("Không trung chuyển")}</option>
+                  <option value="yes">{t("Có trung chuyển")} (+{formatDemoPrice(TRANSFER_FEE)})</option>
+                </select></label>
+                {transfers.has(tripId) ? <label>{t("Địa chỉ trung chuyển")}<input required autoComplete="street-address" minLength={TRANSFER_ADDRESS_MIN}
+                  maxLength={TRANSFER_ADDRESS_MAX} value={transfers.get(tripId) ?? ""} onChange={(event) => updateTransfer(tripId, event.target.value)} /></label> : null}
+              </fieldset>)}
               <label>{t("Phương thức thanh toán")}<select name="paymentMethod" defaultValue={qrEnabled || demoPayments ? "Ví điện tử" : "Tiền mặt"}>
                 {demoPayments ? <option value="Ví điện tử">{t("Thanh toán trực tuyến")}</option> : null}
                 {vnPayCheckout ? <option value="vnpay">{t("Thanh toán qua VNPay")}</option> : null}

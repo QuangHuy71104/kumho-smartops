@@ -17,6 +17,7 @@ export async function readCustomerOrders(
   const contact = byAccount && filter.exact
     ? "json_build_object('name', orders.customer_name, 'phone', orders.customer_phone, 'email', orders.customer_email) AS contact,"
     : "";
+  const transferAddress = contact ? "booking.transfer_address" : "NULL";
   const { rows } = await getWorkspacePool().query<CustomerOrder>(
     `SELECT orders.id, orders.status, orders.payment_method, ${contact}
             payment.status AS online_status, payment.mode AS online_mode,
@@ -40,6 +41,7 @@ export async function readCustomerOrders(
               'departureAt', (extract(epoch FROM ((items.service_date + items.departure_time) AT TIME ZONE $3)) * 1000)::float8,
               'seats', items.seat_codes, 'status', booking.status,
               'pickupPoint', trips.pickup_point, 'dropoffPoint', trips.dropoff_point,
+              'transferAddress', ${transferAddress}, 'transferFee', booking.transfer_fee,
               'paymentStatus', booking.payment_status, 'paymentMethod', booking.payment_method,
               'refundStatus', booking.refund_status, 'refundAmount', booking.refund_amount
             ) ORDER BY items.id) FILTER (WHERE items.id IS NOT NULL), '[]') AS items

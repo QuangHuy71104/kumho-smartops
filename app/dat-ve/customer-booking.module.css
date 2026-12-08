@@ -134,6 +134,8 @@
 .cartTotal strong { color: var(--wine-deep); font-variant-numeric: tabular-nums; }
 .checkout { padding: 0 16px 16px; }
 .checkout form { display: grid; gap: 10px; }
+.cartTransfer { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 10px; border: 1px solid var(--stroke); border-radius: 9px; }
+.cartTransfer legend { padding: 0 5px; color: var(--brown); font-size: .81rem; font-weight: 700; }
 .checkout p { margin: 0; color: var(--subtle); font-size: .81rem; }
 .checkout a { display: flex; width: 100%; }
 .mobileCart { display: none; }

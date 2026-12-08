@@ -21,6 +21,8 @@ export default function OrderCard({ order, t, account = false }: {
       <dl className={page.tripDetails}>
         <div><dt>{t("Khởi hành")}</dt><dd>{item.departure.slice(0, 5)} · {formatTravelDate(item.date)}</dd></div>
         <div><dt>{t("Ghế")}</dt><dd>{item.seats.join(", ")}</dd></div>
+        {Number(item.transferFee) > 0 ? <div><dt>{t("Phí trung chuyển")}</dt><dd>{formatDemoPrice(Number(item.transferFee))}</dd></div> : null}
+        {item.transferAddress ? <div><dt>{t("Địa chỉ trung chuyển")}</dt><dd>{item.transferAddress}</dd></div> : null}
       </dl>
     </li>)}</ul>
     <div className={page.orderTotal}>

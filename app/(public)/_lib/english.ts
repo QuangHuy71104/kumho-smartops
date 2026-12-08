@@ -1,5 +1,12 @@
 export const english: Record<string, string> = {
   "Thanh toán qua VNPay": "Pay with VNPay",
+  "Trung chuyển": "Shuttle",
+  "Bạn có cần trung chuyển không?": "Do you need a shuttle?",
+  "Không trung chuyển": "No shuttle",
+  "Có trung chuyển": "Add a shuttle",
+  "Địa chỉ trung chuyển": "Shuttle address",
+  "Phí trung chuyển": "Shuttle fee",
+  "Vui lòng nhập địa chỉ cho chuyến có trung chuyển.": "Enter the shuttle address for the selected trip.",
   "Vé thanh toán VNPay": "VNPay tickets",
   "Vui lòng đăng nhập Google để thanh toán qua VNPay.": "Sign in with Google to pay with VNPay.",
   "Không thể mở phiên thanh toán VNPay lúc này.": "The VNPay checkout session could not be opened.",

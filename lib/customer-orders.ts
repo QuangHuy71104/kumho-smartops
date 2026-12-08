@@ -46,6 +46,8 @@ export type CustomerTicket = {
   paymentMethod: string | null;
   pickupPoint: string | null;
   dropoffPoint: string | null;
+  transferFee?: number | string | null;
+  transferAddress?: string | null;
   refundStatus: "pending" | "refunded" | null;
   refundAmount: number | string | null;
 };

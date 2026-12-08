@@ -2,10 +2,10 @@ import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { SEAT_CODE } from "../../../ve-xe/_lib/seat-layout.ts";
-import { normalizeBookingPhone } from "../../../../lib/customer-orders.ts";
 import { readCustomerOrders } from "../../../../lib/server/db/customer-orders.ts";
 import { bookingTransaction, insertBooking, lockBookableTrips, priceBooking } from "../../../../lib/server/db/passenger-bookings.ts";
 import { readBoundedJson } from "../../../../lib/server/http/json-body.ts";
+import { customerNameInput, customerPhoneInput, transferAddressInput } from "../../../../lib/server/http/passenger-booking-input.ts";
 import { requireSameHostMutation } from "../../../../lib/work-center.ts";
 import { errorProblemResponse } from "../../../../lib/server/http/problem.ts";
 import { getCurrentAppUser } from "../../../../lib/supabase/server.ts";
@@ -14,13 +14,13 @@ import { ApplicationError } from "../../../../modules/shared/application/errors.
 export const dynamic = "force-dynamic";
 
 const checkoutSchema = z.object({
-  customerName: z.string().trim().min(2).max(100),
-  customerPhone: z.string().trim().max(32).regex(/^[+0-9 ().-]+$/u)
-    .transform(normalizeBookingPhone).pipe(z.string().regex(/^[0-9]{7,15}$/u)),
+  customerName: customerNameInput,
+  customerPhone: customerPhoneInput,
   paymentMethod: z.enum(["Tiền mặt", "Chuyển khoản", "Thẻ ngân hàng", "Ví điện tử", "Chưa chọn"]),
-  items: z.array(z.object({
+  items: z.array(z.strictObject({
     tripId: z.string().regex(/^TRP-[A-Z0-9-]{5,22}$/),
     seats: z.array(z.string().regex(SEAT_CODE)).min(1).max(10),
+    transferAddress: transferAddressInput,
   })).min(1).max(5),
 }).strict();
 
@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
 
     const order = await bookingTransaction(async (client) => {
       const trips = await lockBookableTrips(client, uniqueTripIds);
-      const items = parsed.data.items.map(({ tripId, seats }) => priceBooking(trips.get(tripId), seats));
+      const items = parsed.data.items.map(({ tripId, seats, transferAddress }) => priceBooking(trips.get(tripId), seats, transferAddress));
       const totalAmount = items.reduce((total, item) => total + item.lineTotal, 0);
 
       const id = orderId();
@@ -80,6 +80,7 @@ export async function POST(request: NextRequest) {
         await insertBooking(client, item, {
           customerName: parsed.data.customerName,
           customerPhone: parsed.data.customerPhone,
+          customerEmail: user.email,
           paymentMethod: parsed.data.paymentMethod,
           bookingChannel: "Website",
           paymentStatus: "Chưa thanh toán",

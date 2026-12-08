@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { BOOKING_DEMO_PATH, VNPAY_SESSION_PATH, bookingBasePath } from "../../booking-demo-path.ts";
 import type { TicketRoute, TicketTrip } from "../../../app/ve-xe/_lib/ticket-data.ts";
 
-const accountSuffix = "@google-kumhogo.example.com";
+export const ONLINE_GOOGLE_EMAIL_SUFFIX = "@google-kumhogo.example.com";
 const version = "kumhogo:vnpay:google:v1";
 const userId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iu;
 export const ONLINE_GOOGLE_GRANT_SECONDS = 90;
@@ -20,11 +20,11 @@ export function primaryVNPayCheckoutEnabled(env = process.env) {
 }
 
 export function onlineGoogleEmail(primaryUserId: string) {
-  return primaryUserId.toLowerCase() + accountSuffix;
+  return primaryUserId.toLowerCase() + ONLINE_GOOGLE_EMAIL_SUFFIX;
 }
 
 export function isOnlineGoogleEmail(email: string | undefined) {
-  return !!email?.endsWith(accountSuffix) && userId.test(email.slice(0, -accountSuffix.length));
+  return !!email?.endsWith(ONLINE_GOOGLE_EMAIL_SUFFIX) && userId.test(email.slice(0, -ONLINE_GOOGLE_EMAIL_SUFFIX.length));
 }
 
 type Identity = { id: string; name: string; email: string };

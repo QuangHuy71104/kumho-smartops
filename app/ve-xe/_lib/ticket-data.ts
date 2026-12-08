@@ -37,12 +37,20 @@ export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 export type BookingDetails = {
   customerName: string;
   customerPhone: string;
+  customerEmail?: string;
+  transferAddress?: string | null;
+  parcelQuantity?: number;
+  parcelNote?: string;
   bookingChannel: BookingChannel;
   paymentStatus: PaymentStatus;
   paymentMethod: PaymentMethod;
 };
 
 export type DemoBooking = BookingDetails & {
+  source?: "main" | "vnpay";
+  transferFee?: number;
+  onlineStatus?: "pending" | "failed" | "paid" | "review";
+  paymentProvider?: "VNPay" | "OnePay" | "QR";
   customerOrderId?: string;
   refundStatus?: "pending" | "refunded";
   refundAmount?: number;
