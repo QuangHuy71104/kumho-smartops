@@ -77,9 +77,9 @@ function redirectLegacyBooking(request: NextRequest) {
   return response;
 }
 
-// Auth0 requires a broad matcher so rolling sessions can be refreshed reliably.
+// Keep rolling sessions refreshed. Public chat handles its own request validation.
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt).*)",
+    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|api/customer/chatbot(?:/|$)).*)",
   ],
 };

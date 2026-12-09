@@ -1,6 +1,6 @@
 import "server-only";
 
-import { getVercelOidcToken } from "@vercel/oidc";
+import { getVercelOidcTokenSync } from "@vercel/oidc";
 import { z } from "zod";
 import { getChatbotKnowledge } from "./knowledge.ts";
 
@@ -56,11 +56,17 @@ function redactContactDetails(content: string) {
     .replace(/\b(?:otp|pin|cvv|cvc)\b\s*[:=]?\s*\d{3,8}\b/giu, "[redacted]");
 }
 
-export async function chatbotGatewayToken() {
+export function chatbotGatewayToken(request: Request) {
   const key = process.env.AI_GATEWAY_API_KEY?.trim();
   if (key) return key;
-  if (process.env.VERCEL === "1" || process.env.VERCEL_OIDC_TOKEN) {
-    return getVercelOidcToken().catch(() => undefined);
+  if (process.env.VERCEL === "1") {
+    const invocationToken = request.headers.get("x-vercel-oidc-token");
+    if (invocationToken) return invocationToken;
+  }
+  try {
+    return getVercelOidcTokenSync();
+  } catch {
+    return undefined;
   }
 }
 

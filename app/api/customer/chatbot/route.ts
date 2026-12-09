@@ -46,9 +46,6 @@ export async function POST(request: Request) {
     detail: en ? "Miu is temporarily unavailable. Try again or contact customer support."
       : "Miu đang tạm gián đoạn. Bạn có thể thử lại hoặc liên hệ bộ phận hỗ trợ.",
   });
-  const token = await chatbotGatewayToken();
-  if (!token) return unavailable();
-
   const client = process.env.VERCEL === "1" ? ipAddress(request) || "unknown" : "local";
   if (!admit(client)) {
     return problemResponse({
@@ -58,11 +55,22 @@ export async function POST(request: Request) {
     }, undefined, { "Retry-After": "60" });
   }
 
+  const token = chatbotGatewayToken(request);
+  if (!token) {
+    console.warn("Miu: AI Gateway authentication unavailable");
+    return unavailable();
+  }
+
   pending += 1;
   try {
     return Response.json(await askChatbot(input.data, token), { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    if (error instanceof Error && /^AI Gateway HTTP \d{3}$/u.test(error.message)) console.warn("Miu:", error.message);
+    const reason = error instanceof Error && /^AI Gateway HTTP \d{3}$/u.test(error.message)
+      ? error.message
+      : error instanceof SyntaxError || error instanceof Error && error.name === "ZodError"
+        ? "AI Gateway response format invalid"
+        : "AI Gateway request failed";
+    console.warn("Miu:", reason);
     return unavailable();
   } finally {
     pending -= 1;
