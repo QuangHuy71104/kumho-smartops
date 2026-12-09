@@ -54,31 +54,50 @@ function redactContactDetails(content: string) {
     .replace(/\b(?:otp|pin|cvv|cvc)\b\s*[:=]?\s*\d{3,8}\b/giu, "[redacted]");
 }
 
-export async function askChatbot(input: ChatbotRequest, apiKey: string) {
-  const { text, sources } = await getChatbotKnowledge();
-  const system = [instructions, `Website language fallback: ${input.language}.`, "KumhoGo public knowledge:", text].join("\n\n");
+async function fetchGeneration(body: string, apiKey: string, signal: AbortSignal): Promise<unknown> {
   const response = await fetch(generateContentUrl, {
     method: "POST",
     headers: { "x-goog-api-key": apiKey, "content-type": "application/json" },
     cache: "no-store",
-    signal: AbortSignal.timeout(18_000),
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: system }] },
-      contents: input.messages.map(({ role, content }) => ({
-        role: role === "assistant" ? "model" : "user",
-        parts: [{ text: redactContactDetails(content) }],
-      })),
-      generationConfig: {
-        maxOutputTokens: 900,
-        thinkingConfig: { thinkingLevel: "MINIMAL" },
-        responseMimeType: "application/json",
-        responseJsonSchema,
-      },
-    }),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(18_000)]),
+    body,
+  });
+  if (!response.ok) {
+    void response.body?.cancel().catch(() => undefined);
+    throw new Error(`Gemini HTTP ${response.status}`);
+  }
+  return response.json();
+}
+
+export async function askChatbot(input: ChatbotRequest, apiKey: string, signal: AbortSignal) {
+  const { text, sources } = await getChatbotKnowledge();
+  const system = [instructions, `Website language fallback: ${input.language}.`, "KumhoGo public knowledge:", text].join("\n\n");
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: system }] },
+    contents: input.messages.map(({ role, content }) => ({
+      role: role === "assistant" ? "model" : "user",
+      parts: [{ text: redactContactDetails(content) }],
+    })),
+    generationConfig: {
+      maxOutputTokens: 900,
+      thinkingConfig: { thinkingLevel: "MINIMAL" },
+      responseMimeType: "application/json",
+      responseJsonSchema,
+    },
   });
 
-  if (!response.ok) throw new Error(`Gemini HTTP ${response.status}`);
-  const { candidates, promptFeedback } = generationSchema.parse(await response.json());
+  let generation: unknown;
+  try {
+    generation = await fetchGeneration(body, apiKey, signal);
+  } catch (error) {
+    const transient = error instanceof TypeError || error instanceof Error && (
+      error.name === "TimeoutError" || /^Gemini HTTP 50[0234]$/u.test(error.message)
+    );
+    if (signal.aborted || !transient) throw error;
+    generation = await fetchGeneration(body, apiKey, signal);
+  }
+
+  const { candidates, promptFeedback } = generationSchema.parse(generation);
   const candidate = candidates?.[0];
   if (promptFeedback?.blockReason || blockedFinishes.has(candidate?.finishReason ?? "")) {
     const answer = input.language === "en"

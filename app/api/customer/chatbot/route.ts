@@ -5,7 +5,7 @@ import { errorProblemResponse, problemResponse } from "../../../../lib/server/ht
 import { requireSameHostMutation } from "../../../../lib/work-center.ts";
 
 export const runtime = "nodejs";
-export const maxDuration = 25;
+export const maxDuration = 40;
 
 const windowMs = 60_000;
 const clients = new Map<string, number>();
@@ -62,7 +62,7 @@ export async function POST(request: Request) {
 
   pending += 1;
   try {
-    return Response.json(await askChatbot(input.data, apiKey), { headers: { "Cache-Control": "no-store" } });
+    return Response.json(await askChatbot(input.data, apiKey, request.signal), { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const reason = error instanceof Error && /^Gemini (?:HTTP \d{3}|response incomplete)$/u.test(error.message)
       ? error.message

@@ -141,7 +141,7 @@ export default function BipChat() {
 
     const request = new AbortController();
     requestRef.current = request;
-    const timeout = window.setTimeout(() => request.abort(), 35_000);
+    const timeout = window.setTimeout(() => request.abort(), 45_000);
     const message: Message = { id: ++messageId.current, role: "user", content: question };
     setPendingQuestion(question);
     setDraft("");
