@@ -46,18 +46,17 @@ export async function POST(request: Request) {
     detail: en ? "Miu is temporarily unavailable. Try again or contact customer support."
       : "Miu đang tạm gián đoạn. Bạn có thể thử lại hoặc liên hệ bộ phận hỗ trợ.",
   });
+  const busy = () => problemResponse({
+    status: 429,
+    code: "CHATBOT_BUSY",
+    detail: en ? "Miu is busy. Please try again in a minute." : "Miu đang bận. Bạn thử lại sau một phút nhé.",
+  }, undefined, { "Retry-After": "60" });
   const client = process.env.VERCEL === "1" ? ipAddress(request) || "unknown" : "local";
-  if (!admit(client)) {
-    return problemResponse({
-      status: 429,
-      code: "CHATBOT_BUSY",
-      detail: en ? "Miu is busy. Please try again in a minute." : "Miu đang bận. Bạn thử lại sau một phút nhé.",
-    }, undefined, { "Retry-After": "60" });
-  }
+  if (!admit(client)) return busy();
 
-  const apiKey = process.env.OPENAI_API_KEY?.trim();
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
-    console.warn("Miu: OPENAI_API_KEY is missing");
+    console.warn("Miu: GEMINI_API_KEY is missing");
     return unavailable();
   }
 
@@ -65,12 +64,13 @@ export async function POST(request: Request) {
   try {
     return Response.json(await askChatbot(input.data, apiKey), { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    const reason = error instanceof Error && /^OpenAI HTTP \d{3}$/u.test(error.message)
+    const reason = error instanceof Error && /^Gemini (?:HTTP \d{3}|response incomplete)$/u.test(error.message)
       ? error.message
       : error instanceof SyntaxError || error instanceof Error && error.name === "ZodError"
-        ? "OpenAI response format invalid"
-        : "OpenAI request failed";
+        ? "Gemini response format invalid"
+        : "Gemini request failed";
     console.warn("Miu:", reason);
+    if (reason === "Gemini HTTP 429") return busy();
     return unavailable();
   } finally {
     pending -= 1;

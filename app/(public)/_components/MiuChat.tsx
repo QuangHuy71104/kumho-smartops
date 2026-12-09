@@ -25,7 +25,7 @@ const copy = {
     thinking: "Miu đang trả lời…",
     support: "Liên hệ hỗ trợ",
     privacy: "Tin nhắn được xử lý bằng AI. Vui lòng tránh gửi thông tin cá nhân hoặc thanh toán.",
-    rateLimit: "Bạn đã gửi nhiều câu hỏi trong thời gian ngắn. Vui lòng đợi một lát rồi gửi lại.",
+    rateLimit: "Miu đang bận. Bạn thử lại sau một phút nhé.",
     offline: "Miu tạm thời chưa trả lời được. Bạn có thể thử lại hoặc liên hệ hỗ trợ.",
   },
   en: {
@@ -45,7 +45,7 @@ const copy = {
     thinking: "Miu is composing a reply…",
     support: "Contact support",
     privacy: "AI processes messages. Please avoid sharing personal or payment information.",
-    rateLimit: "You’ve sent several questions in a short time. Wait a moment and try again.",
+    rateLimit: "Miu is busy. Please try again in a minute.",
     offline: "Miu is temporarily unavailable. Try again or contact support.",
   },
 } as const;
