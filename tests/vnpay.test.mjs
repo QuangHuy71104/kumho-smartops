@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import test from "node:test";
 import { queryVNPay, vnPayCallback, vnPayCheckoutUrl, vnPayConfig } from "../lib/server/payments/vnpay.ts";
+import {
+  issueOnlineGoogleGrant, issueVNPayTicketGrant, readOnlineGoogleGrant, readVNPayTicketGrant,
+} from "../lib/server/payments/vnpay-google-session.ts";
 
 const config = { terminal: "SANDBOX1", secret: "vnpay_test_fixture_only", origin: "https://booking.example.test" };
 const reference = "A".repeat(32);
@@ -10,6 +13,20 @@ const orderInfo = `Thanh toan ve ${orderId}`;
 const createDate = "2026-12-07T07:00:00Z";
 const expireDate = "2026-12-07T07:10:00Z";
 const hash = (text) => createHmac("sha512", config.secret).update(text).digest("hex");
+
+test("VNPay ticket grants only authorize reading the signed account for a short time", () => {
+  const now = Date.parse("2026-12-09T10:00:00+07:00");
+  const identity = { id: "12345678-1234-1234-1234-123456789abc", name: "Tester", email: "tester@example.test" };
+  const key = "ab".repeat(32);
+  const token = issueVNPayTicketGrant(identity.id, key, now);
+  assert.equal(readVNPayTicketGrant(token, key, now + 1000), identity.id);
+  assert.equal(readVNPayTicketGrant(token.replace(/^1/u, "2"), key, now), null);
+  assert.equal(readVNPayTicketGrant(token, "cd".repeat(32), now), null);
+  assert.equal(readVNPayTicketGrant(token, key, now + 30_001), null);
+  assert.equal(readVNPayTicketGrant(token, key, now - 30_001), null);
+  assert.equal(readVNPayTicketGrant(issueOnlineGoogleGrant(identity, key, now), key, now), null);
+  assert.equal(readOnlineGoogleGrant(token, key, now), null);
+});
 
 function callback(fields = {}) {
   const params = new URLSearchParams({

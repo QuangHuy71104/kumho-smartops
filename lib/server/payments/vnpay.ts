@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { VNPAY_CALLBACK_PATH } from "../../booking-demo-path.ts";
+import { BOOKING_SITE_ORIGIN, VNPAY_CALLBACK_PATH } from "../../booking-demo-path.ts";
 import { ORDER_CODE } from "../../customer-orders.ts";
 import { demoPaymentsEnabled } from "../../demo-payments.ts";
 
@@ -25,7 +25,7 @@ export type VNPayResult = {
 export function vnPayConfig(env = process.env): VNPayConfig | null {
   if (!demoPaymentsEnabled(env) || env.NEXT_PUBLIC_KUMHOGO_MOUNT_DEMO !== "1") return null;
   const { VNPAY_TMN_CODE: terminal, VNPAY_HASH_SECRET: secret } = env;
-  const origin = env.VNPAY_ORIGIN ?? "https://kumho-smartops.vercel.app";
+  const origin = env.VNPAY_ORIGIN ?? BOOKING_SITE_ORIGIN;
   if (!terminal || !/^[A-Za-z0-9]{8}$/u.test(terminal) || !secret || !/^[\x21-\x7e]{16,128}$/u.test(secret)
       || !origin.startsWith("https://") || URL.parse(origin)?.origin !== origin) return null;
   return { terminal, secret, origin };

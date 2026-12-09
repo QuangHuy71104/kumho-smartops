@@ -6,7 +6,6 @@ import { kumhoSamco } from "../../content/kumho-samco";
 import { bookingBasePath, bookingPath } from "../../lib/booking-demo-path";
 import { demoPaymentsEnabled } from "../../lib/demo-payments";
 import { getCurrentAppUser } from "../../lib/supabase/server.ts";
-import { primaryVNPayCheckoutEnabled } from "../../lib/server/payments/vnpay-google-session.ts";
 import { readPassengerProfile } from "../../lib/server/db/passenger-profile.ts";
 import PublicNav from "./_components/PublicNav";
 import GoogleMark from "./_components/GoogleMark";
@@ -43,7 +42,7 @@ export default async function PublicLayout({ children }: { children: ReactNode }
           <a className={styles.headerPhone} href={kumhoSamco.bookingLine.href}>{t("Tổng đài")} <strong>{kumhoSamco.bookingLine.label}</strong></a>
           <PreferenceControls />
           <TicketCartLink />
-          {user ? <CustomerAccount name={profile?.name ?? user.displayName} email={user.email} avatarUrl={profile?.avatarUrl} vnPayCheckout={primaryVNPayCheckoutEnabled()} />
+          {user ? <CustomerAccount name={profile?.name ?? user.displayName} email={user.email} avatarUrl={profile?.avatarUrl} />
             : <Link className={styles.signIn} href="/dat-ve/dang-nhap" aria-label={t(demo ? "Tiếp tục với tư cách khách" : "Đăng nhập")} title={t(demo ? "Tiếp tục với tư cách khách" : "Đăng nhập")}>
               {demo ? <><span aria-hidden="true">↗</span><span className={styles.authLabel}>{t("Tiếp tục với tư cách khách")}</span></> : <><GoogleMark /><span className={styles.authLabel}>{t("Đăng nhập")}</span></>}
             </Link>}

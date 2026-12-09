@@ -7,8 +7,54 @@ import { BOOKING_CUTOFF_MS, tripDepartureAt, tripSaleState } from "../app/_lib/t
 import { buildTicketTrips, seatsFor, ticketRoutes } from "../app/ve-xe/_lib/ticket-data.ts";
 import { SEAT_CODE, SEAT_LAYOUTS } from "../app/ve-xe/_lib/seat-layout.ts";
 import { translator } from "../app/(public)/_lib/language.ts";
+import { listMyTickets } from "../lib/customer-orders.ts";
 
 const read = (path) => readFile(path, "utf8");
+
+test("My Tickets combines the account's sources by payment status and keeps their boarding passes separate", () => {
+  const serverTime = Date.parse("2026-12-09T10:00:00+07:00");
+  const ticket = (tripId, overrides = {}) => ({
+    tripId, bookingId: tripId, departureAt: serverTime + 3_600_000, status: "Đã giữ chỗ",
+    paymentStatus: "Chưa thanh toán", paymentMethod: null, ...overrides,
+  });
+  const order = (items, overrides = {}) => ({
+    id: "KGO-261209-AA00000000", serverTime, status: "Chờ thanh toán", payment_method: "Tiền mặt", items, ...overrides,
+  });
+  const cashPass = { bookingId: "shared", code: "CASH" };
+  const onlinePass = { bookingId: "shared", code: "ONLINE" };
+  const paid = { paymentStatus: "Đã thanh toán" };
+  const entries = listMyTickets([
+    {
+      orders: [
+        order([ticket("shared", paid), ticket("cash-waiting")]),
+        order([ticket("expired", { departureAt: serverTime - 1 })]),
+      ],
+      passes: [cashPass], viaVNPaySession: false,
+    },
+    {
+      orders: [
+        order([ticket("shared", paid), ticket("refunded", { ...paid, refundStatus: "refunded" })],
+          { status: "Đã xác nhận", payment_method: "Ví điện tử", online_mode: "vnpay_sandbox" }),
+        order([ticket("online-waiting"), ticket("cash-after-online", { paymentMethod: "Tiền mặt" })],
+          { payment_method: "Ví điện tử", online_mode: "vnpay_sandbox", online_status: "pending" }),
+      ],
+      passes: [onlinePass, { bookingId: "refunded", code: "OLD" }], viaVNPaySession: true,
+    },
+  ]);
+  assert.deepEqual(entries.map(({ group, method, status }) => [group, method, status]), [
+    ["paid", "Tiền mặt", "Thành công"],
+    ["unpaid", "Tiền mặt", "Chờ thanh toán"],
+    ["paid", "VNPay", "Thành công"],
+    ["other", "VNPay", "Vé đã hoàn tiền"],
+    ["unpaid", "VNPay", "Giao dịch đang xử lý"],
+    ["unpaid", "Tiền mặt", "Giao dịch đang xử lý"],
+    ["other", "Tiền mặt", "Hết hạn"],
+  ]);
+  assert.deepEqual(entries.map(({ passes }) => passes.map(({ code }) => code)), [["CASH"], [], ["ONLINE"], [], [], [], []]);
+  assert.equal(entries[2].detailHref, "/lich-su-mua-ve/KGO-261209-AA00000000?ve=shared");
+  assert.equal(entries[4].paymentHref, "/thanh-toan?don=KGO-261209-AA00000000");
+  assert.equal(entries[6].paymentHref, null);
+});
 
 test("passenger localization preserves itinerary separators and interpolates known messages", () => {
   const pickup = "Quầy đón số 3 · Bến xe Miền Đông Mới";

@@ -1,4 +1,5 @@
 export const BOOKING_DEMO_PATH = "/dat-ve-online";
+export const BOOKING_SITE_ORIGIN = "https://kumho-smartops.vercel.app";
 export const BOOKING_RUNTIME_ORIGIN = "https://kumhogo-booking-runtime.vercel.app";
 export const LEGACY_BOOKING_DEMO_PATH = "/dung-thu";
 export const VNPAY_CALLBACK_PATH = "/api/customer/payments/vnpay";

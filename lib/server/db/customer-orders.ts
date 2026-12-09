@@ -2,14 +2,16 @@ import "server-only";
 
 import type { CustomerOrder } from "../../customer-orders.ts";
 import { OPERATING_TIME_ZONE } from "../../../app/_lib/operating-time.ts";
+import { readBoardingPasses } from "./boarding-passes.ts";
 import { getWorkspacePool } from "./workspace-pool.ts";
 
 export async function readCustomerOrders(
-  filter: { userId: string; code?: string; exact?: boolean } | { code: string; phone: string },
+  filter: { userId: string; code?: string; exact?: boolean; orderIds?: string[] } | { code: string; phone: string },
 ) {
   const byAccount = "userId" in filter;
   const where = byAccount
-    ? filter.exact ? "orders.auth_user_id = $1 AND orders.id = $2"
+    ? filter.orderIds ? "orders.auth_user_id = $1 AND orders.id = ANY($2::text[])"
+      : filter.exact ? "orders.auth_user_id = $1 AND orders.id = $2"
       : "orders.auth_user_id = $1 AND ($2::text IS NULL OR strpos(orders.id, $2) > 0)"
     : `orders.id = $1 AND $2 = regexp_replace(
          regexp_replace(orders.customer_phone, '[^0-9]', '', 'g'),
@@ -59,8 +61,16 @@ export async function readCustomerOrders(
       WHERE ${where}
       GROUP BY orders.id, payment.status, payment.mode
       ORDER BY orders.created_at DESC
-      LIMIT 50`,
-    byAccount ? [filter.userId, filter.code ?? null, OPERATING_TIME_ZONE] : [filter.code, filter.phone, OPERATING_TIME_ZONE],
+      LIMIT ${byAccount && filter.orderIds ? 150 : 50}`,
+    byAccount ? [filter.userId, filter.orderIds ?? filter.code ?? null, OPERATING_TIME_ZONE] : [filter.code, filter.phone, OPERATING_TIME_ZONE],
   );
   return rows;
+}
+
+export async function readMyTicketData(userId: string) {
+  const [orders, passes] = await Promise.all([readCustomerOrders({ userId }), readBoardingPasses(userId)]);
+  const orderIds = new Set(orders.map(({ id }) => id));
+  const olderIds = [...new Set(passes.map(({ orderId }) => orderId).filter((id) => !orderIds.has(id)))];
+  const olderOrders = olderIds.length ? await readCustomerOrders({ userId, orderIds: olderIds }) : [];
+  return { orders: [...orders, ...olderOrders], passes };
 }

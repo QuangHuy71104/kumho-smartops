@@ -5,6 +5,8 @@ import type { TicketRoute, TicketTrip } from "../../../app/ve-xe/_lib/ticket-dat
 export const ONLINE_GOOGLE_EMAIL_SUFFIX = "@google-kumhogo.example.com";
 const version = "kumhogo:vnpay:google:v1";
 const userId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iu;
+const ticketGrantPurpose = "kumhogo:vnpay:read-own-tickets:v1";
+const ticketGrantLifetime = 30_000;
 export const ONLINE_GOOGLE_GRANT_SECONDS = 90;
 export const ONLINE_GOOGLE_GRANT_COOKIE = "kumhogo_vnpay_google_grant";
 export const ONLINE_GOOGLE_GRANT_PATH = BOOKING_DEMO_PATH + VNPAY_SESSION_PATH;
@@ -31,6 +33,20 @@ type Identity = { id: string; name: string; email: string };
 
 function signature(encoded: string, key: string, purpose = version) {
   return createHmac("sha256", Buffer.from(key, "hex")).update(purpose).update(".").update(encoded).digest("base64url");
+}
+
+export function issueVNPayTicketGrant(primaryUserId: string, key: string, now = Date.now()) {
+  const payload = `${primaryUserId}.${now}`;
+  return `${payload}.${signature(payload, key, ticketGrantPurpose)}`;
+}
+
+export function readVNPayTicketGrant(token: string | null, key: string, now = Date.now()) {
+  const fields = token?.match(/^([a-f0-9-]{36})\.(\d{13})\.([A-Za-z0-9_-]{43})$/iu);
+  if (!fields) return null;
+  const [, id, issuedAt, mac] = fields;
+  if (!userId.test(id) || Math.abs(now - Number(issuedAt)) > ticketGrantLifetime) return null;
+  const expected = signature(`${id}.${issuedAt}`, key, ticketGrantPurpose);
+  return timingSafeEqual(Buffer.from(mac), Buffer.from(expected)) ? id : null;
 }
 
 export function issueOnlineGoogleGrant(identity: Identity, key: string, now = Date.now()) {

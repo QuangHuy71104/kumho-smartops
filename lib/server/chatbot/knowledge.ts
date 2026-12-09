@@ -68,7 +68,7 @@ const publicKnowledge: KnowledgeEntry[] = [
     id: "boarding",
     title: "Vé của tôi",
     href: "/ve-cua-toi",
-    facts: "After payment is confirmed, upcoming boarding passes appear under Vé của tôi for the Google account used to book. Open the boarding pass and show the individual seat QR code for staff to scan. If the boarding pass is missing, check the order's payment and travel status in Lịch sử mua vé or contact support.",
+    facts: "Sign in with the Google account used to book. Vé của tôi shows reservations including VNPay, with payment method and filters for paid, unpaid, and other statuses such as cancellations, expired tickets and refunds. For an eligible paid trip, select Mở vé lên xe and show the individual seat QR code for staff to scan. If the boarding pass is missing, check payment and travel status or contact support.",
   },
   {
     id: "invoice",

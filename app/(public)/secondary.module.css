@@ -364,6 +364,25 @@
 .cancelPanel p { margin: 0; }
 .boardingList { display: grid; max-width: 900px; gap: 18px; padding-bottom: clamp(28px, 5vw, 58px); }
 .boardingList h2 { margin: 4px 0 0; font-size: 1.15rem; }
+.myTicketTabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.myTicketTabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 13px;
+  border: 1px solid var(--stroke);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--brown);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.myTicketTabs button[aria-pressed="true"] { border-color: var(--wine); background: var(--wine); color: #fff; }
+.myTicketTabs button span { min-width: 1.65em; text-align: center; font-variant-numeric: tabular-nums; }
+.myTicketGroup { display: grid; gap: 12px; }
+.myTicketGroup .ticketActions form { margin: 0; }
 .boardingPass { overflow: hidden; border: 1px solid var(--stroke); border-radius: 13px; background: var(--paper); }
 .boardingPassHeading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 13px 16px; border-bottom: 1px solid var(--stroke); }
 .boardingPassHeading h3 { margin: 0; font-size: 1.05rem; }

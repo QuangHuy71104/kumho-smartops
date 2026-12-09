@@ -52,7 +52,7 @@ Chọn **Thanh toán qua VNPay** trên đơn thử khi kết nối đã được
 
 ### VNPay trong giỏ vé sau khi đăng nhập Google
 
-Khách có thể chọn **Thanh toán qua VNPay** ngay ở giỏ vé chính. KumhoGo xác thực phiên Google hiện tại rồi tạo đơn trong cơ sở dữ liệu Sandbox. Mục **Vé thanh toán VNPay** trong menu tài khoản đưa khách về các vé đã đặt bằng cùng tài khoản Google.
+Khách có thể chọn **Thanh toán qua VNPay** ngay ở giỏ vé chính. KumhoGo xác thực phiên Google hiện tại rồi tạo đơn trong cơ sở dữ liệu Sandbox. Trang **Vé của tôi** hiển thị các vé theo trạng thái và phương thức thanh toán, gồm vé VNPay của cùng tài khoản Google.
 
 Cấu hình `KUMHOGO_VNPAY_SESSION_KEY` bằng cùng một khóa 32 byte mã hóa hex trong Vercel Production của trang chính và Vercel Preview của backend thử. Cấu hình thêm `KUMHOGO_VNPAY_AUTH_ADMIN_KEY` từ project Supabase thử ở Preview. Hai khóa dùng chế độ Sensitive. Backend tạo tài khoản thử theo định danh Google đã xác thực và lưu phiên dưới `/dat-ve-online`.
 

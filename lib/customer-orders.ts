@@ -1,3 +1,5 @@
+import type { BoardingPass } from "./boarding-pass.ts";
+
 export const ORDER_CODE = /^KGO-[0-9]{6}-[A-F0-9]{10}$/u;
 export const BOOKING_CODE = /^BK-[A-Z0-9-]{1,29}$/u;
 export const UNPAID_CANCELLATION_HOURS = 2;
@@ -72,3 +74,36 @@ export type CustomerOrder = {
   contact?: { name: string; phone: string; email: string };
   items: CustomerTicket[];
 };
+export type MyTicketData = { orders: CustomerOrder[]; passes: BoardingPass[] };
+export type MyTicketSource = MyTicketData & { viaVNPaySession: boolean };
+export type MyTicketGroup = "paid" | "unpaid" | "other";
+
+function paymentMethod(ticket: CustomerTicket, order: CustomerOrder) {
+  const method = ticket.paymentMethod ?? order.payment_method;
+  if (method !== "Ví điện tử") return method;
+  if (order.online_mode === "vnpay_sandbox") return "VNPay";
+  return order.online_mode === "live" || order.online_mode === "sandbox" ? "OnePay" : method;
+}
+
+export function listMyTickets(sources: MyTicketSource[]) {
+  return sources.flatMap(({ orders, passes, viaVNPaySession }) => {
+    const boardingPasses = Map.groupBy(passes, ({ bookingId }) => bookingId);
+    return orders.flatMap((order) => order.items.map((ticket) => {
+      const status = ticketStatus(ticket, order.online_status, order.serverTime);
+      const group: MyTicketGroup = status === "Thành công" ? "paid"
+        : status === "Chờ thanh toán" || status === "Giao dịch đang xử lý" ? "unpaid" : "other";
+      const canPay = group === "unpaid" && order.status === "Chờ thanh toán";
+      return {
+        orderId: order.id, ticket, status, group, viaVNPaySession,
+        method: paymentMethod(ticket, order),
+        upcoming: ticket.departureAt > order.serverTime,
+        detailHref: ticketDetailHref(order.id, ticket.bookingId),
+        paymentHref: canPay ? `/thanh-toan?don=${encodeURIComponent(order.id)}` : null,
+        passes: group === "paid" && ticket.bookingId ? boardingPasses.get(ticket.bookingId) ?? [] : [],
+      };
+    }));
+  }).sort((left, right) => {
+    if (left.upcoming !== right.upcoming) return left.upcoming ? -1 : 1;
+    return left.upcoming ? left.ticket.departureAt - right.ticket.departureAt : right.ticket.departureAt - left.ticket.departureAt;
+  });
+}
