@@ -25,7 +25,7 @@ const copy = {
     thinking: "Bíp đang trả lời…",
     support: "Liên hệ hỗ trợ",
     privacy: "Tin nhắn được xử lý bằng AI. Vui lòng tránh gửi thông tin cá nhân hoặc thanh toán.",
-    rateLimit: "Bíp đang bận. Bạn thử lại sau một phút nhé.",
+    rateLimit: "Bíp đang bận. Bạn thử lại sau nhé.",
     offline: "Bíp tạm thời chưa trả lời được. Bạn có thể thử lại hoặc liên hệ hỗ trợ.",
   },
   en: {
@@ -45,7 +45,7 @@ const copy = {
     thinking: "Bíp is composing a reply…",
     support: "Contact support",
     privacy: "AI processes messages. Please avoid sharing personal or payment information.",
-    rateLimit: "Bíp is busy. Please try again in a minute.",
+    rateLimit: "Bíp is busy. Please try again later.",
     offline: "Bíp is temporarily unavailable. Try again or contact support.",
   },
 } as const;

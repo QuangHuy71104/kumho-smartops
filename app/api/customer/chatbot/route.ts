@@ -1,5 +1,5 @@
 import { ipAddress } from "@vercel/functions";
-import { askChatbot, chatbotRequestSchema } from "../../../../lib/server/chatbot/model.ts";
+import { askChatbot, chatbotRequestSchema, GeminiHttpError } from "../../../../lib/server/chatbot/model.ts";
 import { readBoundedJson } from "../../../../lib/server/http/json-body.ts";
 import { errorProblemResponse, problemResponse } from "../../../../lib/server/http/problem.ts";
 import { requireSameHostMutation } from "../../../../lib/work-center.ts";
@@ -46,11 +46,11 @@ export async function POST(request: Request) {
     detail: en ? "Bíp is temporarily unavailable. Try again or contact customer support."
       : "Bíp đang tạm gián đoạn. Bạn có thể thử lại hoặc liên hệ bộ phận hỗ trợ.",
   });
-  const busy = () => problemResponse({
+  const busy = (retryAfter = 60) => problemResponse({
     status: 429,
     code: "CHATBOT_BUSY",
-    detail: en ? "Bíp is busy. Please try again in a minute." : "Bíp đang bận. Bạn thử lại sau một phút nhé.",
-  }, undefined, { "Retry-After": "60" });
+    detail: en ? "Bíp is busy. Please try again later." : "Bíp đang bận. Bạn thử lại sau nhé.",
+  }, undefined, { "Retry-After": String(retryAfter) });
   const client = process.env.VERCEL === "1" ? ipAddress(request) || "unknown" : "local";
   if (!admit(client)) return busy();
 
@@ -62,15 +62,16 @@ export async function POST(request: Request) {
 
   pending += 1;
   try {
-    return Response.json(await askChatbot(input.data, apiKey, request.signal), { headers: { "Cache-Control": "no-store" } });
+    const { modelId, ...reply } = await askChatbot(input.data, apiKey, request.signal);
+    return Response.json(reply, { headers: { "Cache-Control": "no-store", "X-KumhoGo-Chat-Model": modelId } });
   } catch (error) {
+    if (error instanceof GeminiHttpError && error.status === 429) return busy(Math.ceil(error.retryAfterMs / 1000));
     const reason = error instanceof Error && /^Gemini (?:HTTP \d{3}|response incomplete)$/u.test(error.message)
       ? error.message
       : error instanceof SyntaxError || error instanceof Error && error.name === "ZodError"
         ? "Gemini response format invalid"
         : "Gemini request failed";
     console.warn("Bíp:", reason);
-    if (reason === "Gemini HTTP 429") return busy();
     return unavailable();
   } finally {
     pending -= 1;
