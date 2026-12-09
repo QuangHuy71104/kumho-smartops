@@ -12,6 +12,7 @@ import PublicNav from "./_components/PublicNav";
 import GoogleMark from "./_components/GoogleMark";
 import CustomerAccount from "./_components/CustomerAccount";
 import TicketCartLink from "./_components/TicketCartLink";
+import MiuChat from "./_components/MiuChat";
 import { PreferenceControls, PublicAppearance } from "./_components/PublicPreferences";
 import { translator, type PublicLanguage } from "./_lib/language";
 import { publicPreferences } from "./_lib/preferences";
@@ -61,5 +62,6 @@ export default async function PublicLayout({ children }: { children: ReactNode }
         <div><strong>{t("Tổng đài đặt vé")}</strong><a className={styles.footerPhone} href={kumhoSamco.bookingLine.href}>{kumhoSamco.bookingLine.label}</a><a href={`mailto:${kumhoSamco.email}`}>{kumhoSamco.email}</a></div>
       </div>
     </footer>
+    <MiuChat />
   </PublicAppearance>;
 }
