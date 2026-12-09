@@ -1,11 +1,10 @@
 import "server-only";
 
-import { getVercelOidcTokenSync } from "@vercel/oidc";
 import { z } from "zod";
 import { getChatbotKnowledge } from "./knowledge.ts";
 
-const gatewayUrl = "https://ai-gateway.vercel.sh/v1/chat/completions";
-const defaultModel = "google/gemini-3.1-flash-lite";
+const chatCompletionsUrl = "https://api.openai.com/v1/chat/completions";
+const chatModel = "gpt-5.4-mini";
 const message = z.strictObject({ role: z.enum(["user", "assistant"]), content: z.string().trim().min(1).max(1600) });
 
 export const chatbotRequestSchema = z.strictObject({
@@ -21,8 +20,13 @@ const answerSchema = z.strictObject({
   answer: z.string().trim().min(1).max(1600),
   sourceIds: z.array(z.string().max(64)).max(4),
 });
-const gatewayResponseSchema = z.object({
-  choices: z.array(z.object({ message: z.object({ content: z.string().max(8000) }) })).min(1),
+const completionSchema = z.object({
+  choices: z.array(z.object({
+    message: z.object({
+      content: z.string().max(8000).nullable(),
+      refusal: z.string().trim().max(1600).nullish(),
+    }),
+  })).min(1),
 });
 
 const instructions = `You are Miu, KumhoGo's friendly AI travel assistant for Vietnamese intercity coaches.
@@ -56,31 +60,18 @@ function redactContactDetails(content: string) {
     .replace(/\b(?:otp|pin|cvv|cvc)\b\s*[:=]?\s*\d{3,8}\b/giu, "[redacted]");
 }
 
-export function chatbotGatewayToken(request: Request) {
-  const key = process.env.AI_GATEWAY_API_KEY?.trim();
-  if (key) return key;
-  if (process.env.VERCEL === "1") {
-    const invocationToken = request.headers.get("x-vercel-oidc-token");
-    if (invocationToken) return invocationToken;
-  }
-  try {
-    return getVercelOidcTokenSync();
-  } catch {
-    return undefined;
-  }
-}
-
-export async function askChatbot(input: ChatbotRequest, token: string) {
+export async function askChatbot(input: ChatbotRequest, apiKey: string) {
   const { text, sources } = await getChatbotKnowledge();
   const system = [instructions, `Website language fallback: ${input.language}.`, "KumhoGo public knowledge:", text].join("\n\n");
-  const response = await fetch(gatewayUrl, {
+  const response = await fetch(chatCompletionsUrl, {
     method: "POST",
-    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
     cache: "no-store",
     signal: AbortSignal.timeout(18_000),
     body: JSON.stringify({
-      model: process.env.CHATBOT_MODEL?.trim() || defaultModel,
-      temperature: 0.2,
+      model: chatModel,
+      reasoning_effort: "none",
+      store: false,
       max_completion_tokens: 900,
       messages: [
         { role: "system", content: system },
@@ -90,9 +81,12 @@ export async function askChatbot(input: ChatbotRequest, token: string) {
     }),
   });
 
-  if (!response.ok) throw new Error(`AI Gateway HTTP ${response.status}`);
-  const { choices } = gatewayResponseSchema.parse(await response.json());
-  const { answer, sourceIds } = answerSchema.parse(JSON.parse(choices[0].message.content));
+  if (!response.ok) throw new Error(`OpenAI HTTP ${response.status}`);
+  const { choices } = completionSchema.parse(await response.json());
+  const { content, refusal } = choices[0].message;
+  if (refusal) return { answer: refusal, sources: [] };
+
+  const { answer, sourceIds } = answerSchema.parse(JSON.parse(content ?? ""));
   return {
     answer,
     sources: sources.filter(({ id }) => sourceIds.includes(id)).slice(0, 3).map(({ title, href }) => ({ label: title, href })),

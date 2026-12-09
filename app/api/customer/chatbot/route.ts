@@ -1,5 +1,5 @@
 import { ipAddress } from "@vercel/functions";
-import { askChatbot, chatbotGatewayToken, chatbotRequestSchema } from "../../../../lib/server/chatbot/model.ts";
+import { askChatbot, chatbotRequestSchema } from "../../../../lib/server/chatbot/model.ts";
 import { readBoundedJson } from "../../../../lib/server/http/json-body.ts";
 import { errorProblemResponse, problemResponse } from "../../../../lib/server/http/problem.ts";
 import { requireSameHostMutation } from "../../../../lib/work-center.ts";
@@ -55,21 +55,21 @@ export async function POST(request: Request) {
     }, undefined, { "Retry-After": "60" });
   }
 
-  const token = chatbotGatewayToken(request);
-  if (!token) {
-    console.warn("Miu: AI Gateway authentication unavailable");
+  const apiKey = process.env.OPENAI_API_KEY?.trim();
+  if (!apiKey) {
+    console.warn("Miu: OPENAI_API_KEY is missing");
     return unavailable();
   }
 
   pending += 1;
   try {
-    return Response.json(await askChatbot(input.data, token), { headers: { "Cache-Control": "no-store" } });
+    return Response.json(await askChatbot(input.data, apiKey), { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    const reason = error instanceof Error && /^AI Gateway HTTP \d{3}$/u.test(error.message)
+    const reason = error instanceof Error && /^OpenAI HTTP \d{3}$/u.test(error.message)
       ? error.message
       : error instanceof SyntaxError || error instanceof Error && error.name === "ZodError"
-        ? "AI Gateway response format invalid"
-        : "AI Gateway request failed";
+        ? "OpenAI response format invalid"
+        : "OpenAI request failed";
     console.warn("Miu:", reason);
     return unavailable();
   } finally {
