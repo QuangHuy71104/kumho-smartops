@@ -43,20 +43,20 @@ export async function POST(request: Request) {
   const unavailable = () => problemResponse({
     status: 503,
     code: "CHATBOT_UNAVAILABLE",
-    detail: en ? "Miu is temporarily unavailable. Try again or contact customer support."
-      : "Miu đang tạm gián đoạn. Bạn có thể thử lại hoặc liên hệ bộ phận hỗ trợ.",
+    detail: en ? "Bíp is temporarily unavailable. Try again or contact customer support."
+      : "Bíp đang tạm gián đoạn. Bạn có thể thử lại hoặc liên hệ bộ phận hỗ trợ.",
   });
   const busy = () => problemResponse({
     status: 429,
     code: "CHATBOT_BUSY",
-    detail: en ? "Miu is busy. Please try again in a minute." : "Miu đang bận. Bạn thử lại sau một phút nhé.",
+    detail: en ? "Bíp is busy. Please try again in a minute." : "Bíp đang bận. Bạn thử lại sau một phút nhé.",
   }, undefined, { "Retry-After": "60" });
   const client = process.env.VERCEL === "1" ? ipAddress(request) || "unknown" : "local";
   if (!admit(client)) return busy();
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
-    console.warn("Miu: GEMINI_API_KEY is missing");
+    console.warn("Bíp: GEMINI_API_KEY is missing");
     return unavailable();
   }
 
@@ -69,7 +69,7 @@ export async function POST(request: Request) {
       : error instanceof SyntaxError || error instanceof Error && error.name === "ZodError"
         ? "Gemini response format invalid"
         : "Gemini request failed";
-    console.warn("Miu:", reason);
+    console.warn("Bíp:", reason);
     if (reason === "Gemini HTTP 429") return busy();
     return unavailable();
   } finally {

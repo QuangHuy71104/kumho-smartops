@@ -29,10 +29,10 @@
 
 .panel {
   position: fixed;
-  inset: auto max(1.4rem, env(safe-area-inset-right)) calc(1.4rem + env(safe-area-inset-bottom) + var(--miu-keyboard-offset, 0px)) auto;
+  inset: auto max(1.4rem, env(safe-area-inset-right)) calc(1.4rem + env(safe-area-inset-bottom) + var(--bip-keyboard-offset, 0px)) auto;
   width: min(27rem, calc(100vw - 2.8rem));
   max-width: none;
-  height: min(39rem, calc(var(--miu-viewport-height, 100dvh) - 2.8rem - env(safe-area-inset-bottom)));
+  height: min(39rem, calc(var(--bip-viewport-height, 100dvh) - 2.8rem - env(safe-area-inset-bottom)));
   max-height: none;
   margin: 0;
   padding: 0;
@@ -193,9 +193,9 @@
   }
   .launcher > span { display: none; }
   .panel {
-    inset: auto max(.55rem, env(safe-area-inset-right)) calc(.55rem + env(safe-area-inset-bottom) + var(--miu-keyboard-offset, 0px)) max(.55rem, env(safe-area-inset-left));
+    inset: auto max(.55rem, env(safe-area-inset-right)) calc(.55rem + env(safe-area-inset-bottom) + var(--bip-keyboard-offset, 0px)) max(.55rem, env(safe-area-inset-left));
     width: auto;
-    height: min(38rem, calc(var(--miu-viewport-height, 100dvh) - 1.1rem - env(safe-area-inset-bottom)));
+    height: min(38rem, calc(var(--bip-viewport-height, 100dvh) - 1.1rem - env(safe-area-inset-bottom)));
   }
   .header { gap: .6rem; padding: .65rem .75rem; }
   .headerAvatar { width: 2.65rem; height: 2.65rem; }

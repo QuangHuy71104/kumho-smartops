@@ -5,48 +5,48 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { bookingPath } from "../../../lib/booking-demo-path";
 import { usePublicLanguage } from "./PublicPreferences";
-import styles from "./MiuChat.module.css";
+import styles from "./BipChat.module.css";
 
 const copy = {
   vi: {
-    open: "Hỏi Miu",
+    open: "Hỏi Bíp",
     close: "Đóng cửa sổ chat",
     reset: "Xóa cuộc trò chuyện",
     role: "Trợ lý KumhoGo",
-    greeting: "Chào bạn, Miu đây! Bạn có thể hỏi mình về lịch xe, vé hoặc hành lý bằng ngôn ngữ bạn quen dùng.",
+    greeting: "Chào bạn, Bíp đây! Bạn có thể hỏi mình về lịch xe, vé hoặc hành lý bằng ngôn ngữ bạn quen dùng.",
     suggestions: "Câu hỏi gợi ý",
     questions: ["Xem lịch chuyến xe ở đâu?", "Làm sao để tra cứu vé?", "Quy định hành lý thế nào?"],
     message: "Câu hỏi của bạn",
-    placeholder: "Nhập câu hỏi cho Miu…",
+    placeholder: "Nhập câu hỏi cho Bíp…",
     send: "Gửi câu hỏi",
-    conversation: "Cuộc trò chuyện với Miu",
+    conversation: "Cuộc trò chuyện với Bíp",
     you: "Bạn",
     sources: "Thông tin liên quan",
-    thinking: "Miu đang trả lời…",
+    thinking: "Bíp đang trả lời…",
     support: "Liên hệ hỗ trợ",
     privacy: "Tin nhắn được xử lý bằng AI. Vui lòng tránh gửi thông tin cá nhân hoặc thanh toán.",
-    rateLimit: "Miu đang bận. Bạn thử lại sau một phút nhé.",
-    offline: "Miu tạm thời chưa trả lời được. Bạn có thể thử lại hoặc liên hệ hỗ trợ.",
+    rateLimit: "Bíp đang bận. Bạn thử lại sau một phút nhé.",
+    offline: "Bíp tạm thời chưa trả lời được. Bạn có thể thử lại hoặc liên hệ hỗ trợ.",
   },
   en: {
-    open: "Ask Miu",
+    open: "Ask Bip",
     close: "Close chat",
     reset: "Clear conversation",
     role: "KumhoGo assistant",
-    greeting: "Hi, I’m Miu! Ask me about bus schedules, tickets or luggage in the language you prefer.",
+    greeting: "Hi, I’m Bíp! Ask me about bus schedules, tickets or luggage in the language you prefer.",
     suggestions: "Suggested questions",
     questions: ["Where can I find bus schedules?", "How do I look up my ticket?", "What is the luggage policy?"],
     message: "Your question",
-    placeholder: "Type your question for Miu…",
+    placeholder: "Type your question for Bíp…",
     send: "Send question",
-    conversation: "Conversation with Miu",
+    conversation: "Conversation with Bíp",
     you: "You",
     sources: "Related information",
-    thinking: "Miu is composing a reply…",
+    thinking: "Bíp is composing a reply…",
     support: "Contact support",
     privacy: "AI processes messages. Please avoid sharing personal or payment information.",
-    rateLimit: "Miu is busy. Please try again in a minute.",
-    offline: "Miu is temporarily unavailable. Try again or contact support.",
+    rateLimit: "Bíp is busy. Please try again in a minute.",
+    offline: "Bíp is temporarily unavailable. Try again or contact support.",
   },
 } as const;
 
@@ -77,9 +77,9 @@ function safeSources(value: unknown): Source[] {
   return sources;
 }
 
-const avatar = bookingPath("/kumhogo/chatbot-miu.webp");
+const avatar = bookingPath("/kumhogo/chatbot-bip.webp");
 
-export default function MiuChat() {
+export default function BipChat() {
   const language = usePublicLanguage();
   const t = copy[language];
   const [isOpen, setIsOpen] = useState(false);
@@ -113,9 +113,9 @@ export default function MiuChat() {
 
     function adjustViewport() {
       if (!dialog || !viewport) return;
-      dialog.style.setProperty("--miu-viewport-height", `${viewport.height}px`);
+      dialog.style.setProperty("--bip-viewport-height", `${viewport.height}px`);
       const obscured = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
-      dialog.style.setProperty("--miu-keyboard-offset", `${obscured}px`);
+      dialog.style.setProperty("--bip-keyboard-offset", `${obscured}px`);
     }
 
     adjustViewport();
@@ -162,11 +162,11 @@ export default function MiuChat() {
         setDraft(question);
         return;
       }
-      if (!response.ok) throw new Error("Miu response unavailable");
+      if (!response.ok) throw new Error("Bíp response unavailable");
 
       const payload: { answer?: unknown; sources?: unknown } = await response.json();
       if (requestRef.current !== request) return;
-      if (typeof payload.answer !== "string" || !payload.answer.trim()) throw new Error("Missing Miu reply");
+      if (typeof payload.answer !== "string" || !payload.answer.trim()) throw new Error("Missing Bíp reply");
 
       const reply: Message = { id: ++messageId.current, role: "assistant", content: payload.answer.trim(), sources: safeSources(payload.sources) };
       setMessages((current) => [...current, message, reply].slice(-MAX_VISIBLE_MESSAGES));
@@ -191,19 +191,19 @@ export default function MiuChat() {
 
   return <>
     <button className={styles.launcher} type="button" aria-label={t.open} aria-haspopup="dialog"
-      aria-expanded={isOpen} aria-controls="miu-chat" onClick={openChat}>
+      aria-expanded={isOpen} aria-controls="bip-chat" onClick={openChat}>
       <Image className={styles.launchAvatar} src={avatar} alt="" width={48} height={48} unoptimized />
       <span>{t.open}</span>
     </button>
 
-    <dialog className={styles.panel} id="miu-chat" ref={dialogRef} aria-labelledby="miu-name miu-role"
+    <dialog className={styles.panel} id="bip-chat" ref={dialogRef} aria-labelledby="bip-name bip-role"
       onClose={() => setIsOpen(false)} onPointerDown={(event) => {
         if (event.target === event.currentTarget && event.button === 0) event.currentTarget.close();
       }}>
       <div className={styles.panelContent}>
         <header className={styles.header}>
           <Image className={styles.headerAvatar} src={avatar} alt="" width={50} height={50} unoptimized />
-          <div className={styles.identity}><h2 id="miu-name">Miu</h2><p id="miu-role">{t.role}</p></div>
+          <div className={styles.identity}><h2 id="bip-name">Bíp</h2><p id="bip-role">{t.role}</p></div>
           {messages.length > 0 && <button type="button" className={`${styles.iconButton} ${styles.reset}`} disabled={!!pendingQuestion}
             aria-label={t.reset} title={t.reset} onClick={() => {
               setMessages([]);
@@ -226,7 +226,7 @@ export default function MiuChat() {
             }}>{question}</button>)}
           </div>}
           {messages.map(({ id, role, content, sources }) => <div className={styles.turn} data-role={role} key={id}>
-            <span className={styles.srOnly}>{role === "user" ? t.you : "Miu"}{". "}</span>
+            <span className={styles.srOnly}>{role === "user" ? t.you : "Bíp"}{". "}</span>
             <p className={styles.bubble} dir="auto">{content}</p>
             {!!sources?.length && <ul className={styles.sources} aria-label={t.sources}>
               {sources.map(({ label, href }) => <li key={href}>
@@ -243,8 +243,8 @@ export default function MiuChat() {
         <div className={styles.bottom}>
           {failure && <p className={styles.error} role="alert">{t[failure]}</p>}
           <form className={styles.composer} onSubmit={submit}>
-            <label className={styles.srOnly} htmlFor="miu-question">{t.message}</label>
-            <textarea id="miu-question" rows={2} value={draft} maxLength={MAX_QUESTION_LENGTH} dir="auto"
+            <label className={styles.srOnly} htmlFor="bip-question">{t.message}</label>
+            <textarea id="bip-question" rows={2} value={draft} maxLength={MAX_QUESTION_LENGTH} dir="auto"
               placeholder={t.placeholder} readOnly={!!pendingQuestion} onChange={(event) => setDraft(event.target.value)}
               onCompositionStart={() => { composingRef.current = true; }} onCompositionEnd={() => { composingRef.current = false; }}
               onKeyDown={(event) => {
