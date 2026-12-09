@@ -1,6 +1,7 @@
 "use client";
 
 import { bookingPath } from "../../../lib/booking-demo-path";
+import { PHONE_PATTERN } from "../../../lib/passenger-contact";
 
 import { useState, type FormEvent } from "react";
 import type { CustomerOrder } from "../../../lib/customer-orders";
@@ -45,8 +46,8 @@ export default function TicketLookup() {
       <p>{t("Nhập số điện thoại đã dùng khi đặt vé và mã đơn KumhoGo.")}</p>
       <form className={page.lookupForm} onSubmit={lookup} aria-busy={pending} onChange={() => { setOrder(null); setError(""); }}>
         <fieldset disabled={pending}>
-          <label><span>{t("Số điện thoại")}</span><input name="phone" type="tel" autoComplete="tel" placeholder="09…" maxLength={32} required /></label>
-          <label><span>{t("Mã vé")}</span><input name="code" autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="KGO-…" maxLength={32} required /></label>
+          <label><span>{t("Số điện thoại")}</span><input name="phone" type="tel" autoComplete="tel" placeholder="09…" maxLength={32} pattern={PHONE_PATTERN} required /></label>
+          <label><span>{t("Mã vé")}</span><input name="code" autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="KGO-…" maxLength={32} pattern="[Kk][Gg][Oo]-[0-9]{6}-[0-9A-Fa-f]{10}" required /></label>
           <button className={styles.primary} type="submit">{pending ? t("Đang tra cứu…") : t("Tra cứu vé")}</button>
         </fieldset>
       </form>

@@ -6,7 +6,7 @@ import { bookingTransaction, cancelBooking, insertBooking, lockBookableTrips, pr
 import { readBookings, readTicketCatalog } from "../../../../lib/server/db/relational-workspace-state.ts";
 import { readBoundedJson } from "../../../../lib/server/http/json-body.ts";
 import { bookingIdInput, customerEmailInput, customerNameInput, customerPhoneInput, editPassengerBookingInput,
-  parcelNoteInput, parcelQuantityInput, transferAddressInput } from "../../../../lib/server/http/passenger-booking-input.ts";
+  parcelNoteInput, parcelQuantityInput, transferLocationFields, validTransferLocation } from "../../../../lib/server/http/passenger-booking-input.ts";
 import { errorProblemResponse } from "../../../../lib/server/http/problem.ts";
 import { primaryVNPayCheckoutEnabled } from "../../../../lib/server/payments/vnpay-google-session.ts";
 import { requestVNPayBookings } from "../../../../lib/server/payments/vnpay-manager-bookings.ts";
@@ -20,13 +20,13 @@ const counterBooking = z.strictObject({
   customerName: customerNameInput,
   customerPhone: customerPhoneInput,
   customerEmail: customerEmailInput,
-  transferAddress: transferAddressInput,
+  ...transferLocationFields,
   parcelQuantity: parcelQuantityInput,
   parcelNote: parcelNoteInput,
   bookingChannel: z.enum(["Tại quầy", "Điện thoại", "Đại lý"]),
   paymentStatus: z.enum(PAYMENT_STATUSES),
   paymentMethod: z.enum(PAYMENT_METHODS),
-});
+}).refine(validTransferLocation, "Điểm trung chuyển cần có địa chỉ.");
 
 export async function GET() {
   try {
@@ -49,11 +49,14 @@ export async function POST(request: Request) {
     await requireManager();
     requireSameHostMutation(request);
     const result = counterBooking.safeParse(await readBoundedJson(request));
-    if (!result.success) throw new ApplicationError("VALIDATION_FAILED", "Thông tin đặt chỗ không hợp lệ.");
+    if (!result.success) {
+      const issue = result.error.issues.find(({ path }) => ["customerName", "customerPhone", "customerEmail"].includes(String(path[0])));
+      throw new ApplicationError("VALIDATION_FAILED", issue?.message ?? "Kiểm tra thông tin chỗ ngồi, trung chuyển và đồ gửi.");
+    }
     const { tripId, seats, ...details } = result.data;
     const id = await bookingTransaction(async (client) => {
       const trips = await lockBookableTrips(client, [tripId]);
-      return insertBooking(client, priceBooking(trips.get(tripId), seats, details.transferAddress), details);
+      return insertBooking(client, priceBooking(trips.get(tripId), seats, details.transferAddress, details.transferPoint), details);
     });
     return Response.json({ id }, { status: 201 });
   } catch (error) {

@@ -6,6 +6,7 @@ import { operatingDate } from "../../_lib/operating-time";
 import { onePayConfig } from "../../../lib/server/payments/onepay";
 import { primaryVNPayCheckoutEnabled } from "../../../lib/server/payments/vnpay-google-session";
 import { demoPaymentsEnabled } from "../../../lib/demo-payments";
+import { readPassengerProfile } from "../../../lib/server/db/passenger-profile";
 import { localizedMetadata } from "../_lib/preferences";
 
 const metadata: Metadata = {
@@ -22,6 +23,9 @@ export default async function TicketCartPage() {
   const today = operatingDate(new Date(bookingData.serverTime));
   const search = resolveBookingSearch(bookingData.catalog, undefined, undefined, today);
   const demo = demoPaymentsEnabled();
-  return <CustomerBookingSite {...bookingData} search={search} today={today} cartPage demoPayments={demo}
+  const user = bookingData.user;
+  const profile = user && !user.isGuest ? await readPassengerProfile(user.id, user.displayName).catch(() => null) : null;
+  const checkoutProfile = profile ? { name: profile.name, phone: profile.phone, confirmed: profile.checkoutConfirmed } : null;
+  return <CustomerBookingSite {...bookingData} search={search} today={today} cartPage demoPayments={demo} checkoutProfile={checkoutProfile}
     qrEnabled={!demo && !!onePayConfig()} vnPayCheckout={primaryVNPayCheckoutEnabled()} />;
 }

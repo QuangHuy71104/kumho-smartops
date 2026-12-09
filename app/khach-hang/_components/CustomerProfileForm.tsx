@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { PHONE_PATTERN } from "../../../lib/passenger-contact";
 import { CUSTOMER_TYPES } from "../_lib/customer-data";
 import type { CustomerFields } from "../_lib/customer-insights";
 import styles from "../Customers.module.css";
@@ -60,7 +61,8 @@ export default function CustomerProfileForm({ customer, id }: { customer?: Custo
         <label>Tên khách hàng <span aria-hidden="true">*</span><input name="displayName" defaultValue={customer?.displayName} required minLength={2} maxLength={180} /></label>
         <label>Loại khách hàng<select name="type" defaultValue={customer?.type ?? CUSTOMER_TYPES[0]}>{CUSTOMER_TYPES.map((type) => <option key={type}>{type}</option>)}</select></label>
         {contactInputs.map(({ name, label, max, ...options }) => (
-          <label key={name}>{label}<input name={name} type={"type" in options ? options.type : "text"} defaultValue={customer?.[name]} maxLength={max} />
+          <label key={name}>{label}<input name={name} type={"type" in options ? options.type : "text"} defaultValue={customer?.[name]} maxLength={max}
+            pattern={name === "phone" ? PHONE_PATTERN : undefined} autoComplete={name === "phone" ? "tel" : name === "email" ? "email" : undefined} />
             {name === "email" && <small>Nếu khách đặt vé trực tuyến, dùng email tài khoản đặt vé để ghép lịch sử.</small>}
           </label>
         ))}

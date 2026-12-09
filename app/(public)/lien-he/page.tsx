@@ -1,15 +1,16 @@
-import { bookingPath } from "../../../lib/booking-demo-path";
+import { BOOKING_SITE_ORIGIN, bookingBasePath, bookingPath } from "../../../lib/booking-demo-path";
 import { localizedMetadata, publicTranslator } from "../_lib/preferences";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { buonMaThuotService, kumhoSamco } from "../../../content/kumho-samco";
 import { getCurrentAppUser } from "../../../lib/supabase/server.ts";
+import { readPassengerProfile } from "../../../lib/server/db/passenger-profile";
 import { isCustomerAuthConfigured } from "../../../lib/supabase/config.ts";
 import { customerLoginHref } from "../../../lib/supabase/customer-return.ts";
 import { BOOKING_CUTOFF_MINUTES } from "../../_lib/ticket-sale";
 import SupportRequestForm from "../_components/SupportRequestForm";
-import GoogleMark from "../_components/GoogleMark";
 import styles from "../public.module.css";
 import page from "../secondary.module.css";
 
@@ -24,9 +25,11 @@ export function generateMetadata() {
 }
 
 export default async function SupportPage() {
+  if (bookingBasePath) redirect(new URL("/lien-he#request-heading", BOOKING_SITE_ORIGIN).href);
   const t = await publicTranslator();
   const user = await getCurrentAppUser().catch(() => null);
-  const canSend = isCustomerAuthConfigured() && !!process.env.DATABASE_URL?.trim();
+  const profile = user ? await readPassengerProfile(user.id, user.displayName).catch(() => null) : null;
+  const canSend = !!process.env.DATABASE_URL?.trim();
   return <>
     <section className={page.masthead} aria-labelledby="support-title">
       <div className={`${styles.frame} ${page.aboutGrid}`}>
@@ -58,14 +61,11 @@ export default async function SupportPage() {
           </dl>
         </section>
         <section className={page.panel} aria-labelledby="request-heading">
-          <h2 id="request-heading">{t("Hỗ trợ đơn vé KumhoGo")}</h2>
-          <p>{t("Gửi yêu cầu cho bộ phận hỗ trợ. Bạn có thể tìm mã đơn tại") + " "}<Link className={page.textLink} href="/tra-cuu-ve">{t("Tra cứu vé")}</Link>.</p>
-          {canSend && user ? <SupportRequestForm /> : canSend ? (
-            <div className={page.stateBox}>
-              <p>{t("Dùng tài khoản Google bạn đã dùng để đặt vé.")}</p>
-              <Link href={customerLoginHref("/lien-he")} className={styles.secondary}><GoogleMark />{" " + t("Đăng nhập để gửi yêu cầu")}</Link>
-            </div>
-          ) : <p className={page.stateBox}>{t("Biểu mẫu đang tạm đóng. Bạn có thể gọi tổng đài để được hỗ trợ.")}</p>}
+          <h2 id="request-heading">{t("Hỗ trợ khách hàng")}</h2>
+          <p>{t("Nhân viên KumhoGo sẽ tiếp nhận và tư vấn cho bạn. Nếu yêu cầu liên quan đến vé, bạn có thể tìm mã đơn tại") + " "}<Link className={page.textLink} href="/tra-cuu-ve">{t("Tra cứu vé")}</Link>.</p>
+          {canSend ? <SupportRequestForm account={user ? { name: profile?.name || user.displayName, email: user.email, phone: profile?.phone ?? "" } : undefined}
+            loginHref={!user && isCustomerAuthConfigured() ? customerLoginHref("/lien-he#request-heading") : undefined} />
+            : <p className={page.stateBox}>{t("Biểu mẫu đang tạm đóng. Bạn có thể gọi tổng đài để được hỗ trợ.")}</p>}
         </section>
       </div>
       <section className={page.services} aria-labelledby="chuan-bi-chuyen-di">

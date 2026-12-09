@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { normalizeBookingPhone, ORDER_CODE } from "../../../../lib/customer-orders.ts";
+import { ORDER_CODE } from "../../../../lib/customer-orders.ts";
+import { customerPhoneInput } from "../../../../lib/server/http/passenger-booking-input.ts";
 import { readCustomerOrders } from "../../../../lib/server/db/customer-orders.ts";
 import { readBoundedJson } from "../../../../lib/server/http/json-body.ts";
 import { errorProblemResponse } from "../../../../lib/server/http/problem.ts";
@@ -9,8 +10,7 @@ import { ApplicationError } from "../../../../modules/shared/application/errors.
 
 const lookupSchema = z.strictObject({
   code: z.string().trim().toUpperCase().regex(ORDER_CODE),
-  phone: z.string().trim().max(32).regex(/^[+0-9 ().-]+$/u)
-    .transform(normalizeBookingPhone).pipe(z.string().regex(/^[0-9]{7,15}$/u)),
+  phone: customerPhoneInput,
 });
 
 export async function POST(request: NextRequest) {

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { BOOKING_CODE, ORDER_CODE, cancellationDeadline, cancellationHours, ticketDetailHref, ticketStatus } from "../../../../lib/customer-orders";
+import { mapPointHref } from "../../../../lib/passenger-contact";
 import { readCustomerOrders } from "../../../../lib/server/db/customer-orders";
 import { readBoardingPasses } from "../../../../lib/server/db/boarding-passes";
 import { customerLoginHref } from "../../../../lib/supabase/customer-return";
@@ -81,7 +82,10 @@ export default async function TicketDetailPage({ params, searchParams }: {
                 <div><dt>{t("Điểm trả")}</dt><dd>{ticket.dropoffPoint ? t(ticket.dropoffPoint) : t("Đang cập nhật")}</dd></div>
                 <div><dt>{t("Giá vé")}</dt><dd>{formatDemoPrice(Number(ticket.lineTotal) - Number(ticket.transferFee ?? 0))}</dd></div>
                 {Number(ticket.transferFee) > 0 ? <div><dt>{t("Phí trung chuyển")}</dt><dd>{formatDemoPrice(Number(ticket.transferFee))}</dd></div> : null}
-                {ticket.transferAddress ? <div><dt>{t("Địa chỉ trung chuyển")}</dt><dd>{ticket.transferAddress}</dd></div> : null}
+                {ticket.transferAddress ? <div><dt>{t("Địa chỉ trung chuyển")}</dt><dd>
+                  {ticket.transferPoint ? <a className={page.textLink} href={mapPointHref(ticket.transferPoint)} target="_blank" rel="noreferrer">{ticket.transferAddress}</a>
+                    : ticket.transferAddress}
+                </dd></div> : null}
                 <div><dt>{t("Phương thức thanh toán")}</dt><dd>{t(ticket.paymentMethod ?? order.payment_method)}</dd></div>
                 {ticket.refundAmount !== null ? <div><dt>{t("Số tiền đã hoàn")}</dt><dd>{formatDemoPrice(Number(ticket.refundAmount))}</dd></div> : null}
               </dl>

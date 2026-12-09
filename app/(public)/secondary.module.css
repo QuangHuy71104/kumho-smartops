@@ -257,7 +257,7 @@
 .history { min-width: 0; }
 .historyHeading { margin-bottom: 16px; }
 .historyHeading label, .form label { display: grid; gap: 6px; font-weight: 700; font-size: .88rem; }
-.historyHeading input, .form input, .form textarea {
+.historyHeading input, .form input, .form select, .form textarea {
   min-width: 0;
   min-height: 44px;
   width: 100%;
@@ -436,3 +436,34 @@
 @media (max-width: 480px) {
   .officeGrid, .routeStops { grid-template-columns: 1fr; }
 }
+.supportFields {
+  display: grid;
+  gap: .85rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.supportPair {
+  display: grid;
+  gap: .85rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+}
+
+.supportContact {
+  display: grid;
+  gap: .75rem;
+  min-width: 0;
+  margin: 0;
+  padding: .9rem;
+  border: 1px solid var(--stroke);
+  border-radius: .8rem;
+}
+
+.supportContact legend { padding-inline: .25rem; font-weight: 750; }
+.supportContact p, .supportSignIn p { margin: 0; color: var(--subtle); }
+.supportContact p strong { display: block; overflow-wrap: anywhere; }
+.supportContact .supportCheck { display: flex; align-items: center; gap: .5rem; }
+.supportContact .supportCheck input { min-height: 0; width: 1.1rem; height: 1.1rem; accent-color: var(--accent-text); }
+.supportSignIn { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; padding-top: .9rem; border-top: 1px solid var(--stroke); }

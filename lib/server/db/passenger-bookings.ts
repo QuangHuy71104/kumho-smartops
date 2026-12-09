@@ -5,6 +5,7 @@ import type { PoolClient } from "pg";
 import { ApplicationError } from "../../../modules/shared/application/errors.ts";
 import { cancellationDeadline } from "../../customer-orders.ts";
 import { TRANSFER_FEE } from "../../passenger-services.ts";
+import type { MapPoint } from "../../passenger-contact.ts";
 import type { BookingDetails } from "../../../app/ve-xe/_lib/ticket-data.ts";
 import { seatLayout, seatPositions } from "../../../app/ve-xe/_lib/seat-layout.ts";
 import { BOOKING_CUTOFF_MS, BOOKING_CUTOFF_MINUTES } from "../../../app/_lib/ticket-sale.ts";
@@ -69,7 +70,7 @@ export async function lockBookableTrips(client: PoolClient, tripIds: string[]) {
   return new Map(result.rows.map((trip) => [trip.id, trip]));
 }
 
-export function priceBooking(trip: Trip | undefined, seats: string[], transferAddress?: string | null) {
+export function priceBooking(trip: Trip | undefined, seats: string[], transferAddress?: string | null, transferPoint?: MapPoint | null) {
   if (!trip) throw new ApplicationError("NOT_FOUND", "Chuyến xe không còn nhận đặt chỗ.");
   if (new Set(seats).size !== seats.length) {
     throw new ApplicationError("VALIDATION_FAILED", "Danh sách ghế có ghế bị trùng.");
@@ -80,7 +81,8 @@ export function priceBooking(trip: Trip | undefined, seats: string[], transferAd
   }
   const unitPrice = Number(trip.ticket_price);
   const transferFee = transferAddress ? TRANSFER_FEE : 0;
-  return { trip, seats, unitPrice, transferAddress: transferAddress ?? null, transferFee, lineTotal: unitPrice * seats.length + transferFee };
+  return { trip, seats, unitPrice, transferAddress: transferAddress ?? null, transferPoint: transferPoint ?? null,
+    transferFee, lineTotal: unitPrice * seats.length + transferFee };
 }
 
 export async function insertBooking(
@@ -97,12 +99,12 @@ export async function insertBooking(
        (id, trip_id, route_label, service_date, departure_time, total_amount, status,
         customer_name, customer_phone, booking_channel, payment_status, payment_method,
         customer_auth_user_id, customer_order_id, customer_email, transfer_address, transfer_fee,
-        parcel_quantity, parcel_note, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6, 'Đã giữ chỗ', $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, now())`,
+        parcel_quantity, parcel_note, transfer_point, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, 'Đã giữ chỗ', $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, now())`,
     [id, trip.id, trip.route_label, trip.service_date, trip.departure_time, lineTotal,
       details.customerName, details.customerPhone, details.bookingChannel, details.paymentStatus,
       details.paymentMethod, website?.userId ?? null, website?.orderId ?? null, details.customerEmail ?? "",
-      item.transferAddress, item.transferFee, parcelQuantity, parcelQuantity > 0 ? details.parcelNote ?? "" : ""],
+      item.transferAddress, item.transferFee, parcelQuantity, parcelQuantity > 0 ? details.parcelNote ?? "" : "", item.transferPoint],
   );
   for (const seat of seats) {
     await client.query(
@@ -146,13 +148,16 @@ export async function updateBookingCustomer(client: PoolClient, edit: PassengerB
     `UPDATE public.ticket_bookings
         SET customer_name = $3, customer_phone = $4, customer_email = coalesce($5, customer_email),
             transfer_address = CASE WHEN id = $1 THEN coalesce($6, transfer_address) ELSE transfer_address END,
+            transfer_point = CASE WHEN id = $1 AND $6::text IS NOT NULL AND ($10 OR $6 IS DISTINCT FROM transfer_address)
+              THEN $9 ELSE transfer_point END,
             parcel_quantity = CASE WHEN id = $1 THEN coalesce($7, parcel_quantity) ELSE parcel_quantity END,
             parcel_note = CASE WHEN id <> $1 THEN parcel_note WHEN coalesce($7, parcel_quantity) = 0 THEN ''
               ELSE coalesce($8, parcel_note) END,
             updated_at = now()
       WHERE id = $1 OR customer_order_id = $2`,
     [edit.id, orderId, edit.customerName, edit.customerPhone, edit.customerEmail ?? null,
-      edit.transferAddress ?? null, edit.parcelQuantity ?? null, edit.parcelNote ?? null],
+      edit.transferAddress ?? null, edit.parcelQuantity ?? null, edit.parcelNote ?? null, edit.transferPoint ?? null,
+      edit.transferPoint !== undefined],
   );
 }
 

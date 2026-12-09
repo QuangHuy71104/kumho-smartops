@@ -8,11 +8,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { kumhoSamco } from "../../content/kumho-samco";
 import type { AppUser } from "../../lib/supabase/server.ts";
-import { customerLoginHref } from "../../lib/supabase/customer-return.ts";
-import { BOOKING_DEMO_PATH, VNPAY_SESSION_PATH, bookingPath } from "../../lib/booking-demo-path";
-import { normalizeBookingPhone } from "../../lib/customer-orders";
+import { customerLoginHref, profileSetupHref } from "../../lib/supabase/customer-return.ts";
+import { BOOKING_DEMO_PATH, BOOKING_SITE_ORIGIN, VNPAY_SESSION_PATH, bookingPath } from "../../lib/booking-demo-path";
+import { PHONE_PATTERN, PROFILE_REQUIRED, validPassengerName, validPassengerPhone, validStreetAddress } from "../../lib/passenger-contact";
 import { TRANSFER_ADDRESS_MIN, TRANSFER_ADDRESS_MAX, TRANSFER_FEE } from "../../lib/passenger-services";
 import { addOperatingDays } from "../_lib/operating-time";
+import AddressPicker, { type AddressSelection } from "../_components/AddressPicker";
 import { BOOKING_CUTOFF_MINUTES, BOOKING_CUTOFF_MS, tripDepartureAt, tripSaleState } from "../_lib/ticket-sale";
 import GoogleMark from "../(public)/_components/GoogleMark";
 import CustomerOrders from "../(public)/_components/CustomerOrders";
@@ -90,7 +91,7 @@ function BookingGuide() {
   </section>;
 }
 
-export default function CustomerBookingSite({ user, authConfigured, catalog, catalogState, search, today, serverTime, cartPage = false, qrEnabled = false, demoPayments = false, vnPayCheckout = false }: {
+export default function CustomerBookingSite({ user, authConfigured, catalog, catalogState, search, today, serverTime, cartPage = false, qrEnabled = false, demoPayments = false, vnPayCheckout = false, checkoutProfile }: {
   user: AppUser | null;
   authConfigured: boolean;
   catalog: BookingCatalog;
@@ -102,6 +103,7 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
   qrEnabled?: boolean;
   demoPayments?: boolean;
   vnPayCheckout?: boolean;
+  checkoutProfile?: { name: string; phone: string; confirmed: boolean } | null;
 }) {
   const language = usePublicLanguage();
   const t = translator(language);
@@ -116,10 +118,11 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
   const [selectedSeats, setSelectedSeats] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
-  const [transfers, setTransfers] = useState(new Map<string, string>());
+  const [transfers, setTransfers] = useState(new Map<string, AddressSelection>());
   const [now, setNow] = useState(serverTime);
   const seatDialog = useRef<HTMLDialogElement>(null);
   const canBook = catalogState === "connected" && authConfigured;
+  const needsProfile = !!user && !user.isGuest && !checkoutProfile?.confirmed;
   const scheduleOnly = catalogState === "schedule-only";
   const activeSort = scheduleOnly && sort === "available" ? "departure" : sort;
   const route = catalog.routes.find((item) => item.id === search.routeId);
@@ -234,27 +237,30 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
     }));
   }
 
-  function updateTransfer(tripId: string, address: string | null) {
+  function updateTransfer(tripId: string, selection: AddressSelection | null) {
     setTransfers((current) => {
       const next = new Map(current);
-      if (address === null) next.delete(tripId);
-      else next.set(tripId, address);
+      if (selection === null) next.delete(tripId);
+      else next.set(tripId, selection);
       return next;
     });
   }
 
   async function checkout(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!user || !canBook || !cartCount || hasUnavailable || submitting) return;
+    if (!user || needsProfile || !canBook || !cartCount || hasUnavailable || submitting) return;
     const fields = new FormData(event.currentTarget);
     const customerName = String(fields.get("customerName") ?? "").trim();
     const customerPhone = String(fields.get("customerPhone") ?? "").trim();
-    if (customerName.length < 2 || !/^[+0-9 ().-]+$/u.test(customerPhone) || !/^[0-9]{7,15}$/u.test(normalizeBookingPhone(customerPhone))) {
-      setCheckoutError("Kiểm tra lại họ tên và số điện thoại của người đặt.");
+    if (!validPassengerName(customerName) || !validPassengerPhone(customerPhone)) {
+      setCheckoutError(!validPassengerName(customerName) ? "Nhập họ tên hợp lệ, không dùng số hoặc ký tự đặc biệt." : "Nhập số điện thoại hợp lệ từ 7 đến 15 chữ số.");
       return;
     }
-    const itemsWithTransfer = cart.map((item) => ({ ...item, transferAddress: transfers.get(item.tripId)?.trim() ?? null }));
-    if (itemsWithTransfer.some(({ transferAddress }) => transferAddress !== null && transferAddress.length < TRANSFER_ADDRESS_MIN)) {
+    const itemsWithTransfer = cart.map((item) => {
+      const transfer = transfers.get(item.tripId);
+      return { ...item, transferAddress: transfer?.address.trim() ?? null, transferPoint: transfer?.point ?? null };
+    });
+    if (itemsWithTransfer.some(({ transferAddress }) => transferAddress !== null && !validStreetAddress(transferAddress, TRANSFER_ADDRESS_MIN))) {
       setCheckoutError("Vui lòng nhập địa chỉ cho chuyến có trung chuyển.");
       return;
     }
@@ -333,18 +339,24 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
       {!cartPage ? cartCount > 0 && <Link className={styles.action} href="/gio-ve">{t("Xem giỏ vé")}</Link>
         : !cartCount ? <Link className={styles.outline} href="/dat-ve">{t("Tìm chuyến xe")}</Link>
           : hasUnavailable ? null
+            : canBook && needsProfile ? <div>
+              <p>{t(PROFILE_REQUIRED)}</p>
+              <Link className={styles.action} href={demoPayments ? BOOKING_SITE_ORIGIN + profileSetupHref("/gio-ve") : profileSetupHref("/gio-ve")}>
+                {t("Hoàn tất hồ sơ")}
+              </Link>
+            </div>
             : canBook && user ? <form onSubmit={checkout}>
-              <label>{t("Họ và tên người đặt")}<input name="customerName" defaultValue={user.displayName} autoComplete="name" required minLength={2} maxLength={100} /></label>
-              <label>{t("Số điện thoại")}<input type="tel" name="customerPhone" autoComplete="tel" required maxLength={32} /></label>
+              <label>{t("Họ và tên người đặt")}<input name="customerName" defaultValue={checkoutProfile?.name ?? user.displayName} autoComplete="name" required minLength={2} maxLength={100} /></label>
+              <label>{t("Số điện thoại")}<input type="tel" name="customerPhone" defaultValue={checkoutProfile?.phone} autoComplete="tel" pattern={PHONE_PATTERN} required maxLength={32} /></label>
               {cartDetails.map(({ tripId, trip, route: itinerary }) => <fieldset className={styles.cartTransfer} disabled={submitting} key={tripId}>
                 <legend>{t("Trung chuyển")}{itinerary && trip ? ` · ${t(itinerary.origin)} → ${t(itinerary.destination)} · ${trip.departure} ${formatTravelDate(trip.date)}` : ""}</legend>
                 <label>{t("Bạn có cần trung chuyển không?")}<select value={transfers.has(tripId) ? "yes" : "no"}
-                  onChange={(event) => updateTransfer(tripId, event.target.value === "yes" ? "" : null)}>
+                  onChange={(event) => updateTransfer(tripId, event.target.value === "yes" ? { address: "", point: null } : null)}>
                   <option value="no">{t("Không trung chuyển")}</option>
                   <option value="yes">{t("Có trung chuyển")} (+{formatDemoPrice(TRANSFER_FEE)})</option>
                 </select></label>
-                {transfers.has(tripId) ? <label>{t("Địa chỉ trung chuyển")}<input required autoComplete="street-address" minLength={TRANSFER_ADDRESS_MIN}
-                  maxLength={TRANSFER_ADDRESS_MAX} value={transfers.get(tripId) ?? ""} onChange={(event) => updateTransfer(tripId, event.target.value)} /></label> : null}
+                {transfers.get(tripId) ? <AddressPicker label={t("Địa chỉ trung chuyển")} t={t} minLength={TRANSFER_ADDRESS_MIN}
+                  maxLength={TRANSFER_ADDRESS_MAX} value={transfers.get(tripId)!} onChange={(selection) => updateTransfer(tripId, selection)} /> : null}
               </fieldset>)}
               <label>{t("Phương thức thanh toán")}<select name="paymentMethod" defaultValue={qrEnabled || demoPayments ? "Ví điện tử" : "Tiền mặt"}>
                 {demoPayments ? <option value="Ví điện tử">{t("Thanh toán trực tuyến")}</option> : null}

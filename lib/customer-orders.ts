@@ -1,4 +1,5 @@
 import type { BoardingPass } from "./boarding-pass.ts";
+import type { MapPoint } from "./passenger-contact.ts";
 
 export const ORDER_CODE = /^KGO-[0-9]{6}-[A-F0-9]{10}$/u;
 export const BOOKING_CODE = /^BK-[A-Z0-9-]{1,29}$/u;
@@ -50,6 +51,7 @@ export type CustomerTicket = {
   dropoffPoint: string | null;
   transferFee?: number | string | null;
   transferAddress?: string | null;
+  transferPoint?: MapPoint | null;
   refundStatus: "pending" | "refunded" | null;
   refundAmount: number | string | null;
 };

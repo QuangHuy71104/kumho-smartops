@@ -627,6 +627,8 @@ export const appUserProfiles = pgTable("app_user_profiles", {
   gender: varchar("gender", { length: 16 }),
   birthDate: date("birth_date"),
   address: varchar("address", { length: 300 }),
+  addressPoint: jsonb("address_point").$type<{ lat: number; lng: number }>(),
+  checkoutProfileConfirmed: boolean("checkout_profile_confirmed").notNull().default(false),
   occupation: varchar("occupation", { length: 100 }),
   avatarWebp: bytea("avatar_webp"),
   role: varchar("role", { length: 16 }).notNull().default("customer"),
@@ -648,7 +650,14 @@ export const passengerBookingOrders = pgTable("passenger_booking_orders", {
 
 export const customerSupportRequests = pgTable("customer_support_requests", {
   id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
-  authUserId: uuid("auth_user_id").notNull().references(() => appUserProfiles.authUserId),
+  authUserId: uuid("auth_user_id").references(() => appUserProfiles.authUserId),
+  contactMode: varchar("contact_mode", { length: 12 }).notNull().default("account"),
+  topic: varchar("topic", { length: 16 }).notNull().default("other"),
+  contactName: varchar("contact_name", { length: 100 }),
+  contactEmail: varchar("contact_email", { length: 254 }),
+  contactPhone: varchar("contact_phone", { length: 32 }),
+  orderReference: varchar("order_reference", { length: 32 }),
+  travelDate: date("travel_date"),
   subject: varchar("subject", { length: 120 }).notNull(),
   message: varchar("message", { length: 2000 }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -684,6 +693,7 @@ export const relationalTicketBookings = pgTable("ticket_bookings", {
   paymentMethod: varchar("payment_method", { length: 24 }).notNull(),
   customerAuthUserId: uuid("customer_auth_user_id").references(() => appUserProfiles.authUserId),
   customerOrderId: varchar("customer_order_id", { length: 32 }).references(() => passengerBookingOrders.id),
+  transferPoint: jsonb("transfer_point").$type<{ lat: number; lng: number }>(),
   ...mutableTimestamps(),
 });
 

@@ -92,7 +92,7 @@ const publicKnowledge: KnowledgeEntry[] = [
     id: "support",
     title: "Gửi yêu cầu hỗ trợ",
     href: "/lien-he#request-heading",
-    facts: "Customers can sign in and submit a support request under Liên hệ. If the form is unavailable or the request is urgent, call the booking line. Support is the appropriate destination for changes or refunds that cannot be made on the ticket page, lost property, accessibility requests, special luggage, and issues with existing orders. Prepare your order reference, travel date and pickup point for the official support channel. The chatbot cannot access private orders, place or cancel a reservation, or change payments.",
+    facts: "KumhoGo staff receive and handle all topics in the Hỗ trợ khách hàng form on Liên hệ, including ticket issues, changes, refunds, lost property, accessibility, special luggage, feedback and problems using the website. Signed-in customers use their profile contact details. Guests can enter a name, valid phone number and email. Everyone can submit anonymously, without attached account/contact details or order reference, and staff cannot contact them directly about that request. If the form is unavailable or the issue is urgent, call the booking line. The chatbot cannot access private orders, place or cancel a reservation, or change payments.",
   },
   ...newsArticles.map(({ slug, title, summary, sections }) => ({
     id: slug,

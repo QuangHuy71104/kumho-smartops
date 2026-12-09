@@ -4,6 +4,8 @@ import { bookingPath } from "../../../lib/booking-demo-path";
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import AddressPicker from "../../_components/AddressPicker";
+import { PHONE_PATTERN } from "../../../lib/passenger-contact";
 import ProfileAvatar from "../_components/ProfileAvatar";
 import { usePublicLanguage } from "../_components/PublicPreferences";
 import { avatarTypes, genderOptions, MAX_AVATAR_BYTES, type PassengerProfile, type ProfileGender } from "../_lib/account-profile";
@@ -17,8 +19,8 @@ const genderLabels: Record<ProfileGender, string> = {
 
 type Feedback = { success: boolean; message: string; forAvatar?: boolean };
 
-export default function PassengerProfileForm({ profile, email, today }: {
-  profile: PassengerProfile; email: string; today: string;
+export default function PassengerProfileForm({ profile, email, today, next }: {
+  profile: PassengerProfile; email: string; today: string; next?: string;
 }) {
   const t = translator(usePublicLanguage());
   const router = useRouter();
@@ -26,6 +28,7 @@ export default function PassengerProfileForm({ profile, email, today }: {
   const [preview, setPreview] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [address, setAddress] = useState({ address: profile.address, point: profile.addressPoint });
 
   useEffect(() => {
     if (preview) return () => URL.revokeObjectURL(preview);
@@ -53,6 +56,7 @@ export default function PassengerProfileForm({ profile, email, today }: {
     event.preventDefault();
     if (pending) return;
     const fields = new FormData(event.currentTarget);
+    if (address.point) fields.set("addressPoint", JSON.stringify(address.point));
     setFeedback(null);
     setPending(true);
     try {
@@ -64,7 +68,8 @@ export default function PassengerProfileForm({ profile, email, today }: {
       }
       if (avatarInput.current) avatarInput.current.value = "";
       setFeedback({ success: true, message: "Đã cập nhật hồ sơ." });
-      router.refresh();
+      if (next && next !== "/tai-khoan") router.replace(next);
+      else router.refresh();
     } catch {
       setFeedback({ success: false, message: "Không thể cập nhật hồ sơ. Vui lòng thử lại." });
     } finally {
@@ -85,10 +90,10 @@ export default function PassengerProfileForm({ profile, email, today }: {
       </div>
       <div className={styles.details}>
         <label><span>{t("Họ và tên")}</span><input name="name" autoComplete="name" defaultValue={profile.name} minLength={2} maxLength={100} required /></label>
-        <label><span>{t("Số điện thoại")}</span><input name="phone" type="tel" autoComplete="tel" defaultValue={profile.phone} maxLength={32} /></label>
+        <label><span>{t("Số điện thoại")}</span><input name="phone" type="tel" autoComplete="tel" defaultValue={profile.phone} pattern={PHONE_PATTERN} maxLength={32} required /></label>
         <label>
           <span>{t("Giới tính")}</span>
-          <select name="gender" defaultValue={profile.gender}>
+          <select name="gender" defaultValue={profile.gender} required>
             <option value="">{t("Chưa chọn")}</option>
             {genderOptions.map((value) => <option value={value} key={value}>{t(genderLabels[value])}</option>)}
           </select>
@@ -97,9 +102,9 @@ export default function PassengerProfileForm({ profile, email, today }: {
           <label><span>Email</span><input type="email" autoComplete="email" readOnly value={email} aria-describedby="profile-email-hint" /></label>
           <small id="profile-email-hint">{t("Email lấy từ tài khoản đăng nhập.")}</small>
         </div>
-        <label><span>{t("Ngày sinh")}</span><input name="birthDate" type="date" autoComplete="bday" min="0001-01-01" max={today} defaultValue={profile.birthDate} /></label>
-        <label><span>{t("Nghề nghiệp")}</span><input name="occupation" defaultValue={profile.occupation} maxLength={100} /></label>
-        <label className={styles.fullRow}><span>{t("Địa chỉ")}</span><textarea name="address" rows={2} autoComplete="street-address" defaultValue={profile.address} maxLength={300} /></label>
+        <label><span>{t("Ngày sinh")}</span><input name="birthDate" type="date" autoComplete="bday" min="1900-01-01" max={today} defaultValue={profile.birthDate} required /></label>
+        <label><span>{t("Nghề nghiệp")}</span><input name="occupation" defaultValue={profile.occupation} minLength={2} maxLength={100} required /></label>
+        <div className={styles.fullRow}><AddressPicker label={t("Địa chỉ")} name="address" value={address} onChange={setAddress} t={t} /></div>
         <div className={`${styles.fullRow} ${styles.actions}`}>
           <button type="submit" className={shared.primary} disabled={pending}>{t(pending ? "Đang cập nhật…" : "Cập nhật")}</button>
           {feedback && !feedback.forAvatar ? <p className={styles.feedback} data-success={feedback.success} role={feedback.success ? "status" : "alert"}>{t(feedback.message)}</p> : null}

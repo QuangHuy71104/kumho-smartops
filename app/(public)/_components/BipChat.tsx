@@ -4,6 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { bookingPath } from "../../../lib/booking-demo-path";
+import { linkChatAnswer } from "../_lib/chatbot-links";
+import { translator } from "../_lib/language";
 import { usePublicLanguage } from "./PublicPreferences";
 import styles from "./BipChat.module.css";
 
@@ -13,6 +15,7 @@ const copy = {
     close: "Đóng cửa sổ chat",
     reset: "Xóa cuộc trò chuyện",
     role: "Trợ lý KumhoGo",
+    online: "Đang trực tuyến",
     greeting: "Chào bạn, Bíp đây! Bạn có thể hỏi mình về lịch xe, vé hoặc hành lý bằng ngôn ngữ bạn quen dùng.",
     suggestions: "Câu hỏi gợi ý",
     questions: ["Xem lịch chuyến xe ở đâu?", "Làm sao để tra cứu vé?", "Quy định hành lý thế nào?"],
@@ -33,6 +36,7 @@ const copy = {
     close: "Close chat",
     reset: "Clear conversation",
     role: "KumhoGo assistant",
+    online: "Online",
     greeting: "Hi, I’m Bíp! Ask me about bus schedules, tickets or luggage in the language you prefer.",
     suggestions: "Suggested questions",
     questions: ["Where can I find bus schedules?", "How do I look up my ticket?", "What is the luggage policy?"],
@@ -192,8 +196,11 @@ export default function BipChat() {
   return <>
     <button className={styles.launcher} type="button" aria-label={t.open} aria-haspopup="dialog"
       aria-expanded={isOpen} aria-controls="bip-chat" onClick={openChat}>
-      <Image className={styles.launchAvatar} src={avatar} alt="" width={48} height={48} unoptimized />
-      <span>{t.open}</span>
+      <span className={styles.avatarWrap}>
+        <Image className={styles.launchAvatar} src={avatar} alt="" width={48} height={48} unoptimized />
+        <i className={styles.onlineDot} data-unavailable={!!failure} aria-hidden="true" />
+      </span>
+      <span className={styles.launchLabel}>{t.open}</span>
     </button>
 
     <dialog className={styles.panel} id="bip-chat" ref={dialogRef} aria-labelledby="bip-name bip-role"
@@ -202,8 +209,11 @@ export default function BipChat() {
       }}>
       <div className={styles.panelContent}>
         <header className={styles.header}>
-          <Image className={styles.headerAvatar} src={avatar} alt="" width={50} height={50} unoptimized />
-          <div className={styles.identity}><h2 id="bip-name">Bíp</h2><p id="bip-role">{t.role}</p></div>
+          <span className={styles.avatarWrap}>
+            <Image className={styles.headerAvatar} src={avatar} alt="" width={50} height={50} unoptimized />
+            <i className={styles.onlineDot} data-unavailable={!!failure} aria-hidden="true" />
+          </span>
+          <div className={styles.identity}><h2 id="bip-name">Bíp</h2><p id="bip-role">{t.role}{failure ? "" : ` · ${t.online}`}</p></div>
           {messages.length > 0 && <button type="button" className={`${styles.iconButton} ${styles.reset}`} disabled={!!pendingQuestion}
             aria-label={t.reset} title={t.reset} onClick={() => {
               setMessages([]);
@@ -227,7 +237,13 @@ export default function BipChat() {
           </div>}
           {messages.map(({ id, role, content, sources }) => <div className={styles.turn} data-role={role} key={id}>
             <span className={styles.srOnly}>{role === "user" ? t.you : "Bíp"}{". "}</span>
-            <p className={styles.bubble} dir="auto">{content}</p>
+            <p className={styles.bubble} dir="auto">{role === "user" ? content : linkChatAnswer(content, (sources ?? []).flatMap(({ href, label }) => {
+              const localized = translator(language)(label);
+              return localized === label ? [{ href, label }] : [{ href, label }, { href, label: localized }];
+            })).map(({ text, href }, index) => !href ? text : href.startsWith("/")
+              ? <Link key={index} href={href} onClick={() => dialogRef.current?.close()}>{text}</Link>
+              : <a key={index} href={href} target={href.startsWith("https:") ? "_blank" : undefined}
+                rel={href.startsWith("https:") ? "noopener noreferrer" : undefined}>{text}</a>)}</p>
             {!!sources?.length && <ul className={styles.sources} aria-label={t.sources}>
               {sources.map(({ label, href }) => <li key={href}>
                 <Link href={href} dir="auto" onClick={() => dialogRef.current?.close()}>{label} <span aria-hidden="true">↗</span></Link>

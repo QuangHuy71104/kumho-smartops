@@ -1,8 +1,9 @@
 import { BOOKING_CODE, ORDER_CODE } from "../customer-orders.ts";
+import { PROFILE_SETUP } from "../passenger-contact.ts";
 
 const customerReturns = new Set([
   "/", "/dat-ve", "/dat-ve#gio-ve", "/ho-tro", "/ve-cua-toi", "/lien-he", "/tra-cuu-ve", "/hoa-don", "/tai-khoan",
-  "/lich-su-mua-ve", "/gio-ve",
+  "/lich-su-mua-ve", "/gio-ve", "/lien-he#request-heading",
 ]);
 
 export function customerReturn(value: string | null) {
@@ -21,4 +22,9 @@ export function customerLoginHref(next: string, error?: "auth-config" | "google"
   const query = new URLSearchParams({ next: customerReturn(next) });
   if (error) query.set("error", error);
   return `/dat-ve/dang-nhap?${query}`;
+}
+
+export function profileSetupHref(next: string) {
+  const target = customerReturn(next);
+  return PROFILE_SETUP + (target === "/tai-khoan" ? "" : "&" + new URLSearchParams({ next: target }));
 }

@@ -6,22 +6,22 @@ import { avatarTypes, genderOptions, MAX_AVATAR_BYTES } from "../../../app/(publ
 import { operatingDate } from "../../../app/_lib/operating-time.ts";
 import { isTravelDate } from "../../../app/dat-ve/_lib/booking-search.ts";
 import { ApplicationError } from "../../../modules/shared/application/errors.ts";
+import { validStreetAddress } from "../../passenger-contact.ts";
+import { customerNameInput, customerPhoneInput, mapPointInput } from "./passenger-booking-input.ts";
 
 const maxRequestBytes = MAX_AVATAR_BYTES + 16 * 1024;
 const uploadLimitMessage = "Ảnh đại diện phải có dung lượng tối đa 1 MB.";
 const invalidImageMessage = "Hãy chọn ảnh JPEG hoặc PNG hợp lệ.";
 
 const profileSchema = z.object({
-  name: z.string().trim().min(2, "Họ và tên cần ít nhất 2 ký tự.").max(100, "Họ và tên quá dài."),
-  phone: z.string().trim().max(32, "Số điện thoại không hợp lệ.").refine(
-    (value) => !value || (/^\+?[\d ().-]+$/u.test(value) && /^\d{7,15}$/u.test(value.replace(/\D/gu, ""))),
-    "Số điện thoại không hợp lệ.",
-  ),
-  gender: z.enum(["", ...genderOptions], { error: "Giới tính không hợp lệ." }),
-  birthDate: z.string().refine((value) => !value || (isTravelDate(value) && value >= "0001-01-01" && value <= operatingDate()),
+  name: customerNameInput,
+  phone: customerPhoneInput,
+  gender: z.enum(genderOptions, { error: "Hãy chọn giới tính hoặc Không muốn cung cấp." }),
+  birthDate: z.string().refine((value) => isTravelDate(value) && value >= "1900-01-01" && value <= operatingDate(),
     "Ngày sinh phải là ngày hợp lệ và không ở tương lai."),
-  address: z.string().trim().max(300, "Địa chỉ quá dài."),
-  occupation: z.string().trim().max(100, "Nghề nghiệp quá dài."),
+  address: z.string().trim().max(300, "Địa chỉ quá dài.")
+    .refine((value) => validStreetAddress(value, 8), "Nhập địa chỉ đầy đủ, ít nhất 8 ký tự."),
+  occupation: z.string().trim().min(2, "Nhập nghề nghiệp của bạn.").max(100, "Nghề nghiệp quá dài."),
 });
 
 async function boundedForm(request: Request) {
@@ -71,5 +71,15 @@ export async function readPassengerProfileForm(request: Request) {
     const issue = parsed.error.issues[0];
     throw new ApplicationError("VALIDATION_FAILED", issue?.code === "invalid_type" ? "Biểu mẫu hồ sơ không hợp lệ." : issue?.message ?? "Biểu mẫu hồ sơ không hợp lệ.");
   }
-  return { fields: parsed.data, avatar: await decodeAvatar(form.get("avatar")) };
+  let addressPoint = null;
+  const rawPoint = form.get("addressPoint");
+  if (rawPoint) {
+    try {
+      if (typeof rawPoint !== "string" || rawPoint.length > 100) throw new Error("Invalid coordinate field");
+      addressPoint = mapPointInput.parse(JSON.parse(rawPoint));
+    } catch {
+      throw new ApplicationError("VALIDATION_FAILED", "Vị trí đã ghim không hợp lệ. Vui lòng chọn lại.");
+    }
+  }
+  return { fields: { ...parsed.data, addressPoint }, avatar: await decodeAvatar(form.get("avatar")) };
 }

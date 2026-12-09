@@ -5,6 +5,8 @@ import PortalRecordPage from "../../../_components/PortalRecordPage";
 import styles from "../../../_components/PortalRecords.module.css";
 import { getWorkspacePool } from "../../../../lib/server/db/workspace-pool.ts";
 import { getCurrentAppUser, requireManager } from "../../../../lib/supabase/server.ts";
+import { phoneLink } from "../../../../lib/passenger-contact";
+import { supportTopicLabel } from "../../../../lib/support-request";
 
 export const metadata: Metadata = { title: "Chi tiết yêu cầu hỗ trợ" };
 
@@ -13,12 +15,21 @@ export default async function SupportRequestPage({ params }: { params: Promise<{
   const { id } = await params;
   if (!/^\d{1,18}$/u.test(id)) notFound();
   const { rows: [request] } = await getWorkspacePool().query(
-    `SELECT request.subject, request.message, request.resolved_at, profile.display_name, profile.email
+    `SELECT request.subject, request.message, request.topic, request.contact_mode,
+            request.order_reference, to_char(request.travel_date, 'DD/MM/YYYY') AS travel_date,
+            request.resolved_at,
+            CASE WHEN request.contact_mode <> 'anonymous' THEN coalesce(request.contact_name, profile.preferred_name, profile.display_name) END AS display_name,
+            CASE WHEN request.contact_mode <> 'anonymous' THEN coalesce(request.contact_email, profile.email) END AS email,
+            CASE WHEN request.contact_mode <> 'anonymous' THEN coalesce(request.contact_phone, profile.phone) END AS phone
        FROM public.customer_support_requests AS request
-       JOIN public.app_user_profiles AS profile ON profile.auth_user_id = request.auth_user_id
+       LEFT JOIN public.app_user_profiles AS profile ON profile.auth_user_id = request.auth_user_id
       WHERE request.id = $1`, [id],
   );
   if (!request) notFound();
+  const anonymous = request.contact_mode === "anonymous";
+  const callHref = typeof request.phone === "string" ? phoneLink(request.phone) : undefined;
+  const emailHref = typeof request.email === "string" && /^[^\s<>?@]+@[^\s<>?@]+\.[^\s<>?@]+$/u.test(request.email)
+    ? `mailto:${encodeURIComponent(request.email).replace("%40", "@")}` : undefined;
 
   async function resolveRequest() {
     "use server";
@@ -35,8 +46,15 @@ export default async function SupportRequestPage({ params }: { params: Promise<{
     <section className={`${styles.panel} ${styles.detail}`} aria-labelledby="support-message">
       <h2 id="support-message">Nội dung yêu cầu</h2>
       <dl className={styles.fields}>
-        <div><dt>Người gửi</dt><dd>{request.display_name}</dd></div>
-        <div><dt>Email</dt><dd><a href={`mailto:${request.email}`}>{request.email}</a></dd></div>
+        <div><dt>Loại hỗ trợ</dt><dd>{supportTopicLabel(request.topic)}</dd></div>
+        <div><dt>Người gửi</dt><dd>{anonymous ? "Ẩn danh" : request.display_name ?? "Chưa có tên"}</dd></div>
+        <div><dt>Cách gửi</dt><dd>{anonymous ? "Ẩn danh" : request.contact_mode === "guest" ? "Khách tự điền liên hệ" : "Tài khoản đã đăng nhập"}</dd></div>
+        {!anonymous && <>
+          <div><dt>Email</dt><dd>{emailHref ? <a href={emailHref}>{request.email}</a> : "Chưa cung cấp"}</dd></div>
+          <div><dt>Số điện thoại</dt><dd>{callHref ? <a href={callHref}>{request.phone}</a> : "Chưa cung cấp"}</dd></div>
+          {request.order_reference && <div><dt>Mã đơn vé</dt><dd>{request.order_reference}</dd></div>}
+        </>}
+        {request.travel_date && <div><dt>Ngày đi</dt><dd>{request.travel_date}</dd></div>}
         <div><dt>Trạng thái</dt><dd>{request.resolved_at ? "Đã xử lý" : "Chờ xử lý"}</dd></div>
       </dl>
       <p className={styles.message}>{request.message}</p>

@@ -1,5 +1,6 @@
 import { addOperatingDays, clockToMinutes, operatingDate } from "../../_lib/operating-time.ts";
 import { seatLayout, seatPositions, type SeatLayout } from "./seat-layout.ts";
+import type { MapPoint } from "../../../lib/passenger-contact.ts";
 
 export type TicketRoute = {
   id: string;
@@ -39,6 +40,7 @@ export type BookingDetails = {
   customerPhone: string;
   customerEmail?: string;
   transferAddress?: string | null;
+  transferPoint?: MapPoint | null;
   parcelQuantity?: number;
   parcelNote?: string;
   bookingChannel: BookingChannel;

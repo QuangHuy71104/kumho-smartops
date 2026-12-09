@@ -247,6 +247,7 @@ export async function readBookings(queryable: Queryable = getWorkspacePool(), on
     customerPhone: row.customer_phone,
     customerEmail: row.contact_email,
     transferAddress: row.transfer_address,
+    transferPoint: row.transfer_point,
     transferFee: row.transfer_fee,
     parcelQuantity: row.parcel_quantity,
     parcelNote: row.parcel_note,

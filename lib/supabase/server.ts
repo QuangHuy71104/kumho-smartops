@@ -18,6 +18,8 @@ export type AppUser = {
   displayName: string;
   avatarUrl: string | null;
   role: AppUserRole;
+  isGuest?: boolean;
+  isLinkedGoogle?: boolean;
 };
 
 export async function createSupabaseServerClient() {
@@ -68,6 +70,8 @@ export const getCurrentAppUser = cache(async (): Promise<AppUser | null> => {
       : typeof metadata.name === "string" ? metadata.name : data.user.email?.split("@")[0] ?? "Khách hàng",
     avatarUrl: typeof metadata.avatar_url === "string" ? metadata.avatar_url : null,
     role: await profileRole(data.user),
+    isGuest: data.user.is_anonymous,
+    isLinkedGoogle: onlineGoogle,
   };
 });
 

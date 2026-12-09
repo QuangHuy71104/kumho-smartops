@@ -5,7 +5,9 @@ import { SEAT_CODE } from "../../../ve-xe/_lib/seat-layout.ts";
 import { readCustomerOrders } from "../../../../lib/server/db/customer-orders.ts";
 import { bookingTransaction, insertBooking, lockBookableTrips, priceBooking } from "../../../../lib/server/db/passenger-bookings.ts";
 import { readBoundedJson } from "../../../../lib/server/http/json-body.ts";
-import { customerNameInput, customerPhoneInput, transferAddressInput } from "../../../../lib/server/http/passenger-booking-input.ts";
+import { customerNameInput, customerPhoneInput, requiredEmailInput, transferLocationFields, validTransferLocation } from "../../../../lib/server/http/passenger-booking-input.ts";
+import { PROFILE_REQUIRED } from "../../../../lib/passenger-contact.ts";
+import { readPassengerProfile } from "../../../../lib/server/db/passenger-profile.ts";
 import { requireSameHostMutation } from "../../../../lib/work-center.ts";
 import { errorProblemResponse } from "../../../../lib/server/http/problem.ts";
 import { getCurrentAppUser } from "../../../../lib/supabase/server.ts";
@@ -20,8 +22,8 @@ const checkoutSchema = z.object({
   items: z.array(z.strictObject({
     tripId: z.string().regex(/^TRP-[A-Z0-9-]{5,22}$/),
     seats: z.array(z.string().regex(SEAT_CODE)).min(1).max(10),
-    transferAddress: transferAddressInput,
-  })).min(1).max(5),
+    ...transferLocationFields,
+  }).refine(validTransferLocation, "Điểm trung chuyển cần có địa chỉ.")).min(1).max(5),
 }).strict();
 
 function orderId() {
@@ -47,8 +49,14 @@ export async function POST(request: NextRequest) {
     requireSameHostMutation(request);
     const user = await getCurrentAppUser();
     if (!user) throw new ApplicationError("AUTHENTICATION_REQUIRED", "Vui lòng đăng nhập Google trước khi đặt vé.");
+    if (!user.isGuest && (!(await readPassengerProfile(user.id, user.displayName))?.checkoutConfirmed || !requiredEmailInput.safeParse(user.email).success)) {
+      throw new ApplicationError("INVALID_TRANSITION", PROFILE_REQUIRED);
+    }
     const parsed = checkoutSchema.safeParse(await readBoundedJson(request));
-    if (!parsed.success) throw new ApplicationError("VALIDATION_FAILED", "Thông tin hành khách hoặc giỏ vé chưa hợp lệ.");
+    if (!parsed.success) {
+      const issue = parsed.error.issues.find(({ path }) => path[0] === "customerName" || path[0] === "customerPhone");
+      throw new ApplicationError("VALIDATION_FAILED", issue?.message ?? "Thông tin hành khách, trung chuyển hoặc giỏ vé chưa hợp lệ.");
+    }
 
     const uniqueTripIds = [...new Set(parsed.data.items.map((item) => item.tripId))];
     if (uniqueTripIds.length !== parsed.data.items.length) {
@@ -57,7 +65,8 @@ export async function POST(request: NextRequest) {
 
     const order = await bookingTransaction(async (client) => {
       const trips = await lockBookableTrips(client, uniqueTripIds);
-      const items = parsed.data.items.map(({ tripId, seats, transferAddress }) => priceBooking(trips.get(tripId), seats, transferAddress));
+      const items = parsed.data.items.map(({ tripId, seats, transferAddress, transferPoint }) =>
+        priceBooking(trips.get(tripId), seats, transferAddress, transferPoint));
       const totalAmount = items.reduce((total, item) => total + item.lineTotal, 0);
 
       const id = orderId();

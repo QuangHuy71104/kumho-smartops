@@ -4,6 +4,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { BOOKING_DEMO_PATH, bookingBasePath } from "../../../../../lib/booking-demo-path.ts";
 import { demoPaymentsEnabled } from "../../../../../lib/demo-payments.ts";
+import { confirmLinkedBookingProfile, readPassengerProfile } from "../../../../../lib/server/db/passenger-profile.ts";
+import { PROFILE_REQUIRED } from "../../../../../lib/passenger-contact.ts";
 import { prepareVNPayTrips, readVNPayTrips } from "../../../../../lib/server/db/vnpay-trips.ts";
 import { readBoundedJson } from "../../../../../lib/server/http/json-body.ts";
 import { errorProblemResponse, HttpProblem } from "../../../../../lib/server/http/problem.ts";
@@ -52,6 +54,9 @@ export async function POST(request: NextRequest) {
       if (result?.error || !user || !google) throw needsGoogle();
       let tripPlan: string | undefined;
       if (hasCart) {
+        if (!(await readPassengerProfile(user.id, ""))?.checkoutConfirmed) {
+          throw new HttpProblem({ status: 409, code: "BOOKING_PROFILE_REQUIRED", detail: PROFILE_REQUIRED });
+        }
         const parsed = primaryCart.safeParse(await readBoundedJson(request));
         if (!parsed.success) throw invalidCart();
         const trips = await readVNPayTrips(parsed.data.tripIds);
@@ -96,6 +101,7 @@ export async function POST(request: NextRequest) {
       if (signedIn.error || !signedIn.data.session || signedIn.data.user?.email !== email) throw unavailable();
       user = signedIn.data.user;
     }
+    if (hasCart) await confirmLinkedBookingProfile(user.id);
 
     const response = next === null ? NextResponse.json({ ok: true, tripMapping }, { headers: noCache })
       : new NextResponse(null, { status: 303, headers: { ...noCache, location: BOOKING_DEMO_PATH + customerReturn(next) } });

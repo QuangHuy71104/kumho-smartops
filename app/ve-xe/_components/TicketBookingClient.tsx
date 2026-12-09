@@ -2,10 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import PortalPageLink from "../../_components/PortalPageLink";
+import AddressPicker from "../../_components/AddressPicker";
 import recordStyles from "../../_components/PortalRecords.module.css";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { PARCEL_NOTE_MAX, PARCEL_QUANTITY_MAX, TRANSFER_ADDRESS_MAX, TRANSFER_ADDRESS_MIN, TRANSFER_FEE } from "../../../lib/passenger-services";
-import { normalizeBookingPhone } from "../../../lib/customer-orders";
+import { PHONE_PATTERN, mapPointHref, phoneLink, validPassengerName, validPassengerPhone, validStreetAddress } from "../../../lib/passenger-contact";
 import { useDemoAccess } from "../../_components/access/DemoAccessProvider";
 import { SEAT_LAYOUTS, seatLayout } from "../_lib/seat-layout";
 import SeatDeckPicker from "./SeatDeckPicker";
@@ -52,11 +53,6 @@ async function bookingRequest(method = "GET", data?: unknown) {
   return result;
 }
 
-function contactHref(phone: string) {
-  const normalized = phone.replace(/[^\d+]/g, "");
-  return normalized.replace(/\D/g, "").length >= 7 ? `tel:${normalized}` : undefined;
-}
-
 function paymentLabel(booking: DemoBooking) {
   if (booking.refundStatus === "pending") return "Đang hoàn tiền";
   if (booking.refundStatus === "refunded") return "Vé đã hoàn tiền";
@@ -73,25 +69,27 @@ function paymentMethodLabel(booking: DemoBooking) {
   return booking.source === "vnpay" ? `${method} (Sandbox)` : method;
 }
 
+type PassengerServices = Pick<BookingDetails, "transferAddress" | "transferPoint" | "parcelQuantity" | "parcelNote">;
+
 function PassengerServicesFields({ details, onChange, editing = false }: {
-  details: Pick<BookingDetails, "transferAddress" | "parcelQuantity" | "parcelNote">;
-  onChange: (changes: Pick<BookingDetails, "transferAddress" | "parcelQuantity" | "parcelNote">) => void;
+  details: PassengerServices;
+  onChange: (changes: PassengerServices) => void;
   editing?: boolean;
 }) {
   const hasTransfer = details.transferAddress != null;
   return <>
     {editing ? null : <label>
       <span>Trung chuyển</span>
-      <select value={hasTransfer ? "yes" : "no"} onChange={(event) => onChange({ transferAddress: event.target.value === "yes" ? "" : null })}>
+      <select value={hasTransfer ? "yes" : "no"} onChange={(event) => onChange({ transferAddress: event.target.value === "yes" ? "" : null, transferPoint: null })}>
         <option value="no">Không trung chuyển</option>
         <option value="yes">Có trung chuyển (+{formatDemoPrice(TRANSFER_FEE)})</option>
       </select>
     </label>}
-    {hasTransfer ? <label className={styles.wideField}>
-      <span>Địa chỉ trung chuyển *</span>
-      <input required minLength={TRANSFER_ADDRESS_MIN} maxLength={TRANSFER_ADDRESS_MAX} value={details.transferAddress ?? ""}
-        onChange={(event) => onChange({ transferAddress: event.target.value })} />
-    </label> : null}
+    {hasTransfer ? <div className={styles.wideField}>
+      <AddressPicker label="Địa chỉ trung chuyển *" minLength={TRANSFER_ADDRESS_MIN} maxLength={TRANSFER_ADDRESS_MAX}
+        value={{ address: details.transferAddress ?? "", point: details.transferPoint ?? null }}
+        onChange={({ address, point }) => onChange({ transferAddress: address, transferPoint: point })} />
+    </div> : null}
     <label>
       <span>Số lượng đồ gửi</span>
       <input type="number" min={0} max={PARCEL_QUANTITY_MAX} step={1} value={details.parcelQuantity ?? 0}
@@ -110,10 +108,9 @@ function PassengerServicesFields({ details, onChange, editing = false }: {
 
 function passengerInputsReady(details: Pick<BookingDetails, "customerName" | "customerPhone" | "transferAddress" | "parcelQuantity">) {
   const quantity = details.parcelQuantity ?? 0;
-  return details.customerName.trim().length >= 2
-    && /^[+0-9 ().-]+$/u.test(details.customerPhone)
-    && /^[0-9]{7,15}$/u.test(normalizeBookingPhone(details.customerPhone))
-    && (details.transferAddress == null || details.transferAddress.trim().length >= TRANSFER_ADDRESS_MIN)
+  return validPassengerName(details.customerName)
+    && validPassengerPhone(details.customerPhone)
+    && (details.transferAddress == null || validStreetAddress(details.transferAddress, TRANSFER_ADDRESS_MIN))
     && Number.isInteger(quantity) && quantity >= 0 && quantity <= PARCEL_QUANTITY_MAX;
 }
 
@@ -243,11 +240,11 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
   async function savePassenger(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editingBooking || !canCreateBooking || busy || !passengerInputsReady(editingBooking)) return;
-    const { id, source, customerName, customerPhone, customerEmail, transferAddress, parcelQuantity, parcelNote } = editingBooking;
+    const { id, source, customerName, customerPhone, customerEmail, transferAddress, transferPoint, parcelQuantity, parcelNote } = editingBooking;
     setBusy(true);
     setError("");
     try {
-      await bookingRequest("PATCH", { id, action: "edit-customer", source, customerName, customerPhone, customerEmail, transferAddress, parcelQuantity, parcelNote });
+      await bookingRequest("PATCH", { id, action: "edit-customer", source, customerName, customerPhone, customerEmail, transferAddress, transferPoint, parcelQuantity, parcelNote });
       setEditingBooking(null);
       setAnnouncement(`Đã cập nhật thông tin vé ${id}.`);
       await reloadBookings();
@@ -409,16 +406,18 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
                       autoComplete="tel"
                       inputMode="tel"
                       maxLength={32}
+                      pattern={PHONE_PATTERN}
                       placeholder="Nhập số để liên hệ"
                       required
                       type="tel"
                       value={bookingDetails.customerPhone}
                       onChange={(event) => setBookingDetails((current) => ({ ...current, customerPhone: event.target.value }))}
                     />
+                    {bookingDetails.customerPhone && !validPassengerPhone(bookingDetails.customerPhone) && <small>Nhập số điện thoại hợp lệ từ 7 đến 15 chữ số.</small>}
                   </label>
                   <label>
                     <span>Email liên hệ</span>
-                    <input type="email" autoComplete="email" maxLength={320} value={bookingDetails.customerEmail ?? ""}
+                    <input type="email" autoComplete="email" maxLength={254} value={bookingDetails.customerEmail ?? ""}
                       onChange={(event) => setBookingDetails((current) => ({ ...current, customerEmail: event.target.value }))} />
                   </label>
                   <label>
@@ -511,7 +510,10 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
               <div><dt>Tổng tiền</dt><dd>{formatDemoPrice(selectedBooking.total)}</dd></div>
               {cashOrder ? <div className={styles.bookingDetailWide}><dt>Còn phải thu cho đơn {cashOrder}</dt><dd>{formatDemoPrice(cashDue ?? 0)}</dd></div> : null}
               <div><dt>Thời điểm tạo</dt><dd>{selectedBooking.createdAt}</dd></div>
-              {selectedBooking.transferAddress ? <div className={styles.bookingDetailWide}><dt>Địa chỉ trung chuyển · {formatDemoPrice(selectedBooking.transferFee ?? 0)}</dt><dd>{selectedBooking.transferAddress}</dd></div> : <div><dt>Trung chuyển</dt><dd>Không đăng ký</dd></div>}
+              {selectedBooking.transferAddress ? <div className={styles.bookingDetailWide}><dt>Địa chỉ trung chuyển · {formatDemoPrice(selectedBooking.transferFee ?? 0)}</dt><dd>
+                {selectedBooking.transferPoint ? <a href={mapPointHref(selectedBooking.transferPoint)} target="_blank" rel="noreferrer">{selectedBooking.transferAddress}</a>
+                  : selectedBooking.transferAddress}
+              </dd></div> : <div><dt>Trung chuyển</dt><dd>Không đăng ký</dd></div>}
               <div><dt>Số lượng đồ gửi</dt><dd>{selectedBooking.parcelQuantity ?? 0}</dd></div>
               {selectedBooking.parcelNote ? <div className={styles.bookingDetailWide}><dt>Ghi chú đồ gửi</dt><dd>{selectedBooking.parcelNote}</dd></div> : null}
               {selectedBooking.providerTransaction ? <div><dt>Mã giao dịch thanh toán</dt><dd>{selectedBooking.providerTransaction}</dd></div> : null}
@@ -523,9 +525,9 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
               <div className={styles.customerFields}>
                 <label><span>Họ và tên *</span><input required minLength={2} maxLength={100} autoComplete="name"
                   value={editingBooking.customerName} onChange={(event) => setEditingBooking({ ...editingBooking, customerName: event.target.value })} /></label>
-                <label><span>Số điện thoại *</span><input type="tel" required maxLength={32} autoComplete="tel"
+                <label><span>Số điện thoại *</span><input type="tel" required maxLength={32} pattern={PHONE_PATTERN} autoComplete="tel"
                   value={editingBooking.customerPhone} onChange={(event) => setEditingBooking({ ...editingBooking, customerPhone: event.target.value })} /></label>
-                <label className={styles.wideField}><span>Email liên hệ</span><input type="email" maxLength={320} autoComplete="email"
+                <label className={styles.wideField}><span>Email liên hệ</span><input type="email" maxLength={254} autoComplete="email"
                   value={editingBooking.customerEmail ?? ""} onChange={(event) => setEditingBooking({ ...editingBooking, customerEmail: event.target.value })} /></label>
                 <PassengerServicesFields details={editingBooking} editing
                   onChange={(changes) => setEditingBooking({ ...editingBooking, ...changes })} />
@@ -546,7 +548,7 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
               <button disabled={busy} type="submit">Xác nhận đã hoàn tiền</button>
             </form> : null}
             <div className={styles.bookingDialogActions}>
-              {contactHref(selectedBooking.customerPhone) ? <a href={contactHref(selectedBooking.customerPhone)}>Gọi khách hàng</a> : null}
+              {phoneLink(selectedBooking.customerPhone) ? <a href={phoneLink(selectedBooking.customerPhone)}>Gọi khách hàng</a> : null}
               {!editingBooking && canCreateBooking && selectedBooking.status === "Đã giữ chỗ"
                 ? <button disabled={busy} type="button" onClick={() => { setError(""); setEditingBooking(selectedBooking); }}>Sửa thông tin</button> : null}
               {!editingBooking && selectedBooking.source !== "vnpay" && selectedBooking.status === "Đã giữ chỗ" && selectedBooking.paymentStatus === "Chưa thanh toán"
