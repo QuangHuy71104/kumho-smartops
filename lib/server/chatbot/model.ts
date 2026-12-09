@@ -15,6 +15,10 @@ const geminiModels = [
 ] as const;
 const quotaAvailableAt = new Map<string, number>();
 const defaultCooldownMs = 60_000;
+const generationBudgetMs = 36_000;
+const largestAttemptMs = 12_000;
+const minimumAttemptMs = 2_000;
+const provenFallbackReserveMs = 8_000;
 const fallbackStatuses = new Set([400, 403, 404, 429, 500, 502, 503, 504]);
 const message = z.strictObject({ role: z.enum(["user", "assistant"]), content: z.string().trim().min(1).max(1600) });
 
@@ -91,12 +95,12 @@ async function quotaDelay(response: Response) {
   return Number.isFinite(delay) && delay > 0 ? delay : defaultCooldownMs;
 }
 
-async function fetchGeneration(modelId: string, body: string, apiKey: string, signal: AbortSignal): Promise<unknown> {
+async function fetchGeneration(modelId: string, body: string, apiKey: string, signal: AbortSignal, timeoutMs: number): Promise<unknown> {
   const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent`, {
     method: "POST",
     headers: { "x-goog-api-key": apiKey, "content-type": "application/json" },
     cache: "no-store",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(18_000)]),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
     body,
   });
   if (response.status === 429) throw new GeminiHttpError(429, await quotaDelay(response));
@@ -129,6 +133,10 @@ function canTryAnotherModel(error: unknown) {
   );
 }
 
+function minimumBudgetFor(modelId: string) {
+  return modelId === "gemini-3.1-flash-lite" ? provenFallbackReserveMs : minimumAttemptMs;
+}
+
 export async function askChatbot(input: ChatbotRequest, apiKey: string, signal: AbortSignal) {
   const { text, sources } = await getChatbotKnowledge();
   const system = [instructions, `Website language fallback: ${input.language}.`, "KumhoGo public knowledge:", text].join("\n\n");
@@ -136,12 +144,15 @@ export async function askChatbot(input: ChatbotRequest, apiKey: string, signal: 
     role: role === "assistant" ? "model" : "user",
     parts: [{ text: redactContactDetails(content) }],
   }));
-  const deadline = AbortSignal.timeout(36_000);
+  const deadline = AbortSignal.timeout(generationBudgetMs);
+  const deadlineAt = Date.now() + generationBudgetMs;
   const generationSignal = AbortSignal.any([signal, deadline]);
+  let reservedMs = geminiModels.reduce((total, { id }) => total + minimumBudgetFor(id), 0);
   let lastError: unknown;
   let earliestQuotaReset = Infinity;
 
   for (const { id, thinkingConfig } of geminiModels) {
+    reservedMs -= minimumBudgetFor(id);
     signal.throwIfAborted();
     if (deadline.aborted) break;
     const availableAt = quotaAvailableAt.get(id) ?? 0;
@@ -161,7 +172,9 @@ export async function askChatbot(input: ChatbotRequest, apiKey: string, signal: 
           responseJsonSchema,
         },
       });
-      const generation = await fetchGeneration(id, body, apiKey, generationSignal);
+      // Leave enough time to reach all later candidates even if earlier requests stall.
+      const timeoutMs = Math.max(1, Math.min(largestAttemptMs, deadlineAt - Date.now() - reservedMs));
+      const generation = await fetchGeneration(id, body, apiKey, generationSignal, timeoutMs);
       const { answer, sourceIds } = decodeGeneration(generation, input.language);
       return {
         answer,
@@ -171,6 +184,8 @@ export async function askChatbot(input: ChatbotRequest, apiKey: string, signal: 
     } catch (error) {
       signal.throwIfAborted();
       if (!canTryAnotherModel(error)) throw error;
+      console.warn("Bíp: Gemini model unavailable", id, error instanceof GeminiHttpError ? error.status
+        : error instanceof Error && error.name === "TimeoutError" ? "timeout" : "request or response failure");
       lastError = error;
       if (error instanceof GeminiHttpError && error.status === 429) {
         const reset = Math.max(quotaAvailableAt.get(id) ?? 0, Date.now() + error.retryAfterMs);
