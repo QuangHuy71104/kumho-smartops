@@ -1,0 +1,5 @@
+.contactFields { grid-column: 1 / -1; min-width: 0; margin: 0; padding: .85rem; border: 1px solid #dce3eb; border-radius: .65rem; }
+.contactFields legend { padding-inline: .35rem; font-weight: 750; }
+.grid { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit,minmax(min(100%, 12rem),1fr)); align-items: start; }
+.grid label { display: grid; gap: .35rem; font-size: .9rem; font-weight: 650; }
+.grid input { width: 100%; min-height: 44px; border: 1px solid #ccd6e2; border-radius: .55rem; color: #17202f; background: #fff; font: inherit; padding: .5rem .65rem; }

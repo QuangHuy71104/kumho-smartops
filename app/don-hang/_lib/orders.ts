@@ -1,3 +1,5 @@
+import type { OperationsContact } from "../../../lib/operations-contact.ts";
+
 export const ORDER_STORAGE_KEY = "ksops.transport-orders.demo.v1";
 
 export const ORDER_STATUSES = [
@@ -48,6 +50,7 @@ export type TransportOrder = {
   assigneeAlias: string;
   note: string;
   source: "seed" | "local-demo";
+  contact?: OperationsContact | null;
 };
 
 export type OrderFilters = {

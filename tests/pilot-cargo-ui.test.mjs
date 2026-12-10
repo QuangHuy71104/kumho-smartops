@@ -224,7 +224,9 @@ test("pilot page is explicit and the demo workspace remains the default", async 
   assert.match(page, /mode === "pilot" \? \(/);
   assert.match(page, /<PilotOrderWorkspace \/>/);
   assert.match(page, /<OrderWorkspace \/>/);
-  assert.match(demoWorkspace, /useWorkspaceState/);
+  assert.match(demoWorkspace, /useOperationalRecords/);
+  assert.match(demoWorkspace, /\/api\/manager\/operations\/orders/);
+  assert.match(demoWorkspace, /await operationRequest<\{ id: string \}>\(ordersPath, "POST", input\);\s+router\.push/);
   assert.match(demoWorkspace, /Tạo đơn/);
 });
 

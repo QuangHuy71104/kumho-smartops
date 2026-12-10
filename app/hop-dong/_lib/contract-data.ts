@@ -1,3 +1,5 @@
+import type { OperationsContact } from "../../../lib/operations-contact.ts";
+
 export const CONTRACT_STAGES = ["Mới tiếp nhận", "Đang khảo sát", "Chờ báo giá", "Đã gửi báo giá", "Đã xác nhận"] as const;
 export type ContractStage = (typeof CONTRACT_STAGES)[number];
 export type CustomerGroupType = "Đoàn thể" | "Doanh nghiệp" | "Nhóm khách";
@@ -18,6 +20,7 @@ export type ContractRequest = {
   owner: string;
   estimatedValue: number;
   createdAt: string;
+  contact?: OperationsContact | null;
 };
 
 export type ContractDraft = Pick<

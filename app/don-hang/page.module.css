@@ -1,14 +1,13 @@
-.page {
+.page, .orderFormPanel {
   --red: #c91524;
   --red-dark: #a50f1d;
   --ink: #17202f;
   --muted: #667085;
   --line: #e4e8ee;
   --soft: #f6f7f9;
-  display: grid;
-  gap: 16px;
   color: var(--ink);
 }
+.page { display: grid; gap: 16px; }
 
 .srOnly {
   position: absolute;

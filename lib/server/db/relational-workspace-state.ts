@@ -52,7 +52,7 @@ async function readOrders(queryable: Queryable) {
   return (await rows(queryable, `
     SELECT id, customer_name, service_type, cargo_type, origin, destination,
            distance_label, created_at, pickup_window, sla_deadline, sla_state,
-           status, package_count, weight_kg, assignee, note, record_source
+           status, package_count, weight_kg, assignee, note, record_source, contact
       FROM public.transport_orders
      ORDER BY created_at DESC, id
   `)).map((row) => ({
@@ -72,6 +72,7 @@ async function readOrders(queryable: Queryable) {
     weightKg: Number(row.weight_kg),
     assigneeAlias: row.assignee,
     note: row.note,
+    contact: row.contact,
     source: row.record_source === "operator" ? "local-demo" : "seed",
   }));
 }
@@ -126,7 +127,7 @@ async function readFleet(queryable: Queryable) {
   }));
 }
 
-async function readDrivers(queryable: Queryable) {
+export async function readDrivers(queryable: Queryable) {
   const [driverRows, documentRows, scheduleRows] = await Promise.all([
     rows(queryable, "SELECT * FROM public.drivers ORDER BY id"),
     rows(queryable, "SELECT * FROM public.driver_documents ORDER BY driver_id, sort_order"),
@@ -305,6 +306,7 @@ function contractFromRow(row: Record<string, unknown>) {
     owner: row.account_owner,
     estimatedValue: Number(row.estimated_value),
     createdAt: row.created_label,
+    contact: row.contact,
   };
 }
 
@@ -476,14 +478,15 @@ async function writeOrders(client: PoolClient, data: unknown) {
          sla_deadline = EXCLUDED.sla_deadline, sla_state = EXCLUDED.sla_state,
          status = EXCLUDED.status, package_count = EXCLUDED.package_count,
          weight_kg = EXCLUDED.weight_kg, assignee = EXCLUDED.assignee,
-         note = EXCLUDED.note, record_source = EXCLUDED.record_source, updated_at = now()`,
+         note = EXCLUDED.note, record_source = EXCLUDED.record_source, updated_at = now()
+       WHERE public.transport_orders.contact IS NULL`,
       [order.id, ORGANIZATION_ID, order.customerAlias, order.service, order.cargo,
         order.origin, order.destination, order.distanceLabel, order.createdAt, order.pickupWindow,
         order.slaDeadline, order.slaState, order.status, order.packageCount, order.weightKg,
         order.assigneeAlias, order.note, order.source === "seed" ? "seed" : "operator"],
     );
   }
-  await client.query("DELETE FROM public.transport_orders WHERE NOT (id = ANY($1::varchar[]))", [orders.map((order) => order.id)]);
+  await client.query("DELETE FROM public.transport_orders WHERE contact IS NULL AND NOT (id = ANY($1::varchar[]))", [orders.map((order) => order.id)]);
 }
 
 async function writeDispatch(client: PoolClient, data: unknown) {
@@ -518,14 +521,16 @@ async function writeDispatch(client: PoolClient, data: unknown) {
 async function writeContracts(client: PoolClient, data: unknown) {
   const requests = decodeCreatedContractRequests(data);
   if (!requests) throw new ApplicationError("BAD_REQUEST", "Danh sách hợp đồng không hợp lệ.");
-  await client.query("DELETE FROM public.contract_requests WHERE record_source = 'operator'");
+  await client.query("DELETE FROM public.contract_requests WHERE record_source = 'operator' AND contact IS NULL");
   for (const request of requests) {
     await client.query(
       `INSERT INTO public.contract_requests
          (id, title, customer_group_type, passenger_count, vehicle_type, vehicle_count,
           start_date, end_date, pickup_point, destination, status, account_owner,
           estimated_value, created_label, record_source)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'operator')`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'operator')
+       ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status, updated_at = now()
+       WHERE public.contract_requests.contact IS NULL`,
       [request.id, request.title, request.groupType, request.passengerCount, request.vehicleType,
         request.vehicleCount, request.startDate, request.endDate, request.pickup, request.destination,
         request.status, request.owner, request.estimatedValue, request.createdAt],

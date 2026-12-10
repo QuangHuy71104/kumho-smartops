@@ -5,19 +5,18 @@ import { useRouter } from "next/navigation";
 import PortalPageLink from "../../_components/PortalPageLink";
 import recordStyles from "../../_components/PortalRecords.module.css";
 import { useDemoAccess } from "../../_components/access/DemoAccessProvider";
-import { useWorkspaceState } from "../../_hooks/useWorkspaceState";
+import { operationRequest, useOperationalRecords } from "../../_hooks/useOperationalRecords";
+import OperationsContactFields from "../../_components/OperationsContactFields";
+import OperationsContactCard from "../../_components/OperationsContactCard";
+import { EMPTY_OPERATIONS_CONTACT, type OperationsContact } from "../../../lib/operations-contact";
+import { addOperatingDays, operatingDate } from "../../_lib/operating-time";
 import {
-  buildContractRequest,
   CONTRACT_FILTERS,
   CONTRACT_STAGES,
-  CONTRACT_STORAGE_KEY,
-  decodeCreatedContractRequests,
   DESTINATION_OPTIONS,
   EMPTY_CONTRACT_DRAFT,
-  EMPTY_CREATED_REQUESTS,
   formatContractDate,
   formatContractValue,
-  mergeContractRequests,
   nextContractStage,
   PICKUP_OPTIONS,
   validateContractDraft,
@@ -29,19 +28,24 @@ import {
 } from "../_lib/contract-data";
 import styles from "../Contracts.module.css";
 
+const contractsPath = "/api/manager/operations/contracts";
+
 export default function ContractPipelineClient({ requestId, create = false }: { requestId?: string; create?: boolean }) {
   const router = useRouter();
   const { can } = useDemoAccess();
   const canCreateContract = can("contract:create");
   const canTransitionContract = can("contract:transition");
-  const [created, setCreated, , loaded] = useWorkspaceState({ stateKey: "contracts", cacheKey: CONTRACT_STORAGE_KEY, initialValue: EMPTY_CREATED_REQUESTS, decode: decodeCreatedContractRequests });
+  const { records: requests, setRecords, loaded, loadError, reload } = useOperationalRecords<ContractRequest>(contractsPath, !create);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<(typeof CONTRACT_FILTERS)[number]>("Tất cả");
-  const [draft, setDraft] = useState<ContractDraft>(EMPTY_CONTRACT_DRAFT);
+  const [draft, setDraft] = useState<ContractDraft>(() => ({
+    ...EMPTY_CONTRACT_DRAFT, startDate: operatingDate(), endDate: addOperatingDays(operatingDate(), 1),
+  }));
+  const [contact, setContact] = useState(EMPTY_OPERATIONS_CONTACT);
+  const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [announcement, setAnnouncement] = useState("");
 
-  const requests = useMemo(() => mergeContractRequests(created), [created]);
   const visible = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase("vi");
     return requests.filter((request) => (statusFilter === "Tất cả" || request.status === statusFilter)
@@ -49,8 +53,9 @@ export default function ContractPipelineClient({ requestId, create = false }: { 
   }, [query, requests, statusFilter]);
   const selected = requests.find((request) => request.id === requestId);
 
-  function submitRequest(event: FormEvent<HTMLFormElement>) {
+  async function submitRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
     if (!canCreateContract) {
       setFormError("Vai trò hiện tại không có quyền tạo yêu cầu hợp đồng.");
       setAnnouncement("Vai trò hiện tại không có quyền tạo yêu cầu hợp đồng.");
@@ -62,26 +67,38 @@ export default function ContractPipelineClient({ requestId, create = false }: { 
       setAnnouncement(error);
       return;
     }
-    const request = buildContractRequest(draft, Date.now());
-    setCreated((current) => [request, ...current]);
-    router.push(`/hop-dong/${encodeURIComponent(request.id)}`);
-    setDraft(EMPTY_CONTRACT_DRAFT);
     setFormError("");
-    setAnnouncement(`Đã tạo yêu cầu ${request.id}.`);
+    setSaving(true);
+    try {
+      const { id } = await operationRequest<{ id: string }>(contractsPath, "POST", { ...draft, contact });
+      router.push(`/hop-dong/${encodeURIComponent(id)}`);
+    } catch (failure) {
+      setFormError(failure instanceof Error ? failure.message : "Chưa lưu được yêu cầu.");
+    } finally {
+      setSaving(false);
+    }
   }
 
-  function advanceRequest(request: ContractRequest) {
+  async function advanceRequest(request: ContractRequest) {
     if (!canTransitionContract) {
       setAnnouncement("Vai trò hiện tại không có quyền chuyển trạng thái hợp đồng.");
       return;
     }
     const nextStage = nextContractStage(request.status);
     if (!nextStage) return;
-    const updated = { ...request, status: nextStage };
-    setCreated((current) => current.some((item) => item.id === request.id)
-      ? current.map((item) => item.id === request.id ? updated : item)
-      : [updated, ...current]);
-    setAnnouncement(`Đã chuyển ${request.id} sang ${nextStage}.`);
+    try {
+      await operationRequest(`${contractsPath}/${encodeURIComponent(request.id)}`, "PATCH", { action: "advance", status: request.status });
+      setRecords((current) => current.map((item) => item.id === request.id ? { ...item, status: nextStage } : item));
+      setAnnouncement(`Đã chuyển ${request.id} sang ${nextStage}.`);
+    } catch (failure) {
+      setAnnouncement(failure instanceof Error ? failure.message : "Chưa cập nhật được trạng thái.");
+      await reload();
+    }
+  }
+
+  async function saveContact(request: ContractRequest, contact: OperationsContact) {
+    await operationRequest(`${contractsPath}/${encodeURIComponent(request.id)}`, "PATCH", { action: "contact", contact });
+    setRecords((current) => current.map((item) => item.id === request.id ? { ...item, contact } : item));
   }
 
   function patchDraft(values: Partial<ContractDraft>) {
@@ -90,6 +107,7 @@ export default function ContractPipelineClient({ requestId, create = false }: { 
   }
 
   const nextStage = selected ? nextContractStage(selected.status) : null;
+  if (loadError) return <div role="alert"><p>{loadError}</p><button type="button" onClick={() => void reload()}>Thử lại</button></div>;
 
   if (create || requestId) {
     return <div className={styles.module}>
@@ -97,7 +115,7 @@ export default function ContractPipelineClient({ requestId, create = false }: { 
       {create ? (
         <section className={styles.createPanel} id="tao-yeu-cau" aria-labelledby="create-request-title">
           <div className={styles.createHeading}><span>Phiếu yêu cầu mới</span><h2 id="create-request-title">Tạo yêu cầu báo giá</h2><p>Nhập đầy đủ thông tin hành trình để bộ phận điều phối khảo sát phương án xe.</p></div>
-          <form onSubmit={submitRequest}>
+          <form onSubmit={submitRequest} aria-busy={saving}>
             <label className={styles.fullField}><span>Tên hành trình</span><input required minLength={8} maxLength={80} value={draft.title} onChange={(event) => patchDraft({ title: event.target.value })} /></label>
             <label><span>Loại đoàn</span><select value={draft.groupType} onChange={(event) => patchDraft({ groupType: event.target.value as CustomerGroupType })}><option>Doanh nghiệp</option><option>Đoàn thể</option><option>Nhóm khách</option></select></label>
             <label><span>Quy mô khách</span><input type="number" min={1} max={450} value={draft.passengerCount} onChange={(event) => patchDraft({ passengerCount: Number(event.target.value) })} /></label>
@@ -107,9 +125,10 @@ export default function ContractPipelineClient({ requestId, create = false }: { 
             <label><span>Ngày kết thúc</span><input required type="date" value={draft.endDate} onChange={(event) => patchDraft({ endDate: event.target.value })} /></label>
             <label><span>Điểm đón</span><select value={draft.pickup} onChange={(event) => patchDraft({ pickup: event.target.value })}>{PICKUP_OPTIONS.map((item) => <option key={item}>{item}</option>)}</select></label>
             <label><span>Điểm đến</span><select value={draft.destination} onChange={(event) => patchDraft({ destination: event.target.value })}>{DESTINATION_OPTIONS.map((item) => <option key={item}>{item}</option>)}</select></label>
+            <OperationsContactFields value={contact} onChange={setContact} />
             {formError ? <p className={styles.formError} role="alert">{formError}</p> : null}
             <div className={styles.estimate}><span>Giá dự kiến được tính sau khi tạo</span><strong>Cần duyệt trước khi gửi khách hàng</strong></div>
-            <button className={styles.submitButton} disabled={!canCreateContract} title={canCreateContract ? undefined : "Vai trò hiện tại không có quyền tạo yêu cầu hợp đồng."} type="submit">Tạo yêu cầu</button>
+            <button className={styles.submitButton} disabled={!canCreateContract || saving} title={canCreateContract ? undefined : "Vai trò hiện tại không có quyền tạo yêu cầu hợp đồng."} type="submit">{saving ? "Đang lưu…" : "Tạo yêu cầu"}</button>
           </form>
         </section>
       ) : selected ? (
@@ -117,6 +136,7 @@ export default function ContractPipelineClient({ requestId, create = false }: { 
           {selected ? <><div className={styles.detailHeading}><div><span>{selected.id}</span><h2 id="request-detail-title">{selected.title}</h2><p>{selected.groupType} · Tạo {selected.createdAt}</p></div><i data-status={selected.status}>{selected.status}</i></div><dl className={styles.detailGrid}><div><dt>Quy mô đoàn</dt><dd>{selected.passengerCount} khách</dd></div><div><dt>Phương án xe</dt><dd>{selected.vehicleCount} × {selected.vehicleType}</dd></div><div><dt>Thời gian</dt><dd>{formatContractDate(selected.startDate)} – {formatContractDate(selected.endDate)}</dd></div><div><dt>Phụ trách</dt><dd>{selected.owner}</dd></div><div><dt>Điểm đón</dt><dd>{selected.pickup}</dd></div><div><dt>Điểm đến</dt><dd>{selected.destination}</dd></div></dl><div className={styles.capacity}><div><span>Nhu cầu ghế</span><strong>{selected.passengerCount}/{vehicleCapacity(selected.vehicleType) * selected.vehicleCount}</strong></div><div className={styles.capacityBar} role="progressbar" aria-label="Tỷ lệ sử dụng ghế dự kiến" aria-valuemin={0} aria-valuemax={vehicleCapacity(selected.vehicleType) * selected.vehicleCount} aria-valuenow={selected.passengerCount}><span style={{ width: `${Math.min(100, (selected.passengerCount / (vehicleCapacity(selected.vehicleType) * selected.vehicleCount)) * 100)}%` }} /></div></div><div className={styles.gates}><h3>Kiểm soát trước báo giá</h3>{["Xác nhận quy mô và thời gian", "Kiểm tra khả dụng loại xe", "Ước tính hành trình và chi phí", "Kiểm tra chéo trước khi gửi"].map((item, index) => <div key={item}><span>{index + 1}</span><p><strong>{item}</strong><small>{index < CONTRACT_STAGES.indexOf(selected.status) ? "Đã hoàn tất" : "Chờ thực hiện"}</small></p></div>)}</div>{nextStage ? <button className={styles.advanceButton} disabled={!canTransitionContract} title={canTransitionContract ? undefined : "Vai trò hiện tại không có quyền chuyển trạng thái hợp đồng."} onClick={() => advanceRequest(selected)} type="button">Chuyển sang “{nextStage}”</button> : <div className={styles.confirmed}>Yêu cầu đã ở trạng thái đã xác nhận.</div>}</> : null}
         </section>
       ) : <p role="status">{loaded ? "Không tìm thấy yêu cầu thuê xe." : "Đang tải yêu cầu…"}</p>}
+      {!create && selected && <section className={recordStyles.panel}><OperationsContactCard contact={selected.contact} onSave={(value) => saveContact(selected, value)} /></section>}
     </div>;
   }
 

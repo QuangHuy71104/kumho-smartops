@@ -9,6 +9,8 @@ import {
   type ServiceType,
 } from "../_lib/orders";
 import PortalPageLink from "../../_components/PortalPageLink";
+import OperationsContactFields from "../../_components/OperationsContactFields";
+import { EMPTY_OPERATIONS_CONTACT } from "../../../lib/operations-contact";
 import recordStyles from "../../_components/PortalRecords.module.css";
 import styles from "../page.module.css";
 
@@ -18,25 +20,21 @@ const initialDraft = {
   cargo: "Kiện tổng hợp" as CargoType,
   origin: "TP. Hồ Chí Minh",
   destination: "Đồng Nai",
-  pickupWindow: "2026-08-22T09:00",
+  pickupWindow: "",
   packageCount: "10",
   weightKg: "250",
   note: "",
+  contact: EMPTY_OPERATIONS_CONTACT,
 };
 
-function toPickupLabel(value: string) {
-  const [date = "", time = ""] = value.split("T");
-  const [year, month, day] = date.split("-");
-  if (!year || !month || !day || !time) return value;
-  return `${day}/${month}/${year} · ${time}`;
-}
-
-export default function CreateOrderForm({ onCreate }: { onCreate: (input: CreateOrderInput) => void }) {
+export default function CreateOrderForm({ onCreate }: { onCreate: (input: CreateOrderInput & { contact: typeof EMPTY_OPERATIONS_CONTACT }) => Promise<void> }) {
   const [draft, setDraft] = useState(initialDraft);
   const [formError, setFormError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
     if (draft.origin.trim().toLocaleLowerCase("vi-VN") === draft.destination.trim().toLocaleLowerCase("vi-VN")) {
       setFormError("Điểm đi và điểm đến cần khác nhau trong phương án vận chuyển.");
       return;
@@ -49,24 +47,20 @@ export default function CreateOrderForm({ onCreate }: { onCreate: (input: Create
       return;
     }
 
-    onCreate({
-      customerAlias: draft.customerAlias,
-      service: draft.service,
-      cargo: draft.cargo,
-      origin: draft.origin,
-      destination: draft.destination,
-      pickupWindow: toPickupLabel(draft.pickupWindow),
-      packageCount,
-      weightKg,
-      note: draft.note,
-    });
-    setDraft(initialDraft);
     setFormError("");
+    setSaving(true);
+    try {
+      await onCreate({ ...draft, packageCount, weightKg });
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Chưa lưu được đơn. Vui lòng thử lại.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
-    <section className={recordStyles.panel} aria-labelledby="create-order-title" aria-describedby="create-order-description">
-      <form className={styles.dialogForm} onSubmit={handleSubmit}>
+    <section className={`${recordStyles.panel} ${styles.orderFormPanel}`} aria-labelledby="create-order-title" aria-describedby="create-order-description">
+      <form className={styles.dialogForm} onSubmit={handleSubmit} aria-busy={saving}>
         <div className={styles.dialogHeading}>
           <div>
             <span className={styles.eyebrow}>Lệnh vận chuyển mới</span>
@@ -87,7 +81,6 @@ export default function CreateOrderForm({ onCreate }: { onCreate: (input: Create
               onChange={(event) => setDraft((current) => ({ ...current, customerAlias: event.target.value }))}
               onFocus={() => setFormError("")}
             />
-            <small>Thông tin liên hệ được đối chiếu từ hồ sơ khách hàng sau khi tạo đơn.</small>
           </label>
 
           <label className={styles.field}>
@@ -168,6 +161,7 @@ export default function CreateOrderForm({ onCreate }: { onCreate: (input: Create
             />
           </label>
 
+          <OperationsContactFields value={draft.contact} onChange={(contact) => setDraft((current) => ({ ...current, contact }))} />
           <label className={styles.fieldWide}>
             <span>Ghi chú vận hành</span>
             <textarea
@@ -184,7 +178,7 @@ export default function CreateOrderForm({ onCreate }: { onCreate: (input: Create
 
         <div className={styles.dialogActions}>
           <PortalPageLink href="/don-hang">Hủy</PortalPageLink>
-          <button className={styles.primaryButton} type="submit">Lưu đơn</button>
+          <button className={styles.primaryButton} type="submit" disabled={saving}>{saving ? "Đang lưu…" : "Lưu đơn"}</button>
         </div>
       </form>
     </section>

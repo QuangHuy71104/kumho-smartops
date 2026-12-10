@@ -570,6 +570,11 @@ export const relationalDrivers = pgTable("drivers", {
   fullName: varchar("full_name", { length: 120 }).notNull(),
   availability: varchar("availability", { length: 28 }).notNull(),
   shift: varchar("shift", { length: 20 }).notNull(),
+  phone: varchar("phone", { length: 32 }),
+  email: varchar("email", { length: 254 }),
+  birthDate: date("birth_date"),
+  address: varchar("address", { length: 300 }),
+  licenseNumber: varchar("license_number", { length: 32 }),
   licenseExpiry: date("license_expiry").notNull(),
   vehicleId: varchar("vehicle_id", { length: 20 }).references(() => relationalVehicles.id),
   ...mutableTimestamps(),
@@ -585,6 +590,7 @@ export const transportOrders = pgTable("transport_orders", {
   packageCount: integer("package_count").notNull(),
   weightKg: numeric("weight_kg", { precision: 12, scale: 2 }).notNull(),
   slaDeadline: timestamp("sla_deadline", { withTimezone: true }).notNull(),
+  contact: jsonb("contact").$type<{ name: string; phone: string; email?: string }>(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -634,6 +640,24 @@ export const appUserProfiles = pgTable("app_user_profiles", {
   role: varchar("role", { length: 16 }).notNull().default("customer"),
   identityProvider: varchar("identity_provider", { length: 24 }).notNull().default("google"),
   ...mutableTimestamps(),
+});
+
+export const driverShifts = pgTable("driver_shifts", {
+  id: varchar("id", { length: 32 }).primaryKey(),
+  driverId: varchar("driver_id", { length: 24 }).notNull().references(() => relationalDrivers.id),
+  shift: varchar("shift", { length: 20 }).notNull(),
+  startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+  endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+  location: varchar("location", { length: 160 }).notNull(),
+  duties: varchar("duties", { length: 250 }).notNull(),
+  note: varchar("note", { length: 500 }).notNull().default(""),
+  attendance: varchar("attendance", { length: 16 }).notNull().default("pending"),
+  checkedInAt: timestamp("checked_in_at", { withTimezone: true }),
+  checkedOutAt: timestamp("checked_out_at", { withTimezone: true }),
+  attendanceNote: varchar("attendance_note", { length: 500 }).notNull().default(""),
+  attendanceBy: uuid("attendance_by").references(() => appUserProfiles.authUserId),
+  attendanceUpdatedAt: timestamp("attendance_updated_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const relationalCustomers = pgTable("customers", {
@@ -723,6 +747,7 @@ export const relationalContractRequests = pgTable("contract_requests", {
   endDate: date("end_date").notNull(),
   estimatedValue: bigint("estimated_value", { mode: "number" }).notNull(),
   recordSource: varchar("record_source", { length: 16 }).notNull(),
+  contact: jsonb("contact").$type<{ name: string; phone: string; email?: string }>(),
   ...mutableTimestamps(),
 });
 

@@ -3,8 +3,8 @@
 import { useMemo, useState } from "react";
 import PortalPageLink from "../../_components/PortalPageLink";
 import tableStyles from "../../_components/PortalRecords.module.css";
-import { availabilityOptions, drivers, driverSummary, filterDrivers, shiftOptions } from "../_lib/drivers";
-import type { DriverAvailability } from "../_lib/drivers";
+import { availabilityOptions, filterDrivers, shiftOptions } from "../_lib/drivers";
+import type { Driver, DriverAvailability } from "../_lib/drivers";
 import styles from "../page.module.css";
 
 const availabilityClass: Record<DriverAvailability, string> = {
@@ -14,15 +14,21 @@ const availabilityClass: Record<DriverAvailability, string> = {
   "Chờ xác minh": styles.review,
 };
 
-export default function DriversDashboard() {
+export default function DriversDashboard({ drivers }: { drivers: Driver[] }) {
   const [search, setSearch] = useState("");
   const [availability, setAvailability] = useState("Tất cả");
   const [shift, setShift] = useState("Tất cả");
 
   const filteredDrivers = useMemo(
     () => filterDrivers(drivers, search, availability, shift),
-    [availability, search, shift],
+    [availability, drivers, search, shift],
   );
+  const driverSummary = {
+    total: drivers.length,
+    ready: drivers.filter((driver) => driver.availability === "Sẵn sàng").length,
+    working: drivers.filter((driver) => driver.availability === "Đang làm việc").length,
+    review: drivers.filter((driver) => driver.availability === "Chờ xác minh").length,
+  };
 
   function resetFilters() {
     setSearch("");
@@ -33,7 +39,7 @@ export default function DriversDashboard() {
   return (
     <div className={styles.page}>
       <section className={styles.metrics} aria-label="Chỉ số tài xế">
-        <article><span>TX</span><div><p>Tổng tài xế</p><strong>{driverSummary.total}</strong><small>100% hồ sơ nghiệp vụ</small></div></article>
+        <article><span>TX</span><div><p>Tổng tài xế</p><strong>{driverSummary.total}</strong><small>Hồ sơ trong hệ thống</small></div></article>
         <article><span className={styles.green}>✓</span><div><p>Sẵn sàng nhận ca</p><strong>{driverSummary.ready}</strong><small>Có thể phân công ngay</small></div></article>
         <article><span className={styles.blue}>→</span><div><p>Đang làm việc</p><strong>{driverSummary.working}</strong><small>Trên chuyến hoặc lệnh hàng</small></div></article>
         <article><span className={styles.amber}>HS</span><div><p>Chờ xác minh</p><strong>{driverSummary.review}</strong><small>Không tự động phân công</small></div></article>
@@ -55,7 +61,7 @@ export default function DriversDashboard() {
                 <td>{driver.shift}<small>{driver.shiftWindow}</small></td>
                 <td>{driver.assignment}<small>{driver.vehicle}</small></td>
                 <td><span className={`${styles.availability} ${availabilityClass[driver.availability]}`}>{driver.availability}</span></td>
-                <td>{driver.compliance}/100</td>
+                <td>{driver.documents.length ? `${driver.compliance}/100` : "Chưa đánh giá"}</td>
                 <td><PortalPageLink href={`/tai-xe/${driver.id}`} label={`Xem thêm tài xế ${driver.name}`}>Xem thêm</PortalPageLink></td>
               </tr>)}</tbody>
             </table>

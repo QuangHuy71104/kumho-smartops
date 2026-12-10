@@ -5,15 +5,13 @@ import { useMemo, useState } from "react";
 import PortalPageLink from "../../_components/PortalPageLink";
 import listStyles from "../../_components/PortalRecords.module.css";
 import { useDemoAccess } from "../../_components/access/DemoAccessProvider";
-import { useWorkspaceState } from "../../_hooks/useWorkspaceState";
+import { operationRequest, useOperationalRecords } from "../../_hooks/useOperationalRecords";
+import OperationsContactCard from "../../_components/OperationsContactCard";
+import type { OperationsContact } from "../../../lib/operations-contact";
 import CreateOrderForm from "./CreateOrderForm";
 import {
   ORDER_STATUSES,
-  ORDER_STORAGE_KEY,
   SERVICE_TYPES,
-  createDemoOrder,
-  decodeStoredOrders,
-  demoOrders,
   filterOrders,
   formatDateTime,
   formatWeight,
@@ -32,6 +30,7 @@ const initialFilters: OrderFilters = {
   status: "Tất cả trạng thái",
   service: "Tất cả dịch vụ",
 };
+const ordersPath = "/api/manager/operations/orders";
 
 const statusClass: Record<OrderStatus, string> = {
   "Mới tiếp nhận": styles.statusNew,
@@ -68,10 +67,12 @@ function OrderDetail({
   order,
   onAdvance,
   canAdvance,
+  onSaveContact,
 }: {
   order: TransportOrder;
   onAdvance: (order: TransportOrder) => void;
   canAdvance: boolean;
+  onSaveContact: (contact: OperationsContact) => Promise<void>;
 }) {
   const nextStatus = getNextOrderStatus(order.status);
   const activeIndex = workflow.indexOf(order.status);
@@ -107,6 +108,7 @@ function OrderDetail({
         <div className={styles.detailWide}><dt>Phụ trách</dt><dd>{order.assigneeAlias}</dd></div>
         <div className={styles.detailWide}><dt>Ghi chú an toàn</dt><dd>{order.note}</dd></div>
       </dl>
+      <OperationsContactCard contact={order.contact} onSave={onSaveContact} />
 
       <div className={styles.progressBlock}>
         <div className={styles.sectionTitleRow}>
@@ -153,30 +155,19 @@ export default function OrderWorkspace({ orderId, create = false }: { orderId?: 
   const router = useRouter();
   const { can } = useDemoAccess();
   const canCreateOrder = can("cargo-order:create");
-  const [orders, setOrders, , loaded] = useWorkspaceState({
-    stateKey: "orders",
-    cacheKey: ORDER_STORAGE_KEY,
-    initialValue: demoOrders,
-    decode: decodeStoredOrders,
-  });
+  const { records: orders, setRecords, loaded, loadError, reload } = useOperationalRecords<TransportOrder>(ordersPath, !create);
   const [filters, setFilters] = useState(initialFilters);
   const [announcement, setAnnouncement] = useState("");
   const summary = useMemo(() => getOrderSummary(orders), [orders]);
   const visibleOrders = useMemo(() => filterOrders(orders, filters), [filters, orders]);
   const selectedOrder = orders.find((order) => order.id === orderId);
 
-  function handleCreate(input: CreateOrderInput) {
-    if (!canCreateOrder) {
-      setAnnouncement("Không thể tạo đơn: vai trò hiện tại không có quyền.");
-      return;
-    }
-    const order = createDemoOrder(input);
-    setOrders((current) => [order, ...current]);
-    router.push(`/don-hang/${encodeURIComponent(order.id)}`);
-    setAnnouncement(`Đã tạo ${order.id} và cập nhật danh sách vận hành.`);
+  async function handleCreate(input: CreateOrderInput & { contact: OperationsContact }) {
+    const { id } = await operationRequest<{ id: string }>(ordersPath, "POST", input);
+    router.push(`/don-hang/${encodeURIComponent(id)}`);
   }
 
-  function handleAdvance(order: TransportOrder) {
+  async function handleAdvance(order: TransportOrder) {
     const permission = order.status === "Cần xử lý"
       ? "cargo-order:resolve-exception"
       : "cargo-order:transition";
@@ -186,18 +177,32 @@ export default function OrderWorkspace({ orderId, create = false }: { orderId?: 
     }
     const nextStatus = getNextOrderStatus(order.status);
     if (!nextStatus) return;
-    setOrders((current) => current.map((item) => item.id === order.id ? { ...item, status: nextStatus } : item));
-    setAnnouncement(`${order.id} đã chuyển sang trạng thái ${nextStatus}.`);
+    try {
+      await operationRequest(`${ordersPath}/${encodeURIComponent(order.id)}`, "PATCH", { action: "advance", status: order.status });
+      setRecords((current) => current.map((item) => item.id === order.id ? { ...item, status: nextStatus } : item));
+      setAnnouncement(`${order.id} đã chuyển sang trạng thái ${nextStatus}.`);
+    } catch (error) {
+      setAnnouncement(error instanceof Error ? error.message : "Chưa chuyển được trạng thái.");
+      await reload();
+    }
+  }
+
+  async function saveContact(order: TransportOrder, contact: OperationsContact) {
+    await operationRequest(`${ordersPath}/${encodeURIComponent(order.id)}`, "PATCH", { action: "contact", contact });
+    setRecords((current) => current.map((item) => item.id === order.id ? { ...item, contact } : item));
   }
 
   if (create) return canCreateOrder ? <CreateOrderForm onCreate={handleCreate} />
     : <p role="status">Vai trò hiện tại không có quyền tạo đơn hàng.</p>;
+
+  if (loadError) return <div role="alert"><p>{loadError}</p><button type="button" onClick={() => void reload()}>Thử lại</button></div>;
 
   if (orderId) return <div className={styles.page}>
     <p role="status" aria-live="polite">{announcement}</p>
     {selectedOrder ? <OrderDetail
       order={selectedOrder}
       onAdvance={handleAdvance}
+      onSaveContact={(contact) => saveContact(selectedOrder, contact)}
       canAdvance={can(selectedOrder.status === "Cần xử lý" ? "cargo-order:resolve-exception" : "cargo-order:transition")}
     /> : <p role="status">{loaded ? "Không tìm thấy đơn vận tải." : "Đang tải đơn vận tải…"}</p>}
   </div>;
