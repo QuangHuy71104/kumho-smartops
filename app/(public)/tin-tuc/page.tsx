@@ -1,10 +1,10 @@
 import { bookingPath } from "../../../lib/booking-demo-path";
-import { localizedMetadata, publicTranslator } from "../_lib/preferences";
+import { localizedMetadata, publicPreferences, publicTranslator } from "../_lib/preferences";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import shared from "../public.module.css";
-import { newsArticles, newsTopics } from "./articles";
+import { localizeNews, recentNews, newsTopics } from "./articles";
 import styles from "./news.module.css";
 
 const metadata: Metadata = {
@@ -19,11 +19,12 @@ export function generateMetadata() {
 type NewsTopic = keyof typeof newsTopics;
 
 export default async function NewsPage({ searchParams }: { searchParams: Promise<{ "chu-de"?: string | string[] }> }) {
-  const t = await publicTranslator();
+  const [t, { language }] = await Promise.all([publicTranslator(), publicPreferences()]);
   const requestedTopic = (await searchParams)["chu-de"];
   const topic = typeof requestedTopic === "string" && Object.hasOwn(newsTopics, requestedTopic) ? requestedTopic as NewsTopic : null;
-  const [lead, ...otherArticles] = newsArticles;
-  const articles = topic ? newsArticles.filter((article) => article.topic === topic) : otherArticles;
+  const latest = recentNews();
+  const lead = localizeNews(latest[0], language);
+  const articles = (topic ? latest.filter((article) => article.topic === topic) : latest.slice(1)).map((article) => localizeNews(article, language));
 
   return <div className={`${shared.frame} ${styles.newsFrame}`}>
     <header className={styles.newsHeading}>
@@ -43,6 +44,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
       </figure>
       <div className={styles.leadCopy}>
         <p className={styles.topic}>{t(newsTopics[lead.topic])}</p>
+        {lead.publishedAt && <time dateTime={lead.publishedAt}>{lead.publishedAt.split("-").reverse().join("/")}</time>}
         <h2>{t(lead.title)}</h2>
         <p>{t(lead.summary)}</p>
         <Link className={styles.leadAction} href={`/tin-tuc/${lead.slug}`} aria-label={t("Đọc bài {title}", { title: t(lead.title) })}>{t("Đọc cẩm nang") + " "}<span aria-hidden="true">→</span></Link>
@@ -58,6 +60,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
           </figure>
           <div className={styles.cardCopy}>
             <p className={styles.topic}>{t(newsTopics[article.topic])}</p>
+            {article.publishedAt && <time dateTime={article.publishedAt}>{article.publishedAt.split("-").reverse().join("/")}</time>}
             <h2><Link href={`/tin-tuc/${article.slug}`}>{t(article.title)}</Link></h2>
             <p>{t(article.summary)}</p>
           </div>

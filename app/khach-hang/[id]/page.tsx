@@ -6,7 +6,7 @@ import { getCurrentAppUser } from "../../../lib/supabase/server";
 import PortalShell from "../../_components/PortalShell";
 import CustomerSurveyInvite from "../_components/CustomerSurveyInvite";
 import ChangeCustomerPhone from "../_components/ChangeCustomerPhone";
-import { phoneLink } from "../../../lib/passenger-contact";
+import { formatContactPhone, phoneLink } from "../../../lib/passenger-contact";
 import { formatCustomerValue } from "../_lib/customer-data";
 import { CRM_RULES } from "../_lib/customer-insights";
 import styles from "../Customers.module.css";
@@ -28,14 +28,14 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
     : customer.gender === "other" ? "Khác" : customer.gender === "undisclosed" ? "Không muốn cung cấp" : "";
   const fields = [
     ["Email", customer.email ? <a href={`mailto:${encodeURIComponent(customer.email).replace("%40", "@")}`}>{customer.email}</a> : ""],
-    ["Số điện thoại hiện tại", phoneHref ? <a href={phoneHref}>{customer.phone}</a> : customer.phone], ["Địa chỉ", customer.address],
+    ["Số điện thoại hiện tại", phoneHref ? <a href={phoneHref}>{formatContactPhone(customer.phone)}</a> : customer.phone], ["Địa chỉ", customer.address],
     ...(customer.source === "google" ? [["Ngày sinh", customer.birthDate ? dateLabel(customer.birthDate) : ""], ["Giới tính", gender], ["Nghề nghiệp", customer.occupation]] : []),
     ["Phụ trách", customer.owner], ["Dịch vụ ưu tiên", customer.servicePreference],
     ["Hoạt động gần nhất", dateLabel(customer.lastActivity)],
   ];
 
   return (
-    <PortalShell activePath="/khach-hang" eyebrow="Hồ sơ khách hàng" title={customer.displayName} subtitle={`${id} · ${customer.type} · ${customer.source === "google" ? "Tài khoản Google" : "Hồ sơ do nhân viên tạo"}`}
+    <PortalShell activePath="/khach-hang" eyebrow="Hồ sơ khách hàng" title={customer.displayName} subtitle={`${id} · ${customer.type} · ${id.startsWith("KH-DEMO-") ? "Hồ sơ mẫu" : customer.source === "google" ? "Tài khoản Google" : "Hồ sơ do nhân viên tạo"}`}
       headerActions={<div className={styles.actions}><Link className={styles.secondary} href="/khach-hang">← Danh sách</Link>{customer.source === "staff" &&
         <Link className={styles.primary} href={`/khach-hang/${id}/chinh-sua`}>Chỉnh sửa hồ sơ</Link>}</div>}>
       <div className={styles.module}>

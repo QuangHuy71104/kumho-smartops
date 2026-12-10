@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import { normalizeBookingPhone } from "../../../lib/customer-orders";
-import { validPassengerPhone } from "../../../lib/passenger-contact";
+import { formatContactPhone, validPassengerPhone } from "../../../lib/passenger-contact";
 import { CUSTOMER_SEGMENTS, CUSTOMER_TYPES } from "../_lib/customer-data";
 import { CRM_RISKS, type CustomerListItem } from "../_lib/customer-insights";
 import styles from "../Customers.module.css";
 
 const score = new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const pageSize = 25;
 
 function searchable(value: string) {
   return value.toLowerCase().normalize("NFD").replace(/\p{Mark}/gu, "").replaceAll("đ", "d");
@@ -19,6 +20,7 @@ export default function CustomerList({ customers }: { customers: CustomerListIte
   const [type, setType] = useState("");
   const [segment, setSegment] = useState("");
   const [risk, setRisk] = useState("");
+  const [page, setPage] = useState(1);
   const query = searchable(search.trim());
   const phoneQuery = validPassengerPhone(search) ? normalizeBookingPhone(search) : "";
   const visible = customers.filter((customer) => (!type || customer.type === type)
@@ -28,6 +30,9 @@ export default function CustomerList({ customers }: { customers: CustomerListIte
       !!phoneQuery && (customer.phone === phoneQuery || customer.phoneHistory.some(({ phone }) => phone === phoneQuery))));
   const replies = customers.reduce((total, item) => total + item.feedbackCount, 0);
   const satisfaction = replies ? customers.reduce((total, item) => total + item.feedbackTotal, 0) / replies : null;
+  const totalPages = Math.ceil(visible.length / pageSize);
+  const currentPage = Math.min(page, Math.max(1, totalPages));
+  const shown = visible.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   return (
     <div className={styles.module}>
@@ -43,23 +48,23 @@ export default function CustomerList({ customers }: { customers: CustomerListIte
           <h2 id="danh-sach-khach-hang">Danh sách khách hàng</h2>
           <p aria-live="polite">{visible.length} / {customers.length} hồ sơ</p>
         </header>
-        <div className={styles.filters}>
+        <div className={styles.filters} onChange={() => setPage(1)}>
           <label>Tìm khách hàng<input type="search" placeholder="Số điện thoại hiện tại hoặc số cũ, tên, email" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
           <label>Loại khách hàng<select value={type} onChange={(event) => setType(event.target.value)}><option value="">Tất cả</option>{CUSTOMER_TYPES.map((value) => <option key={value}>{value}</option>)}</select></label>
           <label>Phân khúc<select value={segment} onChange={(event) => setSegment(event.target.value)}><option value="">Tất cả</option>{CUSTOMER_SEGMENTS.map((value) => <option key={value}>{value}</option>)}</select></label>
           <label>Rủi ro<select value={risk} onChange={(event) => setRisk(event.target.value)}><option value="">Tất cả</option>{CRM_RISKS.map((value) => <option key={value}>{value}</option>)}</select></label>
         </div>
-        {visible.length ? (
+        {visible.length ? (<>
           <div className={styles.tableWrap}>
             <table aria-labelledby="danh-sach-khach-hang" className={styles.customerTable}>
               <thead><tr>{["Khách hàng", "Liên hệ", "Phân khúc", "Rủi ro", "Hài lòng", "Thao tác"].map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
               <tbody>
-                {visible.map((customer) => (
+                {shown.map((customer) => (
                   <tr key={customer.id}>
-                    <td><strong>{customer.displayName}</strong><small>{customer.id} · {customer.source === "google" ? "Google" : customer.type}</small>
+                    <td><strong>{customer.displayName}</strong><small>{customer.id} · {customer.id.startsWith("KH-DEMO-") ? "Hồ sơ mẫu" : customer.source === "google" ? "Google" : customer.type}</small>
                       <span className={styles.mobileInfo}><span className={styles.badge}>{customer.segment}</span><span className={styles.badge} data-status={customer.risk}>Rủi ro {customer.risk.toLowerCase()}</span></span>
                     </td>
-                    <td>{customer.phone || customer.email || "Chưa cập nhật"}{customer.phone && customer.email && <small>{customer.email}</small>}</td>
+                    <td>{formatContactPhone(customer.phone) || customer.email || "Chưa cập nhật"}{customer.phone && customer.email && <small>{customer.email}</small>}</td>
                     <td><span className={styles.badge}>{customer.segment}</span></td>
                     <td><span className={styles.badge} data-status={customer.risk}>{customer.risk}</span></td>
                     <td>{customer.satisfaction === null ? "Chưa có phản hồi" : `${score.format(customer.satisfaction)}/5`}</td>
@@ -69,6 +74,12 @@ export default function CustomerList({ customers }: { customers: CustomerListIte
               </tbody>
             </table>
           </div>
+          {totalPages > 1 && <nav className={styles.pagination} aria-label="Phân trang khách hàng">
+            <button disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Trang trước</button>
+            <span aria-live="polite">Trang {currentPage}/{totalPages}</span>
+            <button disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}>Trang sau</button>
+          </nav>}
+        </>
         ) : <p className={styles.empty}>{customers.length ? "Không có khách hàng phù hợp với bộ lọc." : "Chưa có hồ sơ. Bấm Thêm khách hàng để tạo hồ sơ đầu tiên."}</p>}
       </section>
     </div>

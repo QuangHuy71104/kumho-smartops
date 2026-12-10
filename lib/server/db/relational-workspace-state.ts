@@ -7,8 +7,9 @@ import { decodeStoredDispatchTasks } from "../../../app/dieu-phoi/_lib/dispatch.
 import { decodeStoredOrders } from "../../../app/don-hang/_lib/orders.ts";
 import { decodeCreatedContractRequests } from "../../../app/hop-dong/_lib/contract-data.ts";
 import { decodePaidInvoiceIds } from "../../../app/tai-chinh/_lib/finance.ts";
-import { OPERATING_TIME_ZONE } from "../../../app/_lib/operating-time.ts";
-import { buildTicketTrips, type DemoBooking } from "../../../app/ve-xe/_lib/ticket-data.ts";
+import { addOperatingDays, operatingDate, OPERATING_TIME_ZONE } from "../../../app/_lib/operating-time.ts";
+import { buildTicketTrips, ticketRoutes, type DemoBooking } from "../../../app/ve-xe/_lib/ticket-data.ts";
+import { extraCrewDuties, extraTripKey } from "../../../app/ve-xe/_lib/extra-service.ts";
 import { seatLayout } from "../../../app/ve-xe/_lib/seat-layout.ts";
 import type { WorkspaceStateKey } from "../../workspace-state.ts";
 import { getWorkspacePool } from "./workspace-pool.ts";
@@ -159,35 +160,72 @@ export async function readDrivers(queryable: Queryable) {
   }));
 }
 
-async function ensureDailyTicketTrips(queryable: Queryable) {
+async function ensureStaffedTicketDuties(queryable: Queryable, today: string) {
+  const routes = new Map(ticketRoutes.map((route) => [route.id, route]));
+  const assignments = Array.from({ length: 31 }, (_, index) => addOperatingDays(today, index)).flatMap((date) =>
+    extraCrewDuties(date).map((duty) => {
+      const origin = routes.get(duty.legs[0].routeId)!.origin;
+      const journey = duty.legs.map((leg) => routes.get(leg.routeId)!.destination).join(" → ");
+      const duties = `Chuyến tăng cường · ${origin} → ${journey}`.slice(0, 250);
+      return { ...duty, date, origin, duties };
+    }),
+  );
+  await queryable.query(`
+    INSERT INTO public.driver_shifts (id, driver_id, shift, starts_at, ends_at, location, duties, note)
+    SELECT plan.id, driver.id, plan.shift, plan."startsAt", plan."endsAt", plan.origin, plan.duties,
+           'Phân công chuyến tăng cường · Xe ' || vehicle.id
+    FROM jsonb_to_recordset($1::jsonb) AS plan(id varchar, "driverId" varchar, "vehicleId" varchar, shift varchar,
+      "startsAt" timestamptz, "endsAt" timestamptz, origin varchar, duties varchar)
+    JOIN public.drivers driver ON driver.id = plan."driverId" AND driver.organization_id = $2
+    JOIN public.vehicles vehicle ON vehicle.id = plan."vehicleId" AND vehicle.organization_id = $2
+    WHERE plan."startsAt" > statement_timestamp() AND driver.availability IN ('Sẵn sàng', 'Đang làm việc')
+      AND driver.license_expiry >= (plan."endsAt" AT TIME ZONE $3)::date
+      AND vehicle.operational_status <> 'Bảo dưỡng'
+      AND NOT EXISTS (SELECT FROM public.driver_shifts existing WHERE existing.id = plan.id)
+      AND NOT EXISTS (SELECT FROM public.driver_shifts existing WHERE existing.driver_id = driver.id
+        AND tstzrange(existing.starts_at, existing.ends_at, '[)') &&
+          tstzrange(plan."startsAt" - interval '12 hours', plan."endsAt" + interval '12 hours', '[)'))
+    ORDER BY plan.id ON CONFLICT DO NOTHING`, [JSON.stringify(assignments), ORGANIZATION_ID, OPERATING_TIME_ZONE]);
+  return new Map<string, { crewShiftId: string; crewVehicleId: string }>(assignments.flatMap(({ date, id, vehicleId, legs }) => legs.map((leg) =>
+    [`TRP-${date.replaceAll("-", "").slice(2)}-${extraTripKey(leg)}`, { crewShiftId: id, crewVehicleId: vehicleId }] as const)));
+}
+
+export async function ensureDailyTicketTrips(queryable: Queryable) {
+  const today = operatingDate();
+  const crews = await ensureStaffedTicketDuties(queryable, today);
+  const timetable = buildTicketTrips(today).map((trip) => ({ ...trip, ...crews.get(trip.id) }));
   await queryable.query(`
     INSERT INTO public.ticket_trips (
       id, route_id, service_date, departure_time, arrival_time, vehicle_display, service_class,
-      pickup_point, dropoff_point, seat_capacity, ticket_price, seat_layout, status
+      pickup_point, dropoff_point, seat_capacity, ticket_price, seat_layout, status, crew_shift_id, crew_vehicle_id
     )
     SELECT plan.id, plan."routeId", plan."date", plan.departure, plan.arrival, plan.vehicle,
-           plan."serviceClass", plan."pickupPoint", plan."dropoffPoint", plan.capacity, plan.price, plan."seatLayout", 'scheduled'
+           plan."serviceClass", plan."pickupPoint", plan."dropoffPoint", plan.capacity, plan.price, plan."seatLayout", 'scheduled',
+           plan."crewShiftId", plan."crewVehicleId"
       FROM jsonb_to_recordset($2::jsonb) AS plan (
         id varchar, "routeId" varchar, "date" date, departure time, arrival time, vehicle varchar,
         "serviceClass" varchar, "pickupPoint" varchar, "dropoffPoint" varchar, capacity integer, price bigint,
-        "seatLayout" varchar
+        "seatLayout" varchar, "crewShiftId" varchar, "crewVehicleId" varchar
       )
       JOIN public.ticket_routes route ON route.id = plan."routeId" AND route.status = 'active'
+      LEFT JOIN public.driver_shifts crew ON crew.id = plan."crewShiftId"
      WHERE plan."date" + plan.departure > statement_timestamp() AT TIME ZONE $1
+       AND (plan."crewShiftId" IS NULL OR crew.id IS NOT NULL)
        AND NOT EXISTS (SELECT 1 FROM public.ticket_trips trip
          WHERE trip.route_id = plan."routeId" AND trip.departure_time = plan.departure
            AND trip.service_date = plan."date")
      ORDER BY plan."date", plan."routeId", plan.departure
-    ON CONFLICT DO NOTHING`, [OPERATING_TIME_ZONE, JSON.stringify(buildTicketTrips())]);
+    ON CONFLICT DO NOTHING`, [OPERATING_TIME_ZONE, JSON.stringify(timetable)]);
 }
 
 export async function readTicketCatalog(queryable: Queryable = getWorkspacePool()) {
   await ensureDailyTicketTrips(queryable);
   const [routeRows, tripRows, seatRows] = await Promise.all([
     rows(queryable, "SELECT * FROM public.ticket_routes WHERE status = 'active' ORDER BY id"),
-    rows(queryable, `SELECT *, (extract(epoch FROM ((service_date + departure_time) AT TIME ZONE $1)) * 1000)::float8 AS departure_at
-      FROM public.ticket_trips
+    rows(queryable, `SELECT trip.*, (extract(epoch FROM ((service_date + departure_time) AT TIME ZONE $1)) * 1000)::float8 AS departure_at
+      FROM public.ticket_trips trip
       WHERE status IN ('scheduled', 'boarding')
+        AND public.ticket_trip_crew_available(trip)
         AND service_date + departure_time > clock_timestamp() AT TIME ZONE $1
       ORDER BY service_date, departure_time, id`, [OPERATING_TIME_ZONE]),
     rows(queryable, "SELECT trip_id, seat_code FROM public.trip_reserved_seats ORDER BY trip_id, seat_code"),

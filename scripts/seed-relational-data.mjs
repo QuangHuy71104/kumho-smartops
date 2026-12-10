@@ -20,6 +20,8 @@ import {
 } from "../app/ve-xe/_lib/ticket-data.ts";
 import { seedDemoExpansion } from "./seed-demo-expansion.mjs";
 import { seedDemoDriverMonth } from "./seed-demo-driver-month.mjs";
+import { isExtraTripId } from "../app/ve-xe/_lib/extra-service.ts";
+import { seedDemoActivity } from "./seed-demo-activity.mjs";
 
 if (!process.env.DATABASE_URL && existsSync(".env.local")) process.loadEnvFile(".env.local");
 
@@ -72,6 +74,13 @@ async function seedRelationalData() {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+
+    if (process.argv.includes("--demo-activity")) {
+      const bookings = await seedDemoActivity(client);
+      await client.query("COMMIT");
+      process.stdout.write(`Demo activity seeded. ${bookings} scheduled sample web bookings added.\n`);
+      return;
+    }
 
     const monthOption = process.argv.indexOf("--driver-month");
     if (monthOption >= 0) {
@@ -263,7 +272,7 @@ async function seedRelationalData() {
     }
 
     await seedDemoExpansion(client, { refreshRoutes: true });
-    for (const trip of ticketTrips) {
+    for (const trip of ticketTrips.filter(({ id }) => !isExtraTripId(id))) {
       await client.query(
         `INSERT INTO public.ticket_trips
            (id, route_id, service_date, departure_time, arrival_time, vehicle_display,
@@ -459,6 +468,7 @@ async function seedRelationalData() {
 
     await client.query("DELETE FROM platform.legacy_workspace_state");
     await client.query("SELECT public.refresh_live_transport_operations()");
+    await seedDemoActivity(client);
     await client.query("COMMIT");
     process.stdout.write(
       `seeded relational operations: ${currentOrders.length} orders, ${currentDispatch.length} dispatch tasks, ${currentBookings.length} bookings\n`,

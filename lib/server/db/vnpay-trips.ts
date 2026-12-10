@@ -6,6 +6,7 @@ import { HttpProblem } from "../http/problem.ts";
 import type { VNPayTrip } from "../payments/vnpay-google-session.ts";
 import { bookingTransaction, lockBookableTrips } from "./passenger-bookings.ts";
 import { readTicketCatalog } from "./relational-workspace-state.ts";
+import { isExtraTripId } from "../../../app/ve-xe/_lib/extra-service.ts";
 
 const tripUnavailable = () => new HttpProblem({
   status: 409,
@@ -27,7 +28,8 @@ export async function readVNPayTrips(tripIds: string[]): Promise<VNPayTrip[]> {
   });
 }
 
-export function prepareVNPayTrips(trips: VNPayTrip[]) {
+export async function prepareVNPayTrips(trips: VNPayTrip[]) {
+  if (trips.some(({ id }) => isExtraTripId(id))) await readTicketCatalog();
   return bookingTransaction(async (client) => {
     const tripMapping: Record<string, string> = {};
     const orderedTrips = [...trips].sort((a, b) => a.routeId.localeCompare(b.routeId)
@@ -44,7 +46,7 @@ export function prepareVNPayTrips(trips: VNPayTrip[]) {
       const id = "TRP-" + createHash("sha256").update(scheduleKey).digest("hex").slice(0, 20).toUpperCase();
       const values = [trip.routeId, trip.date, trip.departure, trip.arrival, trip.vehicle, trip.serviceClass,
         trip.pickupPoint, trip.dropoffPoint, trip.capacity, trip.price, trip.seatLayout ?? "seated"];
-      await client.query(
+      if (!isExtraTripId(trip.id)) await client.query(
         `INSERT INTO public.ticket_trips
            (route_id, service_date, departure_time, arrival_time, vehicle_display, service_class,
             pickup_point, dropoff_point, seat_capacity, ticket_price, seat_layout, id)

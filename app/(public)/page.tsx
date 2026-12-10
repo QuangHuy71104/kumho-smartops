@@ -1,5 +1,5 @@
 import { bookingPath } from "../../lib/booking-demo-path";
-import { localizedMetadata, publicTranslator } from "./_lib/preferences";
+import { localizedMetadata, publicPreferences, publicTranslator } from "./_lib/preferences";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Form from "next/form";
@@ -11,7 +11,7 @@ import { BOOKING_CUTOFF_MINUTES, tripSaleState } from "../_lib/ticket-sale";
 import { availableSeatCount, formatDemoPrice, formatTravelDate } from "../ve-xe/_lib/ticket-data";
 import { publicBookingProps } from "../dat-ve/_lib/public-booking";
 import BookingRouteFields from "../dat-ve/_components/BookingRouteFields";
-import { newsArticles } from "./tin-tuc/articles";
+import { localizeNews, recentNews } from "./tin-tuc/articles";
 import shared from "./public.module.css";
 import styles from "./home.module.css";
 
@@ -109,7 +109,8 @@ async function TripDiscovery() {
 }
 
 export default async function HomePage() {
-  const t = await publicTranslator();
+  const [t, { language }] = await Promise.all([publicTranslator(), publicPreferences()]);
+  const guides = recentNews().slice(0, 3).map((article) => localizeNews(article, language));
   return <>
     <section className={styles.hero} aria-labelledby="home-title">
       <figure className={styles.heroMedia}>
@@ -154,7 +155,7 @@ export default async function HomePage() {
         <Link className={shared.textLink} href="/tin-tuc">{t("Xem Tin tức") + " "}<span aria-hidden="true">→</span></Link>
       </div>
       <div className={styles.guideGrid}>
-        {newsArticles.slice(0, 3).map(({ slug, title, summary, image, imageAlt }) => <article key={slug}>
+        {guides.map(({ slug, title, summary, image, imageAlt }) => <article key={slug}>
           <Link className={styles.guideCard} href={`/tin-tuc/${slug}`} aria-labelledby={`guide-${slug}`}>
             <figure className={styles.guidePhoto}>
               <Image src={bookingPath(image)} alt={t(imageAlt)} fill sizes="(max-width: 620px) 90vw, (max-width: 900px) 44vw, (max-width: 1330px) 30vw, 390px" />

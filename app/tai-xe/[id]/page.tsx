@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getDriverProfile, listDriverShifts } from "../../../lib/server/db/driver-workforce";
 import { getCurrentAppUser } from "../../../lib/supabase/server";
-import { phoneLink } from "../../../lib/passenger-contact";
+import { formatContactPhone, phoneLink } from "../../../lib/passenger-contact";
 import PortalRecordPage from "../../_components/PortalRecordPage";
 import PortalPageLink from "../../_components/PortalPageLink";
 import { type DocumentState, type DriverAvailability } from "../_lib/drivers";
@@ -55,7 +55,7 @@ export default async function DriverPage({ params }: { params: Promise<{ id: str
             <div><span>Thời gian đã chấm công</span><strong>{Math.floor(minutes / 60)} giờ {minutes % 60} phút</strong></div>
           </div>
           <dl>
-            <div><dt>Số điện thoại</dt><dd>{selectedDriver.phone ? <a href={phoneLink(selectedDriver.phone)}>{selectedDriver.phone}</a> : "Chưa cập nhật"}</dd></div>
+            <div><dt>Số điện thoại</dt><dd>{selectedDriver.phone ? <a href={phoneLink(selectedDriver.phone)}>{formatContactPhone(selectedDriver.phone)}</a> : "Chưa cập nhật"}</dd></div>
             <div><dt>Email</dt><dd>{selectedDriver.email ? <a href={"mailto:" + encodeURIComponent(selectedDriver.email).replace("%40", "@")}>{selectedDriver.email}</a> : "Chưa cập nhật"}</dd></div>
             <div><dt>Ngày sinh</dt><dd>{selectedDriver.birthDate ? selectedDriver.birthDate.split("-").reverse().join("/") : "Chưa cập nhật"}</dd></div>
             <div><dt>Địa chỉ</dt><dd>{selectedDriver.address || "Chưa cập nhật"}</dd></div>

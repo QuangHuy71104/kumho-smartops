@@ -2,6 +2,7 @@ import { addOperatingDays, clockToMinutes, operatingDate } from "../../_lib/oper
 import { seatLayout, seatPositions, type SeatLayout } from "./seat-layout.ts";
 import type { MapPoint } from "../../../lib/passenger-contact.ts";
 import type { CustomerContact, CustomerContactSource } from "../../../lib/customer-identity.ts";
+import { extraDepartureLegs, extraTripKey } from "./extra-service.ts";
 
 export type TicketRoute = {
   id: string;
@@ -243,7 +244,14 @@ function departuresFor(date: string): TicketTrip[] {
       });
     });
   });
-  return [...DAILY_TRIPS.map((trip) => ticketTrip(date, trip)), ...extraTrips, ...additionalTrips];
+  const staffedDepartures = extraDepartureLegs(date).map((leg) => {
+    const route = routeById.get(leg.routeId)!;
+    return ticketTrip(date, {
+      ...VEHICLE_OPTIONS[leg.vehicle], key: extraTripKey(leg), routeId: leg.routeId, departure: leg.departure,
+      arrival: arrivalTime(leg.departure, leg.minutes), price: leg.price, pickupPoint: route.origin, dropoffPoint: route.destination,
+    });
+  });
+  return [...DAILY_TRIPS.map((trip) => ticketTrip(date, trip)), ...extraTrips, ...additionalTrips, ...staffedDepartures];
 }
 
 export function buildTicketTrips(today = operatingDate()): TicketTrip[] {

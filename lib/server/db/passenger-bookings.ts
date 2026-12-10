@@ -55,6 +55,7 @@ export async function lockBookableTrips(client: PoolClient, tripIds: string[]) {
        JOIN public.ticket_routes AS routes ON routes.id = trips.route_id
       WHERE trips.id = ANY($1::varchar[]) AND routes.status = 'active'
         AND trips.status IN ('scheduled', 'boarding')
+        AND public.ticket_trip_crew_available(trips)
       ORDER BY trips.id
       FOR UPDATE OF trips`,
     [tripIds, OPERATING_TIME_ZONE],

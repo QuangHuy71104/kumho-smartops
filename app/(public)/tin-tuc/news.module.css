@@ -113,3 +113,5 @@
   .grid { grid-template-columns: 1fr; }
   .articleImage { aspect-ratio: 16 / 10; }
 }
+.leadCopy time, .cardCopy time, .published { display:block; font-size:.8125rem; font-variant-numeric:tabular-nums; }
+.published { margin-top:7px; }

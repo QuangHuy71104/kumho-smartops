@@ -18,6 +18,11 @@ export function phoneLink(value: string) {
   return "tel:" + value.trim().replace(/[^+0-9]/gu, "");
 }
 
+export function formatContactPhone(value: string) {
+  const example = /^1(202|312|415|617|646)555(01[0-9]{2})$/u.exec(value.replace(/[^0-9]/gu, ""));
+  return example ? `+1 (${example[1]}) 555-${example[2]}` : value;
+}
+
 export function validStreetAddress(value: string, minLength: number) {
   const address = value.trim();
   return address.length >= minLength && /\p{L}/u.test(address) && /\s/u.test(address);

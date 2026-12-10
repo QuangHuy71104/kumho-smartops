@@ -92,3 +92,6 @@
 .phoneHistory { margin-top: .9rem; }
 .phoneHistory ul { padding-inline-start: 1.25rem; }
 .phoneHistory small { margin-inline-start: .6rem; color: var(--muted, #475569); }
+.pagination { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:12px; padding:14px; }
+.pagination button { min-height:44px; padding:8px 13px; background:#fff; color:#283548; border:1px solid #dfe3e8; border-radius:8px; font:inherit; cursor:pointer; }
+.pagination button:disabled { opacity:.5; cursor:default; }

@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import shared from "../../public.module.css";
-import { newsArticles, newsTopics } from "../articles";
+import { findNews, localizeNews, recentNews, newsArticles, newsTopics } from "../articles";
 import styles from "../news.module.css";
 
 type ArticlePageProps = { params: Promise<{ slug: string }> };
@@ -15,9 +15,10 @@ export function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: ArticlePageProps): Promise<Metadata> {
-  const t = await publicTranslator();
+  const [t, { language }] = await Promise.all([publicTranslator(), publicPreferences()]);
   const { slug } = await params;
-  const article = newsArticles.find((entry) => entry.slug === slug);
+  const rawArticle = findNews(slug);
+  const article = rawArticle ? localizeNews(rawArticle, language) : undefined;
   return article ? { title: t(article.title), description: t(article.summary) } : {};
 }
 
@@ -25,16 +26,18 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
   const t = await publicTranslator();
   const { language } = await publicPreferences();
   const { slug } = await params;
-  const article = newsArticles.find((entry) => entry.slug === slug);
-  if (!article) notFound();
+  const rawArticle = findNews(slug);
+  if (!rawArticle) notFound();
+  const article = localizeNews(rawArticle, language);
 
-  const related = newsArticles.filter((entry) => entry.slug !== slug).slice(0, 2);
+  const related = recentNews().filter((entry) => entry.slug !== slug).slice(0, 2).map((entry) => localizeNews(entry, language));
 
   return <div className={`${shared.frame} ${styles.newsFrame} ${styles.articleFrame}`}>
     <Link className={styles.backLink} href="/tin-tuc"><span aria-hidden="true">←</span>{" " + t("Tin tức và cẩm nang")}</Link>
     <article aria-labelledby="article-title">
       <header className={styles.articleHeading}>
         <Link className={styles.topic} href={`/tin-tuc?chu-de=${article.topic}`}>{t(newsTopics[article.topic])}</Link>
+        {article.publishedAt && <time className={styles.published} dateTime={article.publishedAt}>{article.publishedAt.split("-").reverse().join("/")}</time>}
         <h1 id="article-title">{t(article.title)}</h1>
         <p>{t(article.summary)}</p>
       </header>
@@ -44,10 +47,10 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
       </figure>
       <div className={styles.articleGrid}>
         <div className={styles.articleBody}>
-          {article.sections.map(({ title, body, englishBody }) => (
+          {article.sections.map(({ title, body }) => (
             <section key={title}>
               <h2>{t(title)}</h2>
-              <p>{language === "en" && englishBody ? englishBody : t(body)}</p>
+              <p>{t(body)}</p>
             </section>
           ))}
           <Link className={shared.primary} href={article.action.href}>{t(article.action.label)} <span aria-hidden="true">→</span></Link>

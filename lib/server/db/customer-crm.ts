@@ -63,6 +63,15 @@ const ledger = `
       FROM profiles profile JOIN public.ticket_bookings booking ON booking.customer_profile_id = profile.id
       JOIN public.ticket_trips trip ON trip.id = booking.trip_id
      WHERE booking.customer_order_id IS NULL AND booking.booking_channel <> 'Website'
+    UNION ALL
+    SELECT profile.id, 'demo:' || booking.id, booking.id, booking.trip_date,
+           'Vé đặt online · Dữ liệu mẫu', route.origin || ' → ' || route.destination, booking.sample_total,
+           CASE WHEN booking.status = 'Đã hủy' THEN 'Đã hủy'
+                WHEN booking.status = 'Đã xác nhận' AND booking.trip_date < (statement_timestamp() AT TIME ZONE $3)::date
+                  THEN 'Hoàn tất' ELSE 'Đang phục vụ' END
+      FROM profiles profile JOIN public.demo_web_bookings booking ON booking.customer_id = profile.id
+      JOIN public.ticket_routes route ON route.id = booking.route_id
+     WHERE profile.auth_user_id IS NULL AND profile.id ~ '^KH-DEMO-[0-9]{4}$'
   )`;
 
 async function readMainTransactions(id?: string): Promise<TransactionRow[]> {
