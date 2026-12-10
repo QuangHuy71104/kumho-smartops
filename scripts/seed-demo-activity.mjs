@@ -1,4 +1,5 @@
 import { extraDriverId, extraVehicleId } from "../app/ve-xe/_lib/extra-service.ts";
+import { demoCustomerNames } from "./demo-customer-names.mjs";
 
 const east = "Bến xe Miền Đông Mới";
 const west = "Bến xe Miền Tây";
@@ -23,8 +24,8 @@ const vehicles = [
   ["Giường nằm 34 chỗ", "Xe giường nằm", east, "34 giường"],
   ["Giường nằm 34 chỗ", "Xe giường nằm", buonMaThuot, "34 giường"],
 ];
-const surnames = ["Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Võ", "Bùi", "Đặng", "Đỗ", "Hồ", "Ngô", "Dương", "Huỳnh", "Lý", "Châu"];
-const givenNames = ["Minh Anh", "Quang Huy", "Thảo Linh", "Tuấn Kiệt", "Ngọc Mai", "Thanh Tâm",
+const originalSurnames = ["Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Võ", "Bùi", "Đặng", "Đỗ", "Hồ", "Ngô", "Dương", "Huỳnh", "Lý", "Châu"];
+const originalGivenNames = ["Minh Anh", "Quang Huy", "Thảo Linh", "Tuấn Kiệt", "Ngọc Mai", "Thanh Tâm",
   "Hải Yến", "Đức Khang", "Phương Nhi", "Hữu Phúc", "Khánh Vân", "Anh Thư"];
 const areas = ["Thủ Đức, TP.HCM", "Bình Tân, TP.HCM", "Phú Nhuận, TP.HCM", "Vũng Tàu",
   "Buôn Ma Thuột", "Cần Thơ", "Đà Lạt", "Phan Thiết", "Rạch Giá", "Hà Tiên", "Kiên Lương", "Bình Thạnh, TP.HCM"];
@@ -40,6 +41,29 @@ function emailAlias(name, number, domain) {
 
 // NANPA reserves 555-0100–0199 for fictional use. Contact domains are IANA examples.
 const demoPhone = (area, suffix) => "1" + area + "555" + String(suffix).padStart(4, "0");
+
+function demoCustomerIdentity(name, index) {
+  return {
+    id: "KH-DEMO-" + String(index + 1).padStart(4, "0"), name,
+    email: emailAlias(name, 10 + index % 81, domains[index % domains.length]),
+  };
+}
+
+export async function refreshDemoCustomerNames(client) {
+  const fixtures = demoCustomerNames.map((name, index) => {
+    const previousName = originalSurnames[index % originalSurnames.length] + " " + originalGivenNames[Math.floor(index / originalSurnames.length)];
+    return { ...demoCustomerIdentity(name, index), previousName, previousEmail: demoCustomerIdentity(previousName, index).email };
+  });
+  const result = await client.query(`
+    UPDATE public.customers customer SET
+      display_name = fixture.name,
+      contact_email = CASE WHEN customer.contact_email = fixture."previousEmail" THEN fixture.email ELSE customer.contact_email END,
+      updated_at = now()
+    FROM jsonb_to_recordset($2::jsonb) AS fixture(id varchar, name varchar, email varchar, "previousName" varchar, "previousEmail" varchar)
+    WHERE customer.id = fixture.id AND customer.organization_id = $1 AND customer.auth_user_id IS NULL
+      AND customer.display_name = fixture."previousName"`, [organization, JSON.stringify(fixtures)]);
+  return result.rowCount;
+}
 
 export async function seedDemoActivity(client) {
   const drivers = extraDrivers.map(([name, base], index) => {
@@ -82,16 +106,12 @@ export async function seedDemoActivity(client) {
     FROM jsonb_to_recordset($1::jsonb) AS fleet(id varchar, name varchar, type varchar, depot varchar, capacity varchar)
     JOIN public.organizations org ON org.id = $2 ON CONFLICT (id) DO NOTHING`, [JSON.stringify(fleet), organization]);
 
-  const customers = Array.from({ length: 180 }, (_, index) => {
-    const name = surnames[index % surnames.length] + " " + givenNames[Math.floor(index / surnames.length)];
-    const number = index + 1;
-    return { id: "KH-DEMO-" + String(number).padStart(4, "0"), name,
-      email: emailAlias(name, 10 + (index % 81), domains[index % domains.length]),
-      phone: demoPhone(areaCodes[index % areaCodes.length], 100 + Math.floor(index / areaCodes.length)),
-      address: areas[(index + Math.floor(index / 12)) % areas.length],
-      preference: preferences[(index + Math.floor(index / 6)) % preferences.length],
-    };
-  });
+  const customers = demoCustomerNames.map((name, index) => ({
+    ...demoCustomerIdentity(name, index),
+    phone: demoPhone(areaCodes[index % areaCodes.length], 100 + Math.floor(index / areaCodes.length)),
+    address: areas[(index + Math.floor(index / 12)) % areas.length],
+    preference: preferences[(index + Math.floor(index / 6)) % preferences.length],
+  }));
   await client.query(`
     INSERT INTO public.customers (id, organization_id, display_name, customer_type, contact_email, contact_phone, contact_address,
       segment, risk_level, satisfaction, last_interaction, account_owner, service_preference, note)
@@ -101,6 +121,7 @@ export async function seedDemoActivity(client) {
     JOIN public.organizations org ON org.id = $2
     WHERE NOT EXISTS (SELECT FROM public.customer_phone_numbers number WHERE number.phone = fixture.phone AND number.customer_id <> fixture.id)
     ON CONFLICT (id) DO NOTHING`, [JSON.stringify(customers), organization]);
+  await refreshDemoCustomerNames(client);
   await client.query(`
     UPDATE public.customers customer SET
       contact_phone = CASE WHEN customer.contact_phone = '' THEN '164655501' || right(customer.id, 2) ELSE customer.contact_phone END,

@@ -21,7 +21,7 @@ import {
 import { seedDemoExpansion } from "./seed-demo-expansion.mjs";
 import { seedDemoDriverMonth } from "./seed-demo-driver-month.mjs";
 import { isExtraTripId } from "../app/ve-xe/_lib/extra-service.ts";
-import { seedDemoActivity } from "./seed-demo-activity.mjs";
+import { refreshDemoCustomerNames, seedDemoActivity } from "./seed-demo-activity.mjs";
 
 if (!process.env.DATABASE_URL && existsSync(".env.local")) process.loadEnvFile(".env.local");
 
@@ -74,6 +74,13 @@ async function seedRelationalData() {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+
+    if (process.argv.includes("--demo-customer-names")) {
+      const updated = await refreshDemoCustomerNames(client);
+      await client.query("COMMIT");
+      process.stdout.write(`Updated ${updated} sample customer names.\n`);
+      return;
+    }
 
     if (process.argv.includes("--demo-activity")) {
       const bookings = await seedDemoActivity(client);
