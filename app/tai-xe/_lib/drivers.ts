@@ -55,7 +55,7 @@ export const drivers: readonly Driver[] = [
   { id: "NVTX-0012", name: "Đặng Thanh Sơn", availability: "Chờ xác minh", shift: "Ca đêm", shiftWindow: "19:00–03:00", licenseClass: "Hạng E", licenseExpiry: "02/11/2026", compliance: 82, hoursThisWeek: 19, assignment: "Chờ tái xác minh hồ sơ", vehicle: "Chưa gán xe", homeBase: "Bến xe Miền Đông Mới", documents: [{ label: "Giấy phép lái xe", state: "Sắp hết hạn", note: "Còn 73 ngày" }, { label: "Giấy khám sức khỏe", state: "Hợp lệ", note: "Xác minh 01/08/2026" }, { label: "Chứng nhận an toàn", state: "Cần bổ sung", note: "Thiếu bài kiểm tra cuối" }], schedule: [{ time: "10:00", task: "Hoàn thiện đào tạo", note: "Cần hành động" }, { time: "16:00", task: "Tái xác minh", note: "Đã lên lịch" }] },
 ];
 
-export function filterDrivers(list: readonly Driver[], search: string, availability: string, shift: string) {
+export function filterDrivers<T extends Driver>(list: readonly T[], search: string, availability: string, shift: string) {
   const keyword = search.trim().toLocaleLowerCase("vi");
   return list.filter((driver) => {
     const matchesSearch = keyword.length === 0 || [driver.id, driver.name, driver.assignment, driver.vehicle, driver.homeBase]

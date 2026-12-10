@@ -5,6 +5,7 @@ import { startTransition, useActionState } from "react";
 import { PHONE_PATTERN } from "../../../lib/passenger-contact";
 import { saveDriverAction } from "../actions";
 import { availabilityOptions, shiftOptions } from "../_lib/drivers";
+import { COMPLIANCE_DOCUMENTS, DRIVER_DOCUMENT_STATES } from "../_lib/compliance";
 import type { DriverProfile } from "../_lib/workforce";
 import styles from "../Workforce.module.css";
 
@@ -32,6 +33,14 @@ export default function DriverProfileForm({ driver, today }: { driver?: DriverPr
       <label>Trạng thái<select name="availability" defaultValue={driver?.availability ?? "Chờ xác minh"}>{availabilityOptions.map((value) => <option key={value}>{value}</option>)}</select></label>
       <label>Ca thường trực<select name="shift" defaultValue={driver?.shift ?? "Linh hoạt"}>{shiftOptions.map((value) => <option key={value}>{value}</option>)}</select></label>
       <label>Khung giờ thường trực (không bắt buộc)<input name="shiftWindow" maxLength={40} placeholder="Ví dụ 06:00–14:00" defaultValue={driver?.shiftWindow} /></label>
+    </fieldset>
+    <fieldset disabled={pending}>
+      <legend>Xác minh giấy tờ</legend>
+      {COMPLIANCE_DOCUMENTS.map(({ field, label }) => <label key={field}>{label}
+        <select name={field} defaultValue={driver?.documents.find((document) => document.label === label)?.state ?? "Cần bổ sung"}>
+          {DRIVER_DOCUMENT_STATES.map((state) => <option key={state}>{state}</option>)}
+        </select>
+      </label>)}
     </fieldset>
     {error && <p className={styles.error} role="alert">{error}</p>}
     <div className={styles.actions}><button type="submit" disabled={pending}>{pending ? "Đang lưu…" : "Lưu hồ sơ"}</button>

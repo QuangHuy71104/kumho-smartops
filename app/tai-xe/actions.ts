@@ -6,6 +6,7 @@ import { saveDriverProfile, saveDriverShift, recordDriverAttendance } from "../.
 import { requireManager } from "../../lib/supabase/server";
 import { isApplicationError } from "../../modules/shared/application/errors";
 import { SHIFT_ID } from "./_lib/workforce";
+import { COMPLIANCE_DOCUMENTS } from "./_lib/compliance";
 
 function fields(form: FormData, names: string[]) {
   return Object.fromEntries(names.map((name) => [name, form.get(name) ?? ""]));
@@ -24,10 +25,13 @@ export async function saveDriverAction(id: string, _previous: string | null, for
   let target: string;
   try {
     await requireManager();
-    target = await saveDriverProfile(fields(form, ["name", "phone", "email", "birthDate", "address", "licenseNumber",
-      "licenseClass", "licenseDate", "homeBase", "availability", "shift", "shiftWindow"]), id || undefined);
+    const profile = fields(form, ["name", "phone", "email", "birthDate", "address", "licenseNumber",
+      "licenseClass", "licenseDate", "homeBase", "availability", "shift", "shiftWindow"]);
+    const documents = Object.fromEntries(COMPLIANCE_DOCUMENTS.map(({ field }) => [field, form.get(field) ?? undefined]));
+    target = await saveDriverProfile({ ...profile, ...documents }, id || undefined);
   } catch (error) { return issue(error); }
   revalidatePath("/tai-xe");
+  revalidatePath(`/tai-xe/${target}`);
   redirect(`/tai-xe/${target}`);
 }
 
@@ -41,6 +45,7 @@ export async function saveShiftAction(id: string, _previous: string | null, form
   } catch (error) { return issue(error); }
   revalidatePath("/tai-xe");
   revalidatePath("/tai-xe/ca-lam");
+  revalidatePath("/tai-xe/[id]", "page");
   redirect(`/tai-xe/ca-lam/${target}`);
 }
 
@@ -53,6 +58,7 @@ export async function saveAttendanceAction(id: string, _previous: string | null,
   } catch (error) { return issue(error); }
   revalidatePath("/tai-xe");
   revalidatePath("/tai-xe/ca-lam");
+  revalidatePath("/tai-xe/[id]", "page");
   revalidatePath(`/tai-xe/ca-lam/${id}`);
   return null;
 }

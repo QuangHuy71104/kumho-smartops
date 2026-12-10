@@ -4,19 +4,22 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { operatingDate } from "../../../app/_lib/operating-time.ts";
 import { availabilityOptions, shiftOptions, type Driver } from "../../../app/tai-xe/_lib/drivers.ts";
-import { ATTENDANCE_STATES, DRIVER_ID, SHIFT_ID, localTimestamp, type DriverProfile, type WorkShift } from "../../../app/tai-xe/_lib/workforce.ts";
+import { calculateDriverCompliance, COMPLIANCE_DOCUMENTS, DRIVER_DOCUMENT_STATES } from "../../../app/tai-xe/_lib/compliance.ts";
+import { ATTENDANCE_STATES, DRIVER_ID, SHIFT_ID, localTimestamp, monthWindow, type DriverProfile, type WorkShift } from "../../../app/tai-xe/_lib/workforce.ts";
 import { ApplicationError } from "../../../modules/shared/application/errors.ts";
 import { operationsContactInput } from "../http/operations-input.ts";
 import { customerOrganization } from "./customer-identity.ts";
 import { readDrivers } from "./relational-workspace-state.ts";
 import { getWorkspacePool } from "./workspace-pool.ts";
 
+const documentStateInput = z.enum(DRIVER_DOCUMENT_STATES).optional();
 const driverInput = operationsContactInput.extend({
   birthDate: z.iso.date().refine((date) => date >= "1900-01-01" && date <= operatingDate(), "Ngày sinh phải hợp lệ."),
   address: z.string().trim().min(5).max(300), homeBase: z.string().trim().min(2).max(160),
   licenseNumber: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{5,32}$/u),
   licenseClass: z.string().trim().min(1).max(20), licenseDate: z.iso.date(),
   availability: z.enum(availabilityOptions), shift: z.enum(shiftOptions), shiftWindow: z.string().trim().max(40),
+  licenseDocument: documentStateInput, healthDocument: documentStateInput, safetyDocument: documentStateInput,
 });
 
 const localTime = z.iso.datetime({ local: true, precision: -1 }).refine((value) => !value.endsWith("Z"));
@@ -33,6 +36,24 @@ const attendanceInput = z.strictObject({
 
 export async function listDrivers(): Promise<Driver[]> {
   return await readDrivers(getWorkspacePool()) as Driver[];
+}
+
+export async function listDriversWithCompliance(now = new Date()) {
+  const month = monthWindow(operatingDate(now).slice(0, 7));
+  const [drivers, shifts, { rows: licenses }] = await Promise.all([
+    listDrivers(), listDriverShifts(month.first, month.until),
+    getWorkspacePool().query<{ id: string; hasLicenseDetails: boolean; licenseDate: string }>(
+      `SELECT id, coalesce(btrim(license_number), '') <> '' AND btrim(license_class) <> '' AS "hasLicenseDetails",
+              license_expiry::text AS "licenseDate" FROM public.drivers WHERE organization_id = $1`, [customerOrganization],
+    ),
+  ]);
+  const shiftsByDriver = Map.groupBy(shifts, ({ driverId }) => driverId);
+  const driversById = new Map(drivers.map((driver) => [driver.id, driver]));
+  return licenses.flatMap((license) => {
+    const driver = driversById.get(license.id);
+    if (!driver) return [];
+    return [{ ...driver, score: calculateDriverCompliance({ ...license, documents: driver.documents }, shiftsByDriver.get(driver.id) ?? [], now) }];
+  }).sort((first, second) => first.id.localeCompare(second.id));
 }
 
 export async function getDriverProfile(id: string): Promise<DriverProfile | null> {
@@ -57,21 +78,34 @@ export async function saveDriverProfile(body: unknown, id?: string) {
   const d = data.data;
   const values = [target, customerOrganization, d.name, d.phone, d.email || null, d.birthDate, d.address,
     d.licenseNumber, d.licenseClass, d.licenseDate, d.homeBase, d.availability, d.shift, d.shiftWindow || "Theo điều phối"];
+  const documents = COMPLIANCE_DOCUMENTS.flatMap(({ field, label, order }) =>
+    d[field] ? [{ label, state: d[field], position: order }] : []);
+  const client = await getWorkspacePool().connect();
   try {
-    const pool = getWorkspacePool();
-    const result = id ? await pool.query(`UPDATE public.drivers SET full_name=$3, phone=$4, email=$5, birth_date=$6, address=$7,
+    await client.query("BEGIN");
+    const result = id ? await client.query(`UPDATE public.drivers SET full_name=$3, phone=$4, email=$5, birth_date=$6, address=$7,
       license_number=$8, license_class=$9, license_expiry=$10, home_base=$11, availability=$12, shift=$13, shift_window=$14, updated_at=now()
       WHERE id=$1 AND organization_id=$2`, values)
-      : await pool.query(`INSERT INTO public.drivers (id, organization_id, full_name, phone, email, birth_date, address, license_number,
+      : await client.query(`INSERT INTO public.drivers (id, organization_id, full_name, phone, email, birth_date, address, license_number,
       license_class, license_expiry, home_base, availability, shift, shift_window, compliance_percent, hours_this_week, current_assignment)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,0,0,'Chưa phân công')`, values);
     if (!result.rowCount) throw new ApplicationError("NOT_FOUND", "Không tìm thấy tài xế.");
+    if (documents.length) await client.query(
+      `INSERT INTO public.driver_documents (driver_id, document_name, verification_state, note, sort_order)
+       SELECT $1, item.label, item.state, '', item.position
+       FROM jsonb_to_recordset($2::jsonb) AS item(label varchar, state varchar, position smallint)
+       ON CONFLICT (driver_id, document_name) DO UPDATE SET verification_state = EXCLUDED.verification_state, note = ''
+       WHERE driver_documents.verification_state IS DISTINCT FROM EXCLUDED.verification_state`,
+      [target, JSON.stringify(documents)],
+    );
+    await client.query("COMMIT");
   } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
     if ((error as { constraint?: string }).constraint === "drivers_license_number_idx") {
       throw new ApplicationError("IDEMPOTENCY_CONFLICT", "Số giấy phép lái xe đã thuộc hồ sơ khác.");
     }
     throw error;
-  }
+  } finally { client.release(); }
   return target;
 }
 

@@ -5,6 +5,7 @@ import PortalPageLink from "../../_components/PortalPageLink";
 import tableStyles from "../../_components/PortalRecords.module.css";
 import { availabilityOptions, filterDrivers, shiftOptions } from "../_lib/drivers";
 import type { Driver, DriverAvailability } from "../_lib/drivers";
+import type { DriverCompliance } from "../_lib/compliance";
 import styles from "../page.module.css";
 
 const availabilityClass: Record<DriverAvailability, string> = {
@@ -14,7 +15,7 @@ const availabilityClass: Record<DriverAvailability, string> = {
   "Chờ xác minh": styles.review,
 };
 
-export default function DriversDashboard({ drivers }: { drivers: Driver[] }) {
+export default function DriversDashboard({ drivers }: { drivers: (Driver & { score: DriverCompliance })[] }) {
   const [search, setSearch] = useState("");
   const [availability, setAvailability] = useState("Tất cả");
   const [shift, setShift] = useState("Tất cả");
@@ -61,7 +62,11 @@ export default function DriversDashboard({ drivers }: { drivers: Driver[] }) {
                 <td>{driver.shift}<small>{driver.shiftWindow}</small></td>
                 <td>{driver.assignment}<small>{driver.vehicle}</small></td>
                 <td><span className={`${styles.availability} ${availabilityClass[driver.availability]}`}>{driver.availability}</span></td>
-                <td>{driver.documents.length ? `${driver.compliance}/100` : "Chưa đánh giá"}</td>
+                <td>{driver.score.total === null ? <>
+                  <strong>Chưa đủ dữ liệu</strong><small>Giấy tờ {driver.score.documentPoints}/50</small>
+                </> : <>
+                  <strong>{driver.score.total}/100</strong><small>Đã chấm {driver.score.marked}/{driver.score.marked + driver.score.pending} ca</small>
+                </>}</td>
                 <td><PortalPageLink href={`/tai-xe/${driver.id}`} label={`Xem thêm tài xế ${driver.name}`}>Xem thêm</PortalPageLink></td>
               </tr>)}</tbody>
             </table>

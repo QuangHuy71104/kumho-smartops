@@ -7,6 +7,9 @@ import { phoneLink } from "../../../lib/passenger-contact";
 import PortalRecordPage from "../../_components/PortalRecordPage";
 import PortalPageLink from "../../_components/PortalPageLink";
 import { type DocumentState, type DriverAvailability } from "../_lib/drivers";
+import { calculateDriverCompliance } from "../_lib/compliance";
+import DriverComplianceReport from "../_components/DriverComplianceReport";
+import { operatingDate } from "../../_lib/operating-time";
 import { attendanceLabel, formatShiftTime, monthWindow, workedMinutes } from "../_lib/workforce";
 import styles from "../page.module.css";
 
@@ -30,9 +33,15 @@ export default async function DriverPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const selectedDriver = await getDriverProfile(id);
   if (!selectedDriver) notFound();
-  const month = monthWindow(undefined);
+  const now = new Date();
+  const month = monthWindow(operatingDate(now).slice(0, 7));
   const shifts = await listDriverShifts(month.first, month.until, id);
   const minutes = shifts.reduce((total, shift) => total + workedMinutes(shift), 0);
+  const score = calculateDriverCompliance({
+    hasLicenseDetails: Boolean(selectedDriver.licenseNumber.trim() && selectedDriver.licenseClass.trim()),
+    licenseDate: selectedDriver.licenseDate,
+    documents: selectedDriver.documents,
+  }, shifts, now);
 
   return <PortalRecordPage activePath="/tai-xe" title="Hồ sơ tài xế" actions={<>
     <PortalPageLink href={`/tai-xe/ca-lam?tai-xe=${id}`}>Lịch và chấm công</PortalPageLink>
@@ -57,9 +66,11 @@ export default async function DriverPage({ params }: { params: Promise<{ id: str
             <div><dt>Số giấy phép</dt><dd>{selectedDriver.licenseNumber || "Chưa cập nhật"}</dd></div>
           </dl>
 
+          <DriverComplianceReport score={score} />
+
           <section className={styles.documents} aria-labelledby="documents-title">
             <div><h3 id="documents-title">Giấy tờ & chứng nhận</h3><span>{selectedDriver.documents.length} mục</span></div>
-            {selectedDriver.documents.map((document) => <article key={document.label}><span className={documentClass[document.state]} aria-hidden="true">{document.state === "Hợp lệ" ? "✓" : "!"}</span><div><strong>{document.label}</strong><small>{document.note}</small></div><em>{document.state}</em></article>)}
+            {selectedDriver.documents.map((document) => <article key={document.label}><span className={documentClass[document.state]} aria-hidden="true">{document.state === "Hợp lệ" ? "✓" : "!"}</span><div><strong>{document.label}</strong>{document.note && <small>{document.note}</small>}</div><em>{document.state}</em></article>)}
           </section>
 
           <section className={styles.schedule} aria-labelledby="schedule-title">
