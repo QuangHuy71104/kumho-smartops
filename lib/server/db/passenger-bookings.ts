@@ -251,10 +251,15 @@ export async function recordTicketRefund(client: PoolClient, id: string, manager
 
 export async function recordBookingPayment(client: PoolClient, id: string, cashAmount?: number) {
   const orderId = await lockBookingOrder(client, id);
-  const { rows: [booking] } = await client.query<{ payment_method: string; status: string }>(
-    "SELECT payment_method, status FROM public.ticket_bookings WHERE id = $1 FOR UPDATE",
+  const { rows: [booking] } = await client.query<{ payment_method: string; status: string; hold_expired: boolean }>(
+    `SELECT booking.payment_method, booking.status, coalesce(purchase.hold_expires_at <= clock_timestamp()
+      AND booking.payment_status = 'Chưa thanh toán', false) AS hold_expired
+      FROM public.ticket_bookings booking
+      LEFT JOIN public.passenger_booking_orders purchase ON purchase.id = booking.customer_order_id
+      WHERE booking.id = $1 FOR UPDATE OF booking`,
     [id],
   );
+  if (booking?.hold_expired) throw new ApplicationError("INVALID_TRANSITION", "Vé đã hết thời gian giữ chỗ.");
   if (booking?.status !== "Đã giữ chỗ") throw new ApplicationError("INVALID_TRANSITION", "Vé đã hủy không thể ghi nhận thanh toán.");
   if (orderId && booking.payment_method === "Tiền mặt") {
     const { rows: [summary] } = await client.query<{ due: string | null }>(

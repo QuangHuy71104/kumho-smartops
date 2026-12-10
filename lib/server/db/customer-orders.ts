@@ -30,10 +30,11 @@ export async function readCustomerOrders(
             (extract(epoch FROM statement_timestamp()) * 1000)::float8 AS "serverTime",
             coalesce(sum(items.line_total) FILTER (
               WHERE booking.status = 'Đã giữ chỗ' AND booking.payment_status = 'Chưa thanh toán'), 0)::text AS balance,
-            (orders.status = 'Chờ thanh toán' AND coalesce(
-              min(items.service_date + items.departure_time) FILTER (
-                WHERE booking.status = 'Đã giữ chỗ' AND booking.payment_status = 'Chưa thanh toán'
-              ) <= statement_timestamp() AT TIME ZONE $3, true)) AS expired,
+            (orders.hold_expired_at IS NOT NULL OR (orders.status = 'Chờ thanh toán' AND (
+              coalesce(orders.hold_expires_at <= statement_timestamp(), false) OR coalesce(
+                min(items.service_date + items.departure_time) FILTER (
+                  WHERE booking.status = 'Đã giữ chỗ' AND booking.payment_status = 'Chưa thanh toán'
+                ) <= statement_timestamp() AT TIME ZONE $3, true)))) AS expired,
             CASE
               WHEN count(*) FILTER (WHERE booking.payment_status = 'Đã thanh toán') = 0 THEN 'Chưa thanh toán'
               WHEN count(*) FILTER (WHERE booking.status = 'Đã giữ chỗ' AND booking.payment_status <> 'Đã thanh toán') > 0 THEN 'Thanh toán một phần'
@@ -48,6 +49,8 @@ export async function readCustomerOrders(
               'pickupPoint', trips.pickup_point, 'dropoffPoint', trips.dropoff_point,
               'transferAddress', ${transferAddress}, 'transferPoint', ${transferPoint}, 'transferFee', booking.transfer_fee,
               'paymentStatus', booking.payment_status, 'paymentMethod', booking.payment_method,
+              'holdExpiresAt', (extract(epoch FROM orders.hold_expires_at) * 1000)::float8,
+              'holdExpired', orders.hold_expired_at IS NOT NULL,
               'refundStatus', booking.refund_status, 'refundAmount', booking.refund_amount
             ) ORDER BY items.id) FILTER (WHERE items.id IS NOT NULL), '[]') AS items
        FROM public.passenger_booking_orders AS orders

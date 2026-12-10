@@ -35,3 +35,13 @@ test("ticket details survive Google sign-in only through canonical account URLs"
   assert.equal(customerReturn(url.replace("BK-", "BAD-")), "/");
   assert.equal(customerReturn(url + "&next=//external.test"), "/");
 });
+
+test("a timed website hold expires independently of its departure", () => {
+  const holdExpiresAt = departureAt - 3_600_000;
+  const reservation = { ...ticket, holdExpiresAt };
+  assert.equal(ticketStatus(reservation, null, holdExpiresAt - 1), "Chờ thanh toán");
+  assert.equal(ticketStatus(reservation, null, holdExpiresAt), "Hết hạn");
+  assert.equal(ticketStatus({ ...reservation, status: "Đã hủy", holdExpired: true }, null, holdExpiresAt), "Hết hạn");
+  assert.equal(ticketStatus({ ...reservation, status: "Đã hủy" }, null, holdExpiresAt), "Đã hủy");
+  assert.equal(ticketStatus({ ...reservation, paymentStatus: "Đã thanh toán" }, null, holdExpiresAt), "Thành công");
+});

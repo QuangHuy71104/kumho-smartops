@@ -139,6 +139,6 @@ export async function seedDemoActivity(client) {
       AND (customer.id ~ '^KH-DEMO-[0-9]{4}$' OR customer.id ~ '^KH-000[1-8]$')
       AND customer.contact_phone ~ '^1(415|312|617|646)55501[0-9]{2}$'
     ON CONFLICT (phone) DO NOTHING`, [organization]);
-  const { rows: [result] } = await client.query("SELECT public.refresh_demo_web_bookings() AS bookings");
+  const { rows: [result] } = await client.query("SELECT public.refresh_automatic_web_bookings() AS bookings");
   return result.bookings;
 }

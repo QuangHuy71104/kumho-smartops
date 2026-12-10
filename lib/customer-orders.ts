@@ -22,12 +22,14 @@ export function cancellationDeadline(departureAt: number, paymentStatus: string 
 export function ticketStatus(ticket: CustomerTicket, onlineStatus: CustomerOrder["online_status"], now: number): typeof TICKET_STATUSES[number] {
   if (ticket.refundStatus === "refunded") return "Vé đã hoàn tiền";
   if (ticket.refundStatus === "pending") return "Đang hoàn tiền";
+  if (ticket.holdExpired) return "Hết hạn";
   if (ticket.status === "Đã hủy") return "Đã hủy";
   if (ticket.status !== "Đã giữ chỗ") return "Chưa xác định";
   if (ticket.paymentStatus === "Đã thanh toán") return "Thành công";
   if (onlineStatus === "pending" || onlineStatus === "review") return "Giao dịch đang xử lý";
   if (ticket.paymentStatus !== "Chưa thanh toán" || !Number.isFinite(ticket.departureAt)) return "Chưa xác định";
-  return ticket.departureAt <= now ? "Hết hạn" : "Chờ thanh toán";
+  return ticket.departureAt <= now || (ticket.holdExpiresAt != null && ticket.holdExpiresAt <= now)
+    ? "Hết hạn" : "Chờ thanh toán";
 }
 
 export function ticketDetailHref(orderId: string, bookingId?: string | null) {
@@ -47,6 +49,8 @@ export type CustomerTicket = {
   status: string | null;
   paymentStatus: string | null;
   paymentMethod: string | null;
+  holdExpiresAt?: number | null;
+  holdExpired?: boolean;
   pickupPoint: string | null;
   dropoffPoint: string | null;
   transferFee?: number | string | null;

@@ -20,6 +20,13 @@ const ledger = `
   WITH profiles AS (
     SELECT id, auth_user_id FROM public.customers
     WHERE organization_id = $1 AND ($2::text IS NULL OR id = $2)
+  ), web_orders AS (
+    SELECT profile.id AS customer_id, purchase.id AS order_id
+    FROM profiles profile JOIN public.passenger_booking_orders purchase ON purchase.auth_user_id = profile.auth_user_id
+    UNION ALL
+    SELECT profile.id, purchase.id
+    FROM profiles profile JOIN public.ticket_bookings booking ON booking.customer_profile_id = profile.id
+    JOIN public.passenger_booking_orders purchase ON purchase.id = booking.customer_order_id AND purchase.automatic_slot IS NOT NULL
   ), activity AS (
     SELECT profile.id AS customer_id, 'crm:' || orders.id AS key, orders.id, orders.service_date,
            orders.service_name, orders.route_label, orders.order_value, orders.status
@@ -33,13 +40,13 @@ const ledger = `
       FROM profiles profile JOIN public.transport_orders cargo ON cargo.customer_id = profile.id
      WHERE NOT EXISTS (SELECT 1 FROM public.customer_orders orders WHERE orders.id = cargo.id)
     UNION ALL
-    SELECT profile.id, 'ticket:' || purchase.id, purchase.id, (purchase.created_at AT TIME ZONE $3)::date,
+    SELECT web_orders.customer_id, 'ticket:' || purchase.id, purchase.id, (purchase.created_at AT TIME ZONE $3)::date,
            'Vé hành khách', legs.route_label, COALESCE(legs.active_total, purchase.total_amount),
            CASE WHEN purchase.status = 'Đã hủy' THEN 'Đã hủy'
                 WHEN purchase.status = 'Đã xác nhận' AND legs.last_arrival <= statement_timestamp() AT TIME ZONE $3
                   THEN 'Hoàn tất' ELSE 'Đang phục vụ' END
-      FROM profiles profile
-      JOIN public.passenger_booking_orders purchase ON purchase.auth_user_id = profile.auth_user_id
+      FROM web_orders
+      JOIN public.passenger_booking_orders purchase ON purchase.id = web_orders.order_id
       JOIN LATERAL (
         SELECT string_agg(DISTINCT item.route_label, ' · ') AS route_label,
                sum(item.line_total) FILTER (WHERE booking.status = 'Đã giữ chỗ') AS active_total,
@@ -63,15 +70,6 @@ const ledger = `
       FROM profiles profile JOIN public.ticket_bookings booking ON booking.customer_profile_id = profile.id
       JOIN public.ticket_trips trip ON trip.id = booking.trip_id
      WHERE booking.customer_order_id IS NULL AND booking.booking_channel <> 'Website'
-    UNION ALL
-    SELECT profile.id, 'demo:' || booking.id, booking.id, booking.trip_date,
-           'Vé đặt online · Dữ liệu mẫu', route.origin || ' → ' || route.destination, booking.sample_total,
-           CASE WHEN booking.status = 'Đã hủy' THEN 'Đã hủy'
-                WHEN booking.status = 'Đã xác nhận' AND booking.trip_date < (statement_timestamp() AT TIME ZONE $3)::date
-                  THEN 'Hoàn tất' ELSE 'Đang phục vụ' END
-      FROM profiles profile JOIN public.demo_web_bookings booking ON booking.customer_id = profile.id
-      JOIN public.ticket_routes route ON route.id = booking.route_id
-     WHERE profile.auth_user_id IS NULL AND profile.id ~ '^KH-DEMO-[0-9]{4}$'
   )`;
 
 async function readMainTransactions(id?: string): Promise<TransactionRow[]> {

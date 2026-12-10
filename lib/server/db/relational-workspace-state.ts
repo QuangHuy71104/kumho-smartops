@@ -257,6 +257,7 @@ export async function readTicketCatalog(queryable: Queryable = getWorkspacePool(
 export async function readBookings(queryable: Queryable = getWorkspacePool(), onlineOnly = false): Promise<DemoBooking[]> {
   const bookingRows = await rows(queryable, `
     SELECT booking.*, coalesce(purchase.customer_email, booking.customer_email) AS contact_email,
+           purchase.hold_expires_at, purchase.hold_expired_at,
            account.identity_provider, account.email AS account_email,
            customer.id AS crm_id, customer.auth_user_id AS crm_owner,
            coalesce(owner.preferred_name, owner.display_name, customer.display_name) AS crm_name,
@@ -314,6 +315,8 @@ export async function readBookings(queryable: Queryable = getWorkspacePool(), on
       parcelNote: row.parcel_note,
       bookingChannel: row.booking_channel,
       customerOrderId: row.customer_order_id ?? undefined,
+      holdExpiresAt: row.hold_expires_at instanceof Date ? row.hold_expires_at.toISOString() : undefined,
+      holdExpired: row.hold_expired_at != null,
       paymentStatus: row.payment_status,
       paymentMethod: row.payment_method,
       source: onlineOnly ? "vnpay" : "main",

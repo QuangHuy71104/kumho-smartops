@@ -61,6 +61,8 @@ export type DemoBooking = BookingDetails & {
   onlineStatus?: "pending" | "failed" | "paid" | "review";
   paymentProvider?: "VNPay" | "OnePay" | "QR";
   customerOrderId?: string;
+  holdExpiresAt?: string;
+  holdExpired?: boolean;
   refundStatus?: "pending" | "refunded";
   refundAmount?: number;
   refundReference?: string;

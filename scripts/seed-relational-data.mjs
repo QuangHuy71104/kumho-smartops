@@ -85,7 +85,7 @@ async function seedRelationalData() {
     if (process.argv.includes("--demo-activity")) {
       const bookings = await seedDemoActivity(client);
       await client.query("COMMIT");
-      process.stdout.write(`Demo activity seeded. ${bookings} scheduled sample web bookings added.\n`);
+      process.stdout.write(`Demo activity seeded. ${bookings} scheduled web bookings created with seat holds.\n`);
       return;
     }
 

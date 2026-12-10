@@ -10,6 +10,7 @@ import { PARCEL_NOTE_MAX, PARCEL_QUANTITY_MAX, TRANSFER_ADDRESS_MAX, TRANSFER_AD
 import { PHONE_PATTERN, mapPointHref, phoneLink, validPassengerName, validPassengerPhone, validStreetAddress } from "../../../lib/passenger-contact";
 import { isCustomerContactLocked } from "../../../lib/customer-identity";
 import { useDemoAccess } from "../../_components/access/DemoAccessProvider";
+import { OPERATING_TIME_ZONE } from "../../_lib/operating-time";
 import { SEAT_LAYOUTS, seatLayout } from "../_lib/seat-layout";
 import SeatDeckPicker from "./SeatDeckPicker";
 import {
@@ -58,11 +59,17 @@ async function bookingRequest(method = "GET", data?: unknown) {
 function paymentLabel(booking: DemoBooking) {
   if (booking.refundStatus === "pending") return "Đang hoàn tiền";
   if (booking.refundStatus === "refunded") return "Vé đã hoàn tiền";
+  if (booking.holdExpired) return "Hết hạn";
   if (booking.status === "Đã hủy" || booking.paymentStatus === "Đã thanh toán") return booking.paymentStatus;
   if (booking.onlineStatus === "review") return "Đang đối soát";
   if (booking.onlineStatus === "pending") return "Đang xử lý";
   if (booking.onlineStatus === "failed") return "Thanh toán chưa thành công";
   return booking.paymentStatus;
+}
+
+function bookingChannelLabel(booking: DemoBooking) {
+  if (booking.holdExpiresAt) return "Đặt online · Tự động";
+  return booking.bookingChannel === "Website" ? "Đặt online" : booking.bookingChannel;
 }
 
 function paymentMethodLabel(booking: DemoBooking) {
@@ -173,7 +180,7 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
       && (!onlineOnly || booking.bookingChannel === "Website")
       && (!keyword || [
         booking.id, booking.customerName, booking.customerPhone, booking.routeLabel,
-        booking.bookingChannel, booking.customerOrderId ?? "", booking.customerEmail ?? "", paymentMethodLabel(booking),
+        booking.bookingChannel, bookingChannelLabel(booking), booking.customerOrderId ?? "", booking.customerEmail ?? "", paymentMethodLabel(booking),
         booking.customerContact?.name ?? "", booking.customerContact?.phone ?? "", booking.customerContact?.email ?? "",
       ].some((value) => value.toLocaleLowerCase("vi").includes(keyword))));
   }, [bookingSearch, onlineOnly, pendingRefundsOnly, visibleBookings]);
@@ -488,7 +495,7 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
           <table className={recordStyles.table} aria-labelledby="booking-history-title">
             <thead><tr>{["Vé và hành khách", "Hành trình", "Thanh toán", "Thao tác"].map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
             <tbody>{filteredBookings.map((booking) => <tr key={`${booking.source ?? "main"}:${booking.id}`}>
-              <td><strong>{booking.customerName}</strong><small>{booking.id} · {booking.bookingChannel === "Website" ? "Đặt online" : booking.bookingChannel}</small>{booking.status === "Đã hủy" && <small>Đã hủy</small>}<small className={recordStyles.mobileInfo}>{paymentLabel(booking)} · {formatDemoPrice(booking.total)}</small></td>
+              <td><strong>{booking.customerName}</strong><small>{booking.id} · {bookingChannelLabel(booking)}</small>{booking.status === "Đã hủy" && <small>{booking.holdExpired ? "Hết hạn giữ chỗ" : "Đã hủy"}</small>}<small className={recordStyles.mobileInfo}>{paymentLabel(booking)} · {formatDemoPrice(booking.total)}</small></td>
               <td>{booking.routeLabel}<small>{formatTravelDate(booking.date)} · {booking.departure} · {booking.seats.join(", ")}</small></td>
               <td><strong>{formatDemoPrice(booking.total)}</strong><small>{paymentLabel(booking)} · {paymentMethodLabel(booking)}</small></td>
               <td><PortalPageLink href={bookingHref(booking)} label={`Xem thêm vé ${booking.id}`}>Xem thêm</PortalPageLink></td>
@@ -514,10 +521,12 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
               </>}
               {(selectedBooking.customerContact?.email || selectedBooking.customerEmail) ? <div><dt>Email liên hệ</dt><dd>{selectedBooking.customerContact?.email || selectedBooking.customerEmail}</dd></div> : null}
               <div><dt>Ghế</dt><dd>{selectedBooking.seats.join(", ")}</dd></div>
-              <div><dt>Trạng thái đặt chỗ</dt><dd>{selectedBooking.status}</dd></div>
+              <div><dt>Trạng thái đặt chỗ</dt><dd>{selectedBooking.holdExpired ? "Hết hạn giữ chỗ" : selectedBooking.status}</dd></div>
               <div className={styles.bookingDetailWide}><dt>Hành trình</dt><dd>{selectedBooking.routeLabel}</dd></div>
               <div><dt>Khởi hành</dt><dd>{formatTravelDate(selectedBooking.date)} · {selectedBooking.departure}</dd></div>
-              <div><dt>Hình thức đặt</dt><dd>{selectedBooking.bookingChannel === "Website" ? "Đặt online" : selectedBooking.bookingChannel}</dd></div>
+              <div><dt>Hình thức đặt</dt><dd>{bookingChannelLabel(selectedBooking)}</dd></div>
+              {selectedBooking.holdExpiresAt && selectedBooking.status === "Đã giữ chỗ" && selectedBooking.paymentStatus === "Chưa thanh toán" &&
+                <div><dt>Giữ chỗ đến</dt><dd>{new Date(selectedBooking.holdExpiresAt).toLocaleString("vi-VN", { timeZone: OPERATING_TIME_ZONE, dateStyle: "short", timeStyle: "short" })}</dd></div>}
               <div><dt>Thanh toán</dt><dd>{paymentLabel(selectedBooking)}</dd></div>
               <div><dt>Phương thức</dt><dd>{paymentMethodLabel(selectedBooking)}</dd></div>
               <div><dt>Tổng tiền</dt><dd>{formatDemoPrice(selectedBooking.total)}</dd></div>
