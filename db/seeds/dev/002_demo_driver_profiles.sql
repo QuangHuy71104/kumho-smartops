@@ -22,7 +22,7 @@ WITH roster (number, full_name, shift, home_base) AS (
 ), new_drivers AS (
   INSERT INTO public.drivers (id, organization_id, full_name, availability, shift, shift_window, license_class,
     license_expiry, compliance_percent, hours_this_week, current_assignment, home_base)
-  SELECT 'NVTX-' || lpad(number::text, 4, '0'), org.id, full_name, 'Chờ xác minh', shift,
+  SELECT 'NVTX-' || lpad(number::text, 4, '0'), org.id, full_name, 'Sẵn sàng', shift,
     CASE shift WHEN 'Ca sáng' THEN '06:00–14:00' WHEN 'Ca chiều' THEN '14:00–22:00'
       WHEN 'Ca đêm' THEN '22:00–06:00' ELSE 'Theo điều phối' END,
     CASE WHEN shift = 'Linh hoạt' THEN 'Hạng C' ELSE 'Hạng D' END,

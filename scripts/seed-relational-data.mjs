@@ -19,6 +19,7 @@ import {
   ticketTrips,
 } from "../app/ve-xe/_lib/ticket-data.ts";
 import { seedDemoExpansion } from "./seed-demo-expansion.mjs";
+import { seedDemoDriverMonth } from "./seed-demo-driver-month.mjs";
 
 if (!process.env.DATABASE_URL && existsSync(".env.local")) process.loadEnvFile(".env.local");
 
@@ -71,6 +72,15 @@ async function seedRelationalData() {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+
+    const monthOption = process.argv.indexOf("--driver-month");
+    if (monthOption >= 0) {
+      const month = process.argv[monthOption + 1];
+      const result = await seedDemoDriverMonth(client, month);
+      await client.query("COMMIT");
+      process.stdout.write(`Driver roster ${month}: ${result.statuses} statuses updated, ${result.shifts} shifts added.\n`);
+      return;
+    }
 
     if (process.argv.includes("--expand-demo")) {
       await seedDemoExpansion(client);
