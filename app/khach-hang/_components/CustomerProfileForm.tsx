@@ -1,5 +1,6 @@
 "use client";
 
+import { bookingPath } from "../../../lib/booking-demo-path";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -36,7 +37,7 @@ export default function CustomerProfileForm({ customer, id }: { customer?: Custo
     setError("");
     setSaving(true);
     try {
-      const response = await fetch(id ? `/api/manager/customers/${id}` : "/api/manager/customers", {
+      const response = await fetch(bookingPath(id ? `/api/manager/customers/${id}` : "/api/manager/customers"), {
         method: id ? "PATCH" : "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ ...values, tags }),

@@ -1,3 +1,4 @@
+import { bookingPath } from "../../../lib/booking-demo-path";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { isCustomerAuthConfigured } from "../../../lib/supabase/config.ts";
@@ -22,12 +23,12 @@ export default async function AdminLoginPage({ searchParams }: { searchParams: P
 
   return (
     <main className={styles.page}>
-      <a className={styles.back} href="/dat-ve">← Sang website đặt vé</a>
+      <a className={styles.back} href={bookingPath("/dat-ve")}>← Sang website đặt vé</a>
       <section className={styles.adminCard}>
         <div className={styles.adminBrand}><span>KS</span><div><strong>KSOps</strong><small>Transport Control</small></div></div>
         <div className={styles.intro}><h1>Đăng nhập quản lý</h1><p>Dùng tài khoản được nhà xe cấp để quản lý vé và vận hành chuyến xe.</p></div>
         {error ? <p className={styles.alert}>{error}</p> : null}
-        <form className={styles.form} action="/auth/admin/login" method="post">
+        <form className={styles.form} action={bookingPath("/auth/admin/login")} method="post">
           <label>Email quản lý<input type="email" name="email" autoComplete="username" placeholder="Email được nhà xe cấp" required /></label>
           <label>Mật khẩu<input type="password" name="password" autoComplete="current-password" minLength={8} placeholder="Nhập mật khẩu" required /></label>
           <button type="submit" disabled={!configured}>Đăng nhập trang quản lý</button>

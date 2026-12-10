@@ -2,21 +2,17 @@
 
 ## 1. Trạng thái kiến trúc
 
-KSOps hiện là một **modular monolith đang chuyển từ demo sang pilot foundation**:
+KumhoGo và KSOps dùng chung ứng dụng Next.js. KumhoGo phục vụ khách đặt vé, xem vé, chỉnh sửa hồ sơ và gửi hỗ trợ. KSOps phục vụ manager tại `/quan-tri`. Hai khu vực dùng Supabase Auth và các bảng PostgreSQL nghiệp vụ qua server. Các phân hệ bán vé, điều phối, tài xế, khách hàng, bảo dưỡng, hợp đồng và đơn hàng đọc hoặc ghi qua API và dịch vụ server tương ứng.
 
-- Bản Vercel công khai chạy `demo`: UI synthetic, không dùng Auth0/PostgreSQL cho nghiệp vụ.
-- Mã nguồn đã có foundation production-shaped cho Auth0, PostgreSQL và cargo API.
-- Cargo là vertical slice đầu tiên có backend và workspace UI nối API theo runtime mode; deployment công khai vẫn chọn demo.
-- Dispatch đã có schema và database overlap constraint nhưng chưa có application/API production.
-- Booking, contract, maintenance, CRM, finance và reporting vẫn là demo/local.
+Luồng VNPay tại `/dat-ve-online` được chuyển tiếp tới deployment riêng với database Sandbox. Cổng thanh toán trả kết quả qua IPN có xác thực chữ ký. Tác vụ đặt vé tự động ghi đơn, vé và giữ chỗ trong các bảng quan hệ dùng chung, sau đó giải phóng ghế khi hết hạn.
 
-“Production-shaped” chỉ mô tả cấu trúc và invariant đã triển khai; không có nghĩa đã provision hạ tầng, UAT, security review, backup hoặc support production.
+Nền tảng cargo pilot bổ sung Auth0, phân quyền theo tenant và scope, optimistic concurrency và outbox. Các phần về principal nội bộ, cargo và topology pilot bên dưới mô tả đường triển khai này.
 
 ## 2. Hai runtime mode
 
 | Mode | Hành vi |
 |---|---|
-| `demo` | mặc định; proxy bỏ qua Auth0; UI dùng fixture/`localStorage`; readiness báo không có durable persistence; API nghiệp vụ fail closed |
+| `demo` | mặc định, dùng Supabase Auth cho hai vai trò ứng dụng và PostgreSQL cho các chức năng KumhoGo/KSOps trên Vercel |
 | `pilot` | yêu cầu đủ cấu hình; Auth0 middleware bảo vệ request; principal được ánh xạ qua PostgreSQL; cargo API dùng repository bền vững |
 
 Mode được xác định server-side. Thiếu cấu hình ở `pilot` trả `PILOT_NOT_CONFIGURED`; không tự dùng mock repository. Endpoint capabilities hiện cố ý giữ các cờ enterprise ở `false` cho đến khi một môi trường được provision và xác minh; không dùng nó để tự động mở traffic pilot.
@@ -28,6 +24,10 @@ flowchart LR
     Browser["Browser / UI"]
     Edge["Vercel CDN · TLS · headers"]
     Web["Next.js Web + API · sin1"]
+    Supabase["Supabase Auth · Google và email/mật khẩu"]
+    Workspace["KumhoGo và API quản lý KSOps"]
+    Booking["Runtime VNPay Sandbox"]
+    SandboxDB[("PostgreSQL Sandbox")]
     Auth0["Auth0 Universal Login · session mã hóa"]
     Directory["Internal principal directory"]
     Service["Cargo application service"]
@@ -36,15 +36,20 @@ flowchart LR
     External["GPS · payment · ERP · notify · chưa tích hợp"]
 
     Browser --> Edge --> Web
+    Web <--> Supabase
+    Web --> Workspace --> DB
+    Web --> Booking --> SandboxDB
     Web <-->|"verified session"| Auth0
     Web --> Directory --> DB
     Web --> Service --> DB
     DB -.->|"outbox"| Worker -.-> External
 ```
 
-Browser không được gửi organization, role hoặc permission có thẩm quyền. Mutation yêu cầu session hợp lệ, same-origin, body bị giới hạn, idempotency key và expected version khi cập nhật.
+Server quyết định quyền theo phiên xác thực. Route công khai giới hạn dữ liệu theo thao tác, ví dụ tra cứu vé cần mã vé và số điện thoại. Các mutation trong cargo pilot dùng thêm idempotency key và expected version khi cập nhật.
 
 ## 4. Luồng xác thực và phân quyền
+
+Khách đăng nhập Google qua Supabase, hoàn thiện hồ sơ và chỉ được cập nhật hồ sơ, vé thuộc quyền của mình. Manager đăng nhập bằng email/mật khẩu đã được cấp quyền trong Supabase. Các route quản lý xác minh vai trò phía server. Sơ đồ sau mô tả lớp Auth0 của cargo pilot.
 
 ```mermaid
 sequenceDiagram
@@ -122,8 +127,9 @@ Module không được import repository của module khác. Khi mở rộng, gi
 | `platform` | idempotency key và transactional outbox |
 | `audit` | append-only audit event |
 | `reporting` | PII-free operational projection và metric bucket |
+| `public` | hồ sơ Supabase Auth, danh bạ số điện thoại, lịch chuyến, đơn vé, giữ ghế, thanh toán, hỗ trợ và dữ liệu vận hành KSOps |
 
-Quy ước:
+Quy ước cho các schema cargo pilot:
 
 - UUIDv7 do application tạo; public code riêng và không chứa PII.
 - Tenant table có `organization_id`; composite FK chặn cross-tenant reference.

@@ -2,7 +2,7 @@
 
 ## Kết luận hiện tại: NO-GO
 
-KSOps **chưa production-ready và chưa được phép xử lý nghiệp vụ hoặc dữ liệu thật**. Bản Vercel công khai vẫn là `demo`: dùng fixture synthetic và trạng thái trình duyệt. Nhánh pilot của `/don-hang` đã nối API trong mã nhưng chưa có hạ tầng/tài khoản doanh nghiệp được provision.
+KumhoGo và KSOps trên Vercel dùng Supabase Auth và PostgreSQL cho đăng nhập, đặt vé và quản lý vận hành. VNPay chạy trong Sandbox riêng. Kết luận NO-GO áp dụng cho việc đưa hệ thống vào vận hành doanh nghiệp, xử lý dữ liệu thật và thu tiền Live.
 
 Repository đã có một nền tảng production-shaped cho Auth0, PostgreSQL và cargo order, nhưng chưa có hạ tầng doanh nghiệp, kiểm soát vận hành và bằng chứng go-live. “Production-shaped” không đồng nghĩa “đã vận hành production”.
 
@@ -14,10 +14,10 @@ Repository đã có một nền tảng production-shaped cho Auth0, PostgreSQL v
 | PostgreSQL foundation | Đã triển khai | migration có checksum/advisory lock; organization/IAM/fleet/driver/cargo/dispatch/audit/outbox/reporting; RLS |
 | Identity boundary | Đã triển khai trong mã | Auth0 session đã xác minh được ánh xạ tới principal/role/scope nội bộ; chưa có tenant/connection doanh nghiệp |
 | Bằng chứng database | Đã có trong CI/local | integration test với PostgreSQL thật cho RLS, atomic write, replay/conflict và concurrent transition |
-| Dispatch | Chỉ có schema | có GiST exclusion constraint chống chồng lịch; chưa có service/API/UI pilot |
+| Điều phối | Hoạt động trong KSOps | KSOps có lịch chuyến, xe và tài xế. Cargo pilot có GiST exclusion constraint làm nền tảng kiểm tra chồng lịch. |
 | Outbox | Chỉ có transactional writer | chưa có publisher, retry, dead-letter handling hoặc cảnh báo backlog |
-| Booking/contract/maintenance/CRM/finance/reporting | Demo/local | chưa có backend production tương ứng |
-| Public deployment | Demo | không phải pilot; capability enterprise giữ `false`; API nghiệp vụ fail closed |
+| Đặt vé và quản lý | Có dữ liệu PostgreSQL | Đơn vé, ghế, khách hàng, hợp đồng và bảo dưỡng có bảng và dịch vụ phía server. |
+| Vercel công khai | Chế độ `demo` | Supabase Auth, thanh toán tiền mặt tại quầy và VNPay Sandbox. Go-live doanh nghiệp cần nghiệm thu riêng. |
 
 ## Blocker bắt buộc trước pilot
 

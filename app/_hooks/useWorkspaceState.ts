@@ -1,5 +1,6 @@
 "use client";
 
+import { bookingPath } from "../../lib/booking-demo-path";
 import { type SetStateAction, useCallback, useEffect, useState } from "react";
 import type { WorkspaceStateKey } from "../../lib/workspace-state";
 import { useLocalStorageState, type StorageDecoder } from "./useLocalStorageState";
@@ -18,7 +19,7 @@ async function writeWorkspaceState<T>(stateKey: WorkspaceStateKey, data: T) {
   revisions.set(stateKey, (revisions.get(stateKey) ?? 0) + 1);
   const previous = writeQueues.get(stateKey) ?? Promise.resolve();
   const next = previous.catch(() => undefined).then(async () => {
-    const response = await fetch(`/api/v1/workspace-state/${encodeURIComponent(stateKey)}`, {
+    const response = await fetch(bookingPath(`/api/v1/workspace-state/${encodeURIComponent(stateKey)}`), {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ data }),
@@ -52,7 +53,7 @@ export function useWorkspaceState<T>({
       const revision = revisions.get(stateKey);
       await writeQueues.get(stateKey)?.catch(() => undefined);
       if (controller.signal.aborted) return;
-      const response = await fetch(`/api/v1/workspace-state/${encodeURIComponent(stateKey)}`, {
+      const response = await fetch(bookingPath(`/api/v1/workspace-state/${encodeURIComponent(stateKey)}`), {
         headers: { accept: "application/json" },
         cache: "no-store",
         signal: controller.signal,

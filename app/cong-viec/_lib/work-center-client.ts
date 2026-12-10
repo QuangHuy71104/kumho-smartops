@@ -1,3 +1,4 @@
+import { bookingPath } from "../../../lib/booking-demo-path";
 export type WorkItemStatus =
   | "new"
   | "claimed"
@@ -128,7 +129,7 @@ function apiErrorMessage(payload: unknown, fallback: string) {
 }
 
 export async function fetchWorkCenter(signal?: AbortSignal, itemId?: string): Promise<WorkCenterData> {
-  const response = await fetch(itemId ? `/api/v1/work-items?id=${encodeURIComponent(itemId)}` : "/api/v1/work-items", {
+  const response = await fetch(bookingPath(itemId ? `/api/v1/work-items?id=${encodeURIComponent(itemId)}` : "/api/v1/work-items"), {
     cache: "no-store",
     signal,
   });
@@ -157,7 +158,7 @@ export async function performWorkAction(
   note: string,
 ): Promise<void> {
   const trimmedNote = note.trim();
-  const response = await fetch(`/api/v1/work-items/${encodeURIComponent(itemId)}/actions`, {
+  const response = await fetch(bookingPath(`/api/v1/work-items/${encodeURIComponent(itemId)}/actions`), {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -169,7 +170,7 @@ export async function performWorkAction(
 }
 
 export async function createWorkItem(input: CreateWorkItemInput): Promise<WorkItem> {
-  const response = await fetch("/api/v1/work-items", {
+  const response = await fetch(bookingPath("/api/v1/work-items"), {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -186,7 +187,7 @@ export async function createWorkItem(input: CreateWorkItemInput): Promise<WorkIt
 export async function fetchRoleNotifications(
   signal?: AbortSignal,
 ): Promise<RoleNotification[]> {
-  const response = await fetch("/api/v1/role-notifications", {
+  const response = await fetch(bookingPath("/api/v1/role-notifications"), {
     cache: "no-store",
     signal,
   });
@@ -205,7 +206,7 @@ export async function fetchRoleNotifications(
 
 export async function markNotificationsRead(ids: number[]): Promise<void> {
   if (!ids.length) return;
-  const response = await fetch("/api/v1/role-notifications", {
+  const response = await fetch(bookingPath("/api/v1/role-notifications"), {
     method: "PUT",
     headers: {
       "content-type": "application/json",

@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { createServerClient, DEFAULT_COOKIE_OPTIONS } from "@supabase/ssr";
 import { PORTAL_ROUTES } from "./lib/access-control.ts";
-import { BOOKING_DEMO_PATH, bookingBasePath, LEGACY_BOOKING_DEMO_PATH, VNPAY_CALLBACK_PATH } from "./lib/booking-demo-path.ts";
+import { BOOKING_DEMO_PATH, bookingBasePath, bookingPath, LEGACY_BOOKING_DEMO_PATH, VNPAY_CALLBACK_PATH } from "./lib/booking-demo-path.ts";
 import { getAuth0Client } from "./lib/server/auth/auth0-client.ts";
 import { getServerConfig } from "./lib/server/config.ts";
 import { getSupabasePublicConfig } from "./lib/supabase/config.ts";
@@ -11,7 +11,7 @@ async function refreshSupabaseSession(request: NextRequest) {
   const config = getSupabasePublicConfig();
   const pathname = request.nextUrl.pathname;
   const managerPage = pathname !== "/quan-tri/dang-nhap" && PORTAL_ROUTES.some(({ path }) => pathname === path || pathname.startsWith(`${path}/`));
-  const loginRedirect = () => NextResponse.redirect(new URL("/quan-tri/dang-nhap", request.url));
+  const loginRedirect = () => NextResponse.redirect(new URL(bookingPath("/quan-tri/dang-nhap"), request.url));
   if (!config) return managerPage ? loginRedirect() : NextResponse.next();
   let response = NextResponse.next({ request });
   const supabase = createServerClient(config.url, config.publishableKey, {

@@ -1,3 +1,4 @@
+import { bookingPath } from "../../../lib/booking-demo-path";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -58,7 +59,7 @@ export default async function DriverShiftsPage({ searchParams }: { searchParams:
             <Link href={calendarHref(month.following)}>Tháng sau →</Link>
           </nav>
         </div>
-        <form className={styles.filters} action="/tai-xe/ca-lam">
+        <form className={styles.filters} action={bookingPath("/tai-xe/ca-lam")}>
           <label>Tháng<input type="month" name="thang" defaultValue={month.key} required /></label>
           <label>Tài xế<select name="tai-xe" defaultValue={driverId ?? ""}><option value="">Tất cả tài xế</option>
             {drivers.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}

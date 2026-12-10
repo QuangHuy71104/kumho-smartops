@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { bookingPath } from "../../../../lib/booking-demo-path.ts";
 import { createSupabaseRouteClient } from "../../../../lib/supabase/route-client.ts";
 import { profileRole } from "../../../../lib/supabase/server.ts";
 import { requireSameHostMutation } from "../../../../lib/work-center.ts";
@@ -10,24 +11,29 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     return errorProblemResponse(error);
   }
+  const loginError = (reason: string) => {
+    const url = new URL(bookingPath("/quan-tri/dang-nhap"), request.url);
+    url.searchParams.set("error", reason);
+    return NextResponse.redirect(url, 303);
+  };
   const routeClient = createSupabaseRouteClient(request);
   if (!routeClient) {
-    return NextResponse.redirect(new URL("/quan-tri/dang-nhap?error=auth-config", request.url), 303);
+    return loginError("auth-config");
   }
   const formData = await request.formData();
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
   if (!email || password.length < 8) {
-    return NextResponse.redirect(new URL("/quan-tri/dang-nhap?error=credentials", request.url), 303);
+    return loginError("credentials");
   }
 
   const { data, error } = await routeClient.client.auth.signInWithPassword({ email, password });
   if (error || !data.user) {
-    return NextResponse.redirect(new URL("/quan-tri/dang-nhap?error=credentials", request.url), 303);
+    return loginError("credentials");
   }
   if (await profileRole(data.user) !== "manager") {
     await routeClient.client.auth.signOut();
-    return routeClient.applyCookies(NextResponse.redirect(new URL("/quan-tri/dang-nhap?error=forbidden", request.url), 303));
+    return routeClient.applyCookies(loginError("forbidden"));
   }
-  return routeClient.applyCookies(NextResponse.redirect(new URL("/quan-tri", request.url), 303));
+  return routeClient.applyCookies(NextResponse.redirect(new URL(bookingPath("/quan-tri"), request.url), 303));
 }

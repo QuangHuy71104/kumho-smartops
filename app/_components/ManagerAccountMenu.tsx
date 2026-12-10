@@ -1,5 +1,6 @@
 "use client";
 
+import { bookingPath } from "../../lib/booking-demo-path";
 import { useEffect, useRef } from "react";
 import { profileInitials } from "../(public)/_lib/account-profile";
 import styles from "./PortalShell.module.css";
@@ -51,7 +52,7 @@ export default function ManagerAccountMenu({ name }: { name: string }) {
         aria-describedby="manager-signout-description" onClose={() => trigger.current?.focus()}>
         <h2 id="manager-signout-title">Xác nhận đăng xuất</h2>
         <p id="manager-signout-description">Bạn có muốn đăng xuất và quay về website đặt vé KumhoGo không?</p>
-        <form className={styles.operatorDialogActions} action="/auth/admin/signout" method="post">
+        <form className={styles.operatorDialogActions} action={bookingPath("/auth/admin/signout")} method="post">
           <button type="button" onClick={() => dialog.current?.close()}>Ở lại</button>
           <button type="submit">Đăng xuất</button>
         </form>

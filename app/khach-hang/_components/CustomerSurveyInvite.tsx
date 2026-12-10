@@ -1,5 +1,6 @@
 "use client";
 
+import { bookingPath } from "../../../lib/booking-demo-path";
 import { useState } from "react";
 import { SURVEY_DAYS } from "../_lib/customer-insights";
 import styles from "../Customers.module.css";
@@ -14,7 +15,7 @@ export default function CustomerSurveyInvite({ id, transaction }: { id: string; 
     setPending(true);
     setError("");
     try {
-      const response = await fetch(`/api/manager/customers/${id}/feedback`, {
+      const response = await fetch(bookingPath(`/api/manager/customers/${id}/feedback`), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ transaction }),
@@ -24,7 +25,7 @@ export default function CustomerSurveyInvite({ id, transaction }: { id: string; 
         setError(result.detail ?? "Chưa tạo được liên kết khảo sát.");
         return;
       }
-      setUrl(new URL(result.path, window.location.origin).href);
+      setUrl(new URL(bookingPath(result.path), window.location.origin).href);
     } catch {
       setError("Chưa tạo được liên kết. Vui lòng kiểm tra kết nối.");
     } finally {

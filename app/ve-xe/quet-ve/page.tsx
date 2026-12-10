@@ -1,3 +1,4 @@
+import { bookingPath } from "../../../lib/booking-demo-path";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentAppUser } from "../../../lib/supabase/server";
@@ -11,7 +12,7 @@ export default async function BoardingScanPage() {
   if (user?.role !== "manager") redirect("/quan-tri/dang-nhap");
   return <main className={styles.scanPage}>
     {/* Keep camera permission limited to this document on both entry and exit. */}
-    <a className={styles.scanBack} href="/ve-xe">← Quản lý vé xe</a>
+    <a className={styles.scanBack} href={bookingPath("/ve-xe")}>← Quản lý vé xe</a>
     <div><h1>Quét vé lên xe</h1><p>Quét QR của từng ghế, kiểm tra chuyến và xác nhận khách lên xe.</p></div>
     <TicketScanner />
   </main>;

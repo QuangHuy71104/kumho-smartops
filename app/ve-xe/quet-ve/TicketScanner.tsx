@@ -1,5 +1,6 @@
 "use client";
 
+import { bookingPath } from "../../../lib/booking-demo-path";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { IScannerControls } from "@zxing/browser";
 import { BOARDING_LEAD_MINUTES, parseBoardingCode, type BoardingScan } from "../../../lib/boarding-pass";
@@ -52,7 +53,7 @@ export default function TicketScanner() {
     working.current = true;
     setBusy(true);
     try {
-      const response = await fetch("/api/manager/boarding", {
+      const response = await fetch(bookingPath("/api/manager/boarding"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ code: value.trim(), action }),

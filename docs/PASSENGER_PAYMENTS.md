@@ -6,6 +6,8 @@ Khách chọn ghế vào giỏ, nhập số điện thoại và xác nhận đ�
 
 Khách đưa mã đơn và số điện thoại tại quầy nhà xe trước giờ khởi hành của chuyến đầu tiên cần thanh toán. Manager mở **Vé xe**, tìm theo mã đơn, mở chi tiết và kiểm tra số tiền còn phải thu. Sau khi nhận tiền, chọn **Xác nhận đã thu tiền mặt cả đơn**. Trang thanh toán và lịch sử sẽ hiển thị kết quả khi khách tải lại.
 
+Đơn đặt tự động trên website được ghi với phương thức **Tiền mặt** và trạng thái **Chờ thanh toán**. Các đơn này giữ ghế trong cùng kho ghế với các đơn của khách. Tác vụ định kỳ đóng lượt giữ sau 30 phút và mở lại ghế nếu đơn vẫn chờ thanh toán.
+
 ## Kích hoạt OnePay
 
 1. Đăng ký tài khoản merchant OnePay có phương thức QR dành cho ứng dụng ngân hàng và ví điện tử. Các ứng dụng khách có thể dùng phụ thuộc vào cấu hình OnePay của merchant.
@@ -40,7 +42,7 @@ Triển khai backend thử dưới dạng Vercel Preview với `NEXT_PUBLIC_KUMH
 
 1. Đăng ký tại [cổng thử nghiệm VNPay](https://pay.vnpaytest.vn/dev-registration). VNPay gửi mã kết nối qua email đăng ký.
 2. Trong **Settings → Environment Variables** của project Vercel **kumhogo-payment-demo**, thêm `VNPAY_TMN_CODE` và `VNPAY_HASH_SECRET` vào môi trường **Preview**. Đặt Hash Secret ở chế độ Sensitive. `VNPAY_ORIGIN` mặc định là `https://kumho-smartops.vercel.app`.
-3. Áp dụng migration `0018_passenger_vnpay_sandbox.sql` vào cơ sở dữ liệu thử. Triển khai lại bản Preview có `NEXT_PUBLIC_KUMHOGO_MOUNT_DEMO=1` và trỏ alias backend thử đến bản đó.
+3. Chạy toàn bộ migration còn thiếu trên cơ sở dữ liệu Sandbox. Migration `0018_passenger_vnpay_sandbox.sql` bổ sung giao dịch VNPay. Triển khai lại bản Preview có `NEXT_PUBLIC_KUMHOGO_MOUNT_DEMO=1` và trỏ alias backend thử đến bản đó.
 4. Khai báo hai URL sau cho VNPay. IPN xác nhận trạng thái qua máy chủ. Trang Return chuyển khách về đơn thử để xem trạng thái. Khi IPN đến chậm, khách có thể bấm **Kiểm tra giao dịch VNPay** để đối chiếu qua QueryDr.
 
 | URL | Giá trị |

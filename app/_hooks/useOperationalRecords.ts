@@ -1,9 +1,10 @@
 "use client";
 
+import { bookingPath } from "../../lib/booking-demo-path";
 import { useCallback, useEffect, useState } from "react";
 
 export async function operationRequest<T>(path: string, method: "GET" | "POST" | "PATCH" = "GET", data?: unknown, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(path, { method, cache: "no-store", signal,
+  const response = await fetch(bookingPath(path), { method, cache: "no-store", signal,
     ...(data ? { headers: { "content-type": "application/json" }, body: JSON.stringify(data) } : {}) });
   if (response.status === 204) return undefined as T;
   const result = await response.json().catch(() => null);

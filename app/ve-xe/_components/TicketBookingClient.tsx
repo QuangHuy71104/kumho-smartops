@@ -1,5 +1,6 @@
 "use client";
 
+import { bookingPath } from "../../../lib/booking-demo-path";
 import { useRouter } from "next/navigation";
 import PortalPageLink from "../../_components/PortalPageLink";
 import AddressPicker, { type AddressSelection } from "../../_components/AddressPicker";
@@ -45,7 +46,7 @@ type BookingWorkspace = { bookings: DemoBooking[]; routes: TicketRoute[]; trips:
 const EMPTY_WORKSPACE: BookingWorkspace = { bookings: [], routes: [], trips: [] };
 
 async function bookingRequest(method = "GET", data?: unknown) {
-  const response = await fetch("/api/manager/bookings", {
+  const response = await fetch(bookingPath("/api/manager/bookings"), {
     method,
     cache: "no-store",
     ...(data ? { headers: { "content-type": "application/json" }, body: JSON.stringify(data) } : {}),

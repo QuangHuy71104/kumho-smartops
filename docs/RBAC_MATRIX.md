@@ -2,7 +2,9 @@
 
 ## 1. Trạng thái và mục tiêu
 
-Bản demo hiện tại **chưa có authentication hoặc RBAC thật**. Bộ chuyển 8 vai trò chỉ lọc navigation và chặn thao tác synthetic ở phía client; mọi dữ liệu/thao tác vẫn chỉ tồn tại trong trình duyệt. Tài liệu này là mô hình quyền mục tiêu cho pilot/doanh nghiệp; không được hiểu rằng repository đã thực thi authorization production ở API, database hoặc integration boundary.
+KumhoGo và KSOps hiện có hai vai trò ứng dụng. `customer` đăng nhập Google để quản lý hồ sơ và vé của mình. `manager` dùng tài khoản đã cấp qua Supabase Auth cho cổng KSOps. Route quản lý kiểm tra vai trò tại server. Manager có thể cập nhật hồ sơ do quầy tạo và ghi nhận đổi số điện thoại của khách Google, còn các thông tin hồ sơ Google khác do khách quản lý.
+
+Các ma trận nhiều vai trò dưới đây mô tả mô hình phân quyền của cargo pilot và các mở rộng doanh nghiệp.
 
 Mục tiêu authorization:
 

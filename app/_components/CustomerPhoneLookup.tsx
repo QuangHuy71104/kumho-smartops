@@ -35,7 +35,7 @@ export default function CustomerPhoneLookup({ value, onChange, onContact, scope,
     request.current = { phone, controller };
     setBusy(true);
     setStatus("");
-    const path = scope === "manager" ? "/api/manager/customers/phone-lookup" : bookingPath("/api/customer/profile/phone-lookup");
+    const path = bookingPath(scope === "manager" ? "/api/manager/customers/phone-lookup" : "/api/customer/profile/phone-lookup");
     try {
       const response = await fetch(path, {
         method: "POST", headers: { "content-type": "application/json" },

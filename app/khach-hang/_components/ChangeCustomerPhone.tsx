@@ -1,5 +1,6 @@
 "use client";
 
+import { bookingPath } from "../../../lib/booking-demo-path";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { PHONE_PATTERN, validPassengerPhone } from "../../../lib/passenger-contact";
@@ -21,7 +22,7 @@ export default function ChangeCustomerPhone({ id }: { id: string }) {
     setBusy(true);
     setFeedback(undefined);
     try {
-      const response = await fetch(`/api/manager/customers/${id}/phone`, {
+      const response = await fetch(bookingPath(`/api/manager/customers/${id}/phone`), {
         method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone }),
       });
       if (!response.ok) {

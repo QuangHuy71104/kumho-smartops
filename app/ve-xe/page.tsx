@@ -1,3 +1,4 @@
+import { bookingPath } from "../../lib/booking-demo-path";
 import type { Metadata } from "next";
 import PortalPageLink from "../_components/PortalPageLink";
 import PortalShell from "../_components/PortalShell";
@@ -22,7 +23,7 @@ export default async function PassengerTicketsPage({ searchParams }: { searchPar
       subtitle="Chọn tuyến và ngày khởi hành để tìm chuyến bán vé."
       headerActions={<>
         {/* Full navigation applies the camera Permissions-Policy for the scanner. */}
-        <a className={styles.scanLink} href="/ve-xe/quet-ve">Quét vé lên xe</a>
+        <a className={styles.scanLink} href={bookingPath("/ve-xe/quet-ve")}>Quét vé lên xe</a>
         <PortalPageLink href="/ve-xe/danh-sach" primary>Danh sách vé đã đặt</PortalPageLink>
       </>}
     >

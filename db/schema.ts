@@ -24,7 +24,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 /**
- * Runtime mappings for the first cargo application slice.
+ * Drizzle mappings for cargo and the relational operating tables.
  *
  * Handwritten SQL migrations remain authoritative for RLS, GiST exclusion
  * constraints, immutable triggers, and provider provisioning. Keep column and
@@ -609,6 +609,7 @@ export const relationalTicketRoutes = pgTable("ticket_routes", {
   id: varchar("id", { length: 24 }).primaryKey(),
   origin: varchar("origin", { length: 180 }).notNull(),
   destination: varchar("destination", { length: 180 }).notNull(),
+  durationLabel: varchar("duration_label", { length: 40 }).notNull(),
   status: varchar("status", { length: 16 }).notNull().default("active"),
   ...mutableTimestamps(),
 });
@@ -617,12 +618,23 @@ export const relationalTicketTrips = pgTable("ticket_trips", {
   id: varchar("id", { length: 24 }).primaryKey(),
   routeId: varchar("route_id", { length: 24 }).notNull().references(() => relationalTicketRoutes.id),
   serviceDate: date("service_date").notNull(),
+  departureTime: time("departure_time").notNull(),
+  arrivalTime: time("arrival_time").notNull(),
+  vehicleDisplay: varchar("vehicle_display", { length: 100 }).notNull(),
+  serviceClass: varchar("service_class", { length: 40 }).notNull(),
+  pickupPoint: varchar("pickup_point", { length: 180 }).notNull(),
+  dropoffPoint: varchar("dropoff_point", { length: 180 }).notNull(),
   seatCapacity: integer("seat_capacity").notNull(),
   seatLayout: varchar("seat_layout", { length: 16 }).notNull().default("seated"),
   ticketPrice: bigint("ticket_price", { mode: "number" }).notNull(),
   status: varchar("status", { length: 20 }).notNull().default("scheduled"),
+  crewShiftId: varchar("crew_shift_id", { length: 32 }).references(() => driverShifts.id),
+  crewVehicleId: varchar("crew_vehicle_id", { length: 20 }).references(() => relationalVehicles.id),
   ...mutableTimestamps(),
-});
+}, (table) => [
+  unique("ticket_trips_route_id_service_date_departure_time_key").on(table.routeId, table.serviceDate, table.departureTime),
+  check("ticket_trips_crew_pair", sql`(${table.crewShiftId} IS NULL) = (${table.crewVehicleId} IS NULL)`),
+]);
 
 export const appUserProfiles = pgTable("app_user_profiles", {
   authUserId: uuid("auth_user_id").primaryKey(),
@@ -679,15 +691,28 @@ export const customerPhoneNumbers = pgTable("customer_phone_numbers", {
 
 export const passengerBookingOrders = pgTable("passenger_booking_orders", {
   id: varchar("id", { length: 32 }).primaryKey(),
-  authUserId: uuid("auth_user_id").notNull().references(() => appUserProfiles.authUserId),
+  authUserId: uuid("auth_user_id").references(() => appUserProfiles.authUserId),
   customerName: varchar("customer_name", { length: 100 }).notNull(),
   customerPhone: varchar("customer_phone", { length: 32 }).notNull(),
   customerEmail: varchar("customer_email", { length: 320 }).notNull(),
   status: varchar("status", { length: 24 }).notNull().default("Chờ thanh toán"),
   paymentMethod: varchar("payment_method", { length: 24 }).notNull().default("Chưa chọn"),
   totalAmount: bigint("total_amount", { mode: "number" }).notNull(),
+  automaticSlot: varchar("automatic_slot", { length: 16 }),
+  holdExpiresAt: timestamp("hold_expires_at", { withTimezone: true }),
+  holdExpiredAt: timestamp("hold_expired_at", { withTimezone: true }),
   ...mutableTimestamps(),
-});
+}, (table) => [
+  check("passenger_orders_owner_or_scheduler", sql`
+    (${table.authUserId} IS NOT NULL AND ${table.automaticSlot} IS NULL
+      AND ${table.holdExpiresAt} IS NULL AND ${table.holdExpiredAt} IS NULL)
+    OR (${table.authUserId} IS NULL AND ${table.automaticSlot} IS NOT NULL AND ${table.holdExpiresAt} IS NOT NULL
+      AND (${table.holdExpiredAt} IS NULL OR ${table.holdExpiredAt} >= ${table.holdExpiresAt}))
+  `),
+  uniqueIndex("passenger_orders_automatic_slot_idx").on(table.automaticSlot).where(sql`${table.automaticSlot} IS NOT NULL`),
+  index("passenger_orders_expiring_hold_idx").on(table.holdExpiresAt)
+    .where(sql`${table.automaticSlot} IS NOT NULL AND ${table.status} = 'Chờ thanh toán'`),
+]);
 
 export const customerSupportRequests = pgTable("customer_support_requests", {
   id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
@@ -708,7 +733,7 @@ export const customerSupportRequests = pgTable("customer_support_requests", {
 
 export const passengerBookingOrderItems = pgTable("passenger_booking_order_items", {
   id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
-  orderId: varchar("order_id", { length: 32 }).notNull().references(() => passengerBookingOrders.id),
+  orderId: varchar("order_id", { length: 32 }).notNull().references(() => passengerBookingOrders.id, { onDelete: "cascade" }),
   tripId: varchar("trip_id", { length: 24 }).notNull().references(() => relationalTicketTrips.id),
   routeLabel: varchar("route_label", { length: 360 }).notNull(),
   serviceDate: date("service_date").notNull(),
@@ -727,15 +752,25 @@ export const relationalTicketBookings = pgTable("ticket_bookings", {
   departureTime: time("departure_time").notNull(),
   totalAmount: bigint("total_amount", { mode: "number" }).notNull(),
   status: varchar("status", { length: 24 }).notNull(),
-  customerName: varchar("customer_name", { length: 100 }).notNull(),
-  customerPhone: varchar("customer_phone", { length: 32 }).notNull(),
-  bookingChannel: varchar("booking_channel", { length: 24 }).notNull(),
-  paymentStatus: varchar("payment_status", { length: 24 }).notNull(),
-  paymentMethod: varchar("payment_method", { length: 24 }).notNull(),
+  customerName: varchar("customer_name", { length: 100 }).notNull().default("Khách tại quầy"),
+  customerPhone: varchar("customer_phone", { length: 32 }).notNull().default("Chưa cập nhật"),
+  customerEmail: varchar("customer_email", { length: 320 }).notNull().default(""),
+  bookingChannel: varchar("booking_channel", { length: 24 }).notNull().default("Tại quầy"),
+  paymentStatus: varchar("payment_status", { length: 24 }).notNull().default("Chưa thanh toán"),
+  paymentMethod: varchar("payment_method", { length: 24 }).notNull().default("Chưa chọn"),
   customerAuthUserId: uuid("customer_auth_user_id").references(() => appUserProfiles.authUserId),
   customerOrderId: varchar("customer_order_id", { length: 32 }).references(() => passengerBookingOrders.id),
   customerProfileId: varchar("customer_profile_id", { length: 24 }).references(() => relationalCustomers.id, { onDelete: "set null" }),
+  transferAddress: varchar("transfer_address", { length: 300 }),
+  transferFee: integer("transfer_fee").notNull().default(0),
   transferPoint: jsonb("transfer_point").$type<{ lat: number; lng: number }>(),
+  parcelQuantity: integer("parcel_quantity").notNull().default(0),
+  parcelNote: varchar("parcel_note", { length: 500 }).notNull().default(""),
+  refundStatus: text("refund_status"),
+  refundAmount: bigint("refund_amount", { mode: "number" }),
+  refundReference: varchar("refund_reference", { length: 100 }),
+  refundedAt: timestamp("refunded_at", { withTimezone: true }),
+  refundedBy: uuid("refunded_by").references(() => appUserProfiles.authUserId),
   ...mutableTimestamps(),
 });
 

@@ -2,7 +2,7 @@
 
 ## 1. Trạng thái bằng chứng
 
-Repository hiện có automated test cho demo UI/data helpers, server safety boundary, Auth0/internal authorization mapping, cargo domain/application/HTTP contract, SQL migration invariants và cargo transaction trên PostgreSQL thật.
+Repository hiện có kiểm thử tự động cho KumhoGo, KSOps, luồng xác thực, SQL migration, cargo domain/API và transaction cargo trên PostgreSQL. Phạm vi hành khách gồm danh mục chuyến, bố trí và giữ ghế, hồ sơ và liên hệ, VNPay, hủy và hoàn vé, QR lên xe và đặt vé tự động.
 
 Điều này chứng minh vertical slice trong phạm vi test, **không chứng minh hệ thống production-ready**. Chưa có môi trường doanh nghiệp để kiểm thử end-to-end Auth0 + Vercel + Neon, UAT, load, penetration test, alert/on-call hoặc restore drill.
 
@@ -50,8 +50,9 @@ CI không sử dụng production credential/endpoint. Một pipeline xanh chỉ 
 
 | Lớp | Phạm vi đang có | Giới hạn |
 |---|---|---|
-| Demo/domain helpers | order, fleet/driver/maintenance, dispatch simulation, booking/contract/finance decoder, CSV safety | chứng minh fixture/local behavior, không phải backend các miền đó |
-| Access demo | route/role registry, deny path, separation-of-duties minh họa | demo role switch không phải security boundary |
+| Điểm vào KumhoGo/KSOps | tìm chuyến, hồ sơ, vé, ca làm và validate dữ liệu nghiệp vụ | bổ sung kiểm tra trên deployment cho từng luồng có session |
+| Phân quyền ứng dụng | khách Google, manager Supabase, route guard, quyền truy cập hồ sơ/vé | kiểm tra theo tài khoản và môi trường tương ứng |
+| Đơn vé và thanh toán | giữ ghế khi tạo vé, hết hạn, QR, hủy/hoàn, chữ ký IPN và QueryDr VNPay | giao dịch VNPay cần cấu hình Sandbox và kiểm thử đầu cuối |
 | Server config/HTTP | fail-closed mode, TLS DB config, request ID, Problem Details, origin/body/idempotency HMAC | chưa có deployed WAF/rate-limit test |
 | Auth/IAM | Auth0 claim mapping, active internal directory, tenant context, permission-specific scopes, cross-role negative case | cần end-to-end test với tenant/IdP doanh nghiệp |
 | Cargo domain/application | create, list/get scope, transition matrix, exception permission, idempotency replay/conflict, evidence atomicity | adapter in-memory không thay PostgreSQL evidence |

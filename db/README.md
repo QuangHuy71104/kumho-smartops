@@ -1,101 +1,41 @@
-# KSOps database foundation
+# Cơ sở dữ liệu KSOps
 
-This directory contains the first production-oriented PostgreSQL schema slice for KSOps. It targets PostgreSQL 16+ and managed PostgreSQL providers such as Supabase and Neon.
+Các migration SQL trong `migrations/` là nguồn chính cho schema PostgreSQL. `schema.ts` cung cấp ánh xạ Drizzle cho các bảng được sử dụng bởi mã TypeScript và công cụ database.
 
-## Migration order
+## Áp dụng migration
 
-Apply every file in `migrations/` in lexical order with `ON_ERROR_STOP` enabled:
+Dùng `MIGRATION_DATABASE_URL` trong môi trường shell cho `npm run db:migrate:status` và `npm run db:migrate`. Runner sắp xếp migration theo tên, kiểm tra checksum và chạy dưới advisory lock. Tạo migration mới khi thay đổi schema đã triển khai.
 
-1. `0001_extensions_org_iam.sql`
-2. `0002_fleet_workforce.sql`
-3. `0003_cargo_dispatch.sql`
-4. `0004_platform_audit_reporting_rls.sql`
-5. `0005_workspace_state.sql`
-6. `0006_relational_operations.sql`
-7. `0007_role_work_center.sql`
-8. `0008_live_transport_simulation.sql`
-9. `0009_customer_booking_portal.sql`
+| Migration | Phạm vi |
+|---|---|
+| `0001`–`0005` | Tổ chức, IAM, đội xe, nhân sự, hàng hóa, điều phối, audit, outbox, RLS và schema tương thích |
+| `0006`–`0008` | Bảng vận hành, Work Center và cập nhật thời gian vận hành |
+| `0009`–`0013` | Supabase Auth, portal quản lý, tuần lịch, sơ đồ ghế và hồ sơ khách |
+| `0014`–`0020` | Thanh toán, hoàn tiền, QR lên xe, VNPay Sandbox, trung chuyển, gửi đồ và ràng buộc giữ ghế |
+| `0021`–`0024` | CRM, khảo sát, tọa độ địa chỉ, danh bạ số điện thoại, liên hệ nghiệp vụ, ca làm và chấm công |
+| `0025`–`0026` | Gắn xe và ca tài xế với chuyến bổ sung, đặt vé tự động qua sổ đặt vé và kho ghế dùng chung |
 
-The application must create UUIDv7 identifiers. Database columns deliberately have no random UUID default so identity generation remains explicit and testable. All timestamps use UTC-capable `timestamptz`; the UI is responsible for rendering a branch timezone.
+`npm run db:setup:supabase` đọc `MIGRATION_DATABASE_URL` từ shell hoặc `.env.local`, áp dụng migration, rồi chạy relational seed và Work Center seed trên cùng database. Dùng lệnh này cho database phát triển hoặc trình diễn. Sau khi thiết lập, ứng dụng dùng `DATABASE_URL` để kết nối runtime.
 
-Mutable aggregate roots use a `version` column. A write must include the expected version and atomically execute `SET version = version + 1`; zero updated rows maps to HTTP `412 Precondition Failed`. Domain data, its audit event, and its outbox message must commit in one transaction.
+## Dữ liệu trình diễn
 
-RLS expects these transaction-local settings after the server has verified the OIDC session:
-
-```sql
-select set_config('app.organization_id', '<organization uuid>', true);
-select set_config('app.principal_id', '<principal uuid>', true);
-```
-
-Never use session-level settings with a connection pool. Missing or malformed tenant context is denied. Branch/fleet/route scope remains an application authorization decision backed by `iam.principal_role_scope`; organization RLS is the database isolation backstop.
-
-PII lives only in the `iam_private`, `fleet_private`, `workforce_private`, and `cargo_private` schemas. Ciphertext must be produced with envelope encryption and a managed KMS. Lookup hashes are keyed HMAC values, not unsalted hashes. Application roles should not receive direct access to private schemas; expose narrowly authorized application services instead.
-
-## Synthetic development seed
-
-`seeds/dev/001_synthetic_pilot.sql` is optional, deterministic, and contains only fictional records. It has two independent guards and refuses to run unless both custom settings are present:
+- `npm run db:seed:relational` dùng `DATABASE_URL` để nạp dữ liệu vận hành giả lập hoặc chuyển bản ghi tương thích cũ sang các bảng quan hệ. Seed có thể chạy lại và giữ các bản ghi người dùng đã thêm.
+- `npm run db:seed:work-center` tạo hàng đợi ban đầu phục vụ luồng minh họa của Work Center. Tám nhóm tác nghiệp trong hàng đợi là mô hình nghiệp vụ nội bộ. Quyền đăng nhập hiện tại của KumhoGo và KSOps là `customer` và `manager`.
+- Seed cargo pilot tại `seeds/dev/001_synthetic_pilot.sql` dùng database test riêng. Script yêu cầu hai cờ phát triển trước khi ghi dữ liệu.
 
 ```powershell
 $env:PGOPTIONS = "-c ksops.environment=development -c ksops.allow_synthetic_seed=yes"
-psql $env:DATABASE_URL -v ON_ERROR_STOP=1 -f db/seeds/dev/001_synthetic_pilot.sql
+psql $env:MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f db/seeds/dev/001_synthetic_pilot.sql
 ```
 
-Do not enable those settings in production. Production onboarding must use an audited bootstrap command; it must not run the development seed. Never copy production rows into preview or development databases.
+## Lịch chuyến và đặt vé tự động
 
-`npm run db:seed:relational` initializes the normalized `public` operating tables.
-The seed is idempotent, preserves interactive records, migrates compatible legacy
-documents once, and contains only the repository's fictional operating data.
-The application reads and writes orders, dispatch, bookings, contracts, maintenance,
-and invoices through those relational tables; `platform.legacy_workspace_state` is
-retained as an empty compatibility marker after its records are migrated.
+Ứng dụng tạo khung lịch đặt vé cuốn chiếu theo giờ Việt Nam khi đọc danh mục chuyến. Tác vụ `refresh_live_transport_operations()` cập nhật trạng thái vận hành. Trên Supabase có `pg_cron`, migration `0026` lập lịch `refresh_automatic_web_bookings()` mỗi phút để xử lý các lượt đã đến giờ và giải phóng chỗ hết hạn. Tác vụ `ksops-automatic-booking-catalog` làm mới danh mục lúc 06:05 giờ Việt Nam khi có `pg_net` và URL đã được cấu hình bằng `configure_automatic_booking_catalog(...)`.
 
-Migration `0008_live_transport_simulation.sql` keeps a seven-day rolling schedule
-for passenger trips and dispatch work in `Asia/Ho_Chi_Minh`. Its refresh function
-derives trip, dispatch, and fleet states from the current time and Supabase Cron
-runs that function every five minutes when `pg_cron` is available. The relational
-seed also invokes the function, so local and managed databases start in a current
-state even when Cron is unavailable.
+Đơn tự động có `automatic_slot` và thời hạn giữ chỗ. Đơn dùng cùng bảng vé và kho ghế với luồng đặt vé, ở trạng thái chờ trả tiền mặt cho đến khi hết hạn hoặc được xử lý tại quầy. Tác vụ cũ dùng ledger `demo_web_bookings` đã được thay thế bởi migration `0026`.
 
-Migration `0009_customer_booking_portal.sql` adds Supabase Auth profiles, passenger
-booking orders, and order items for the KumhoGo website. New Google identities are
-created as `customer`; create an email/password account in Supabase Auth, then
-run `SELECT public.promote_user_to_manager('manager@example.com');` as the migration owner.
-Apply `0010_manager_portal.sql` before enabling the combined customer/manager site.
-It preserves previously issued accounts, links shared seat inventory with individual
-bookings, and creates the manager support inbox. Configure `NEXT_PUBLIC_SUPABASE_URL`,
-`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `DATABASE_URL`, and enable Google in Supabase Auth
-with the deployed site's `/auth/customer/callback` on the redirect allowlist.
-The optional Cargo pilot continues to require a verified Auth0 session with
-the same email as the Manager account and an active internal permission mapping.
-The application also requires `NEXT_PUBLIC_SUPABASE_URL` and
-`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Configure Google in Supabase Auth and allow
-`/auth/customer/callback` for the deployed site URL before accepting bookings.
+## Xác thực và quyền dữ liệu
 
-## Role Work Center
-
-Migration `0007_role_work_center.sql` adds the shared work queue used by all eight
-operating roles. `public.work_items` stores ownership, priority, due time, linked
-business resources, and optimistic-concurrency versioning. Comments, status events,
-and role notifications are stored in separate append-oriented tables with cascading
-foreign keys. All four tables have forced RLS and no direct `PUBLIC`, `anon`, or
-`authenticated` privileges; access is expected to flow through reviewed server APIs.
-
-After applying migrations and initializing the relational operating data, populate
-the role queues with:
-
-```powershell
-npm run db:seed:work-center
-```
-
-The command reads `DATABASE_URL` from `.env.local` when needed, inserts exactly three
-initial work items for each role, and is safe to run again because work items, events,
-and notifications use conflict guards. `npm run db:setup:supabase` now runs migrations,
-the relational seed, and the Work Center seed in that order.
-
-## Operational notes
-
-- Run migrations with a dedicated migration identity and advisory locking in the deployment pipeline.
-- Provision separate application, migration, reporting, and break-glass database roles through infrastructure code. The migrations do not create provider-specific login roles.
-- Grant the application only the required schema/table privileges after migrations. `audit.audit_event` and `cargo.cargo_order_event` are additionally protected by immutable-row triggers.
-- Assignment overlap is a hard database invariant. Eligibility, maintenance blocks, document validity, capacity, and driver rest policy are checked by the dispatch application service while locking resources in a deterministic order.
-- Cleanup of expired idempotency rows and published outbox rows is a bounded scheduled job with retention approved by the data owner.
+- Cấu hình Supabase Auth và cấp quản lý theo [README](../README.md). Các route server đọc hồ sơ, vé, thông tin liên hệ và đơn hỗ trợ từ các bảng nghiệp vụ `public` đã giới hạn quyền truy cập.
+- Phân hệ cargo pilot bootstrap RLS trong transaction với `app.organization_id` và `app.principal_id`. Giới hạn nghiệp vụ theo chi nhánh, tuyến hoặc đội xe được kiểm tra ở application service. Payload PII của cargo pilot có thiết kế schema private dành cho ciphertext và HMAC.
+- Quản lý quyền runtime pilot theo [hướng dẫn database admin](admin/README.md). Giữ riêng database, tài khoản migration và thông tin kết nối giữa môi trường phát triển, Sandbox và pilot.

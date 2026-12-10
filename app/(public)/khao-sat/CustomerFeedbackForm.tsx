@@ -1,5 +1,6 @@
 "use client";
 
+import { bookingPath } from "../../../lib/booking-demo-path";
 import { useState, type FormEvent } from "react";
 import layout from "../public.module.css";
 import styles from "./Survey.module.css";
@@ -17,7 +18,7 @@ export default function CustomerFeedbackForm({ token }: { token: string }) {
     setPending(true);
     setError("");
     try {
-      const response = await fetch("/api/customer/feedback", {
+      const response = await fetch(bookingPath("/api/customer/feedback"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ token, rating }),

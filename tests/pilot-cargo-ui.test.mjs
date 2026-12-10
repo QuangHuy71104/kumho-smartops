@@ -274,7 +274,7 @@ test("pilot shell is honest and removes demo role gates from the pilot branch", 
   assert.doesNotMatch(shell, /DemoRoleSwitcher|DemoRouteBoundary/);
   assert.match(shell, /\/auth\/login\?returnTo=/);
   assert.match(shell, /<ManagerAccountMenu\b/);
-  assert.match(account, /action="\/auth\/admin\/signout" method="post"/);
+  assert.match(account, /action=\{bookingPath\("\/auth\/admin\/signout"\)\} method="post"/);
   assert.match(shell, /Dữ liệu đơn hàng đã đồng bộ/);
   assert.match(shell, /Dữ liệu hiển thị theo quyền truy cập/);
   assert.match(navigation, /isCargoPilot \? "Đã kết nối" : "Tác nghiệp"/);
