@@ -16,9 +16,9 @@ import { cashFlow, decodePaidInvoiceIds, expenseBreakdown, invoices } from "../a
 import { routePerformance, servicePerformance, snapshots } from "../app/bao-cao/_lib/reports.ts";
 import {
   decodeDemoBookings,
-  ticketRoutes,
   ticketTrips,
 } from "../app/ve-xe/_lib/ticket-data.ts";
+import { seedDemoExpansion } from "./seed-demo-expansion.mjs";
 
 if (!process.env.DATABASE_URL && existsSync(".env.local")) process.loadEnvFile(".env.local");
 
@@ -67,10 +67,17 @@ const pool = new pg.Pool({
   application_name: "ksops-relational-seed",
 });
 
-try {
+async function seedRelationalData() {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+
+    if (process.argv.includes("--expand-demo")) {
+      await seedDemoExpansion(client);
+      await client.query("COMMIT");
+      process.stdout.write("Applied supplemental demo driver profiles and ticket routes.\n");
+      return;
+    }
 
     const currentOrders = await legacyPayload(client, "orders", decodeStoredOrders, demoOrders);
     const currentDispatch = await legacyPayload(client, "dispatch", decodeStoredDispatchTasks, demoDispatchTasks);
@@ -245,15 +252,7 @@ try {
       );
     }
 
-    for (const route of ticketRoutes) {
-      await client.query(
-        `INSERT INTO public.ticket_routes (id, origin, destination, duration_label)
-         VALUES ($1, $2, $3, $4)
-         ON CONFLICT (id) DO UPDATE SET origin = EXCLUDED.origin, destination = EXCLUDED.destination,
-           duration_label = EXCLUDED.duration_label, updated_at = now()`,
-        [route.id, route.origin, route.destination, route.duration],
-      );
-    }
+    await seedDemoExpansion(client, { refreshRoutes: true });
     for (const trip of ticketTrips) {
       await client.query(
         `INSERT INTO public.ticket_trips
@@ -460,6 +459,10 @@ try {
   } finally {
     client.release();
   }
+}
+
+try {
+  await seedRelationalData();
 } finally {
   await pool.end();
 }

@@ -87,11 +87,33 @@ export const BOOKING_STORAGE_KEY = "ksops-transport-demo-bookings-v2";
 export const DEFAULT_ROUTE_ID = "RT-SG-VT";
 export const DEFAULT_TRAVEL_DATE = operatingDate();
 
+const EAST_TERMINAL = "Bến xe Miền Đông Mới";
+const WEST_TERMINAL = "Bến xe Miền Tây";
+const BUON_MA_THUOT = "Bến xe phía Nam Buôn Ma Thuột";
+const CAN_THO = "Bến xe Trung tâm Cần Thơ";
+const DA_LAT = "Bến xe Liên tỉnh Đà Lạt";
+const PHAN_THIET = "Bến xe Bắc Phan Thiết";
+const RACH_GIA = "Bến xe Rạch Giá";
+const HA_TIEN = "Bến xe Hà Tiên";
+const KIEN_LUONG = "Bến xe Kiên Lương";
+
 export const ticketRoutes: TicketRoute[] = [
-  { id: "RT-SG-VT", origin: "Bến xe Miền Đông Mới", destination: "Bến xe Vũng Tàu", duration: "2 giờ 30 phút" },
-  { id: "RT-SG-BMT", origin: "Bến xe Miền Đông Mới", destination: "Bến xe phía Nam Buôn Ma Thuột", duration: "6 giờ 15 phút" },
-  { id: "RT-VT-SG", origin: "Bến xe Vũng Tàu", destination: "Bến xe Miền Đông Mới", duration: "2 giờ 35 phút" },
-  { id: "RT-SG-CT", origin: "Bến xe Miền Đông Mới", destination: "Bến xe Trung tâm Cần Thơ", duration: "3 giờ 45 phút" },
+  { id: "RT-SG-VT", origin: EAST_TERMINAL, destination: "Bến xe Vũng Tàu", duration: "2 giờ 30 phút" },
+  { id: "RT-SG-BMT", origin: EAST_TERMINAL, destination: BUON_MA_THUOT, duration: "6 giờ 15 phút" },
+  { id: "RT-VT-SG", origin: "Bến xe Vũng Tàu", destination: EAST_TERMINAL, duration: "2 giờ 35 phút" },
+  { id: "RT-SG-CT", origin: WEST_TERMINAL, destination: CAN_THO, duration: "3 giờ 45 phút" },
+  { id: "RT-BMT-SG", origin: BUON_MA_THUOT, destination: EAST_TERMINAL, duration: "6 giờ 20 phút" },
+  { id: "RT-CT-SG", origin: CAN_THO, destination: WEST_TERMINAL, duration: "3 giờ 50 phút" },
+  { id: "RT-SG-DL", origin: EAST_TERMINAL, destination: DA_LAT, duration: "6 giờ 45 phút" },
+  { id: "RT-DL-SG", origin: DA_LAT, destination: EAST_TERMINAL, duration: "7 giờ" },
+  { id: "RT-SG-PT", origin: EAST_TERMINAL, destination: PHAN_THIET, duration: "3 giờ 45 phút" },
+  { id: "RT-PT-SG", origin: PHAN_THIET, destination: EAST_TERMINAL, duration: "4 giờ" },
+  { id: "RT-SG-RG", origin: WEST_TERMINAL, destination: RACH_GIA, duration: "5 giờ 45 phút" },
+  { id: "RT-RG-SG", origin: RACH_GIA, destination: WEST_TERMINAL, duration: "6 giờ" },
+  { id: "RT-SG-HT", origin: WEST_TERMINAL, destination: HA_TIEN, duration: "7 giờ 30 phút" },
+  { id: "RT-HT-SG", origin: HA_TIEN, destination: WEST_TERMINAL, duration: "7 giờ 45 phút" },
+  { id: "RT-SG-KL", origin: WEST_TERMINAL, destination: KIEN_LUONG, duration: "7 giờ" },
+  { id: "RT-KL-SG", origin: KIEN_LUONG, destination: WEST_TERMINAL, duration: "7 giờ 15 phút" },
 ];
 
 type TripTemplate = Omit<TicketTrip, "id" | "date" | "reservedSeats"> & { key: string };
@@ -102,6 +124,7 @@ const VEHICLE_OPTIONS = {
   cabin22: { vehicle: "Giường phòng 22 chỗ", seatLayout: "cabin", capacity: 22, serviceClass: "Khoang riêng", price: 420000 },
   cabin24: { vehicle: "Giường phòng 24 chỗ", seatLayout: "cabin", capacity: 24, serviceClass: "Khoang riêng", price: 450000 },
   limousine: { vehicle: "Limousine 18 ghế", seatLayout: "limousine", capacity: 18, serviceClass: "Sơ đồ 2 + 1", price: 175000 },
+  coach: { vehicle: "Xe ghế 28 chỗ", seatLayout: "seated", capacity: 28, serviceClass: "Tiêu chuẩn", price: 145000 },
 } as const;
 
 const DAILY_TRIPS: TripTemplate[] = [
@@ -133,6 +156,52 @@ const WEEKLY_DEPARTURES: Record<string, ReadonlyArray<readonly string[]> | undef
   ],
 };
 
+type VehicleOption = keyof typeof VEHICLE_OPTIONS;
+type ExtraRouteTimetable = {
+  routeId: string;
+  durationMinutes: number;
+  fare: number;
+  vehicles: readonly [VehicleOption, VehicleOption];
+  daily: readonly [string, string];
+  extra: readonly [string, string, string, string, string, string, string];
+  saturday: string;
+};
+
+// Times and fares are part of the local booking timetable. Extra times run Monday through Sunday.
+const EXTRA_ROUTE_TIMETABLES: readonly ExtraRouteTimetable[] = [
+  { routeId: "RT-BMT-SG", durationMinutes: 380, fare: 360000, vehicles: ["bunk", "cabin22"], daily: ["08:15", "21:30"],
+    extra: ["13:00", "14:15", "13:45", "15:00", "17:00", "15:30", "18:00"], saturday: "22:45" },
+  { routeId: "RT-CT-SG", durationMinutes: 230, fare: 210000, vehicles: ["coach", "limousine"], daily: ["07:00", "17:30"],
+    extra: ["10:15", "11:00", "12:30", "13:10", "14:15", "10:45", "15:00"], saturday: "19:00" },
+  { routeId: "RT-SG-DL", durationMinutes: 405, fare: 340000, vehicles: ["sleeper", "cabin24"], daily: ["07:15", "22:15"],
+    extra: ["12:20", "13:15", "14:30", "15:30", "19:45", "13:45", "20:30"], saturday: "23:15" },
+  { routeId: "RT-DL-SG", durationMinutes: 420, fare: 340000, vehicles: ["bunk", "cabin22"], daily: ["08:00", "22:00"],
+    extra: ["13:15", "12:15", "15:15", "16:40", "18:30", "13:50", "16:15"], saturday: "23:00" },
+  { routeId: "RT-SG-PT", durationMinutes: 225, fare: 190000, vehicles: ["coach", "limousine"], daily: ["06:45", "16:00"],
+    extra: ["09:30", "11:20", "10:15", "12:15", "13:30", "10:45", "14:00"], saturday: "18:15" },
+  { routeId: "RT-PT-SG", durationMinutes: 240, fare: 190000, vehicles: ["limousine", "coach"], daily: ["07:30", "17:15"],
+    extra: ["11:15", "10:30", "13:00", "14:00", "15:00", "12:00", "16:00"], saturday: "19:30" },
+  { routeId: "RT-SG-RG", durationMinutes: 345, fare: 285000, vehicles: ["sleeper", "bunk"], daily: ["07:00", "21:00"],
+    extra: ["11:40", "13:00", "12:30", "14:15", "17:15", "15:30", "16:30"], saturday: "22:45" },
+  { routeId: "RT-RG-SG", durationMinutes: 360, fare: 285000, vehicles: ["bunk", "sleeper"], daily: ["08:30", "20:30"],
+    extra: ["12:00", "12:45", "14:30", "13:20", "16:10", "14:00", "17:00"], saturday: "22:00" },
+  { routeId: "RT-SG-HT", durationMinutes: 450, fare: 330000, vehicles: ["sleeper", "cabin22"], daily: ["06:30", "20:45"],
+    extra: ["12:00", "11:30", "12:45", "14:30", "18:15", "13:30", "16:15"], saturday: "22:20" },
+  { routeId: "RT-HT-SG", durationMinutes: 465, fare: 330000, vehicles: ["bunk", "cabin24"], daily: ["07:00", "21:45"],
+    extra: ["12:30", "11:40", "13:45", "15:00", "16:30", "14:15", "17:30"], saturday: "23:15" },
+  { routeId: "RT-SG-KL", durationMinutes: 420, fare: 315000, vehicles: ["bunk", "sleeper"], daily: ["08:00", "21:15"],
+    extra: ["10:45", "12:00", "12:45", "13:30", "17:40", "14:45", "16:20"], saturday: "22:30" },
+  { routeId: "RT-KL-SG", durationMinutes: 435, fare: 315000, vehicles: ["sleeper", "bunk"], daily: ["06:45", "19:45"],
+    extra: ["11:30", "12:30", "10:50", "14:30", "15:50", "13:15", "17:15"], saturday: "21:30" },
+];
+
+const routeById = new Map(ticketRoutes.map((route) => [route.id, route]));
+const extraServices = EXTRA_ROUTE_TIMETABLES.map((service) => {
+  const route = routeById.get(service.routeId);
+  if (!route) throw new Error("Missing ticket route for " + service.routeId);
+  return { service, route, keyPrefix: route.id.slice(3).replaceAll("-", "") };
+});
+
 export const TRAVEL_DATES = Array.from({ length: 7 }, (_, index) => addOperatingDays(DEFAULT_TRAVEL_DATE, index));
 
 function ticketTrip(date: string, { key, ...template }: TripTemplate): TicketTrip {
@@ -147,21 +216,34 @@ function departureVehicle(trip: TripTemplate, departure: string, index: number) 
   return index % 2 === 0 ? VEHICLE_OPTIONS.limousine : trip;
 }
 
+function arrivalTime(departure: string, journeyMinutes: number) {
+  const minutes = (clockToMinutes(departure) + journeyMinutes) % 1440;
+  return [Math.floor(minutes / 60), minutes % 60].map((value) => String(value).padStart(2, "0")).join(":");
+}
+
 function departuresFor(date: string): TicketTrip[] {
   const weekday = (new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7;
   const extraTrips = DAILY_TRIPS.flatMap((trip) => {
     const journeyMinutes = (clockToMinutes(trip.arrival) - clockToMinutes(trip.departure) + 1440) % 1440;
-    return (WEEKLY_DEPARTURES[trip.key]?.[weekday] ?? []).map((departure, index) => {
-      const arrivalMinutes = (clockToMinutes(departure) + journeyMinutes) % 1440;
-      const hour = String(Math.floor(arrivalMinutes / 60)).padStart(2, "0");
-      const minute = String(arrivalMinutes % 60).padStart(2, "0");
+    return (WEEKLY_DEPARTURES[trip.key]?.[weekday] ?? []).map((departure, index) => ticketTrip(date, {
+      ...trip, ...departureVehicle(trip, departure, index), key: `${trip.key.slice(0, 2)}${departure.replace(":", "")}`,
+      departure, arrival: arrivalTime(departure, journeyMinutes),
+    }));
+  });
+  const additionalTrips = extraServices.flatMap(({ route, service, keyPrefix }) => {
+    const departures = [...service.daily, service.extra[weekday]];
+    if (weekday === 5) departures.push(service.saturday);
+    return departures.map((departure, index) => {
+      const vehicle = service.vehicles[index % 2];
+      const premium = vehicle === "limousine" ? 40000 : vehicle.startsWith("cabin") ? 80000 : 0;
       return ticketTrip(date, {
-        ...trip, ...departureVehicle(trip, departure, index), key: `${trip.key.slice(0, 2)}${departure.replace(":", "")}`,
-        departure, arrival: `${hour}:${minute}`,
+        ...VEHICLE_OPTIONS[vehicle], key: keyPrefix + departure.replace(":", ""), routeId: route.id, departure,
+        arrival: arrivalTime(departure, service.durationMinutes), price: service.fare + premium,
+        pickupPoint: route.origin, dropoffPoint: route.destination,
       });
     });
   });
-  return [...DAILY_TRIPS.map((trip) => ticketTrip(date, trip)), ...extraTrips];
+  return [...DAILY_TRIPS.map((trip) => ticketTrip(date, trip)), ...extraTrips, ...additionalTrips];
 }
 
 export function buildTicketTrips(today = operatingDate()): TicketTrip[] {

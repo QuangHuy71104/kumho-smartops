@@ -134,6 +134,21 @@ test("each route has distinct daily timetables and more departures on peak days"
   assert.deepEqual(sundayBmt.find(({ departure }) => departure === "22:30")?.arrival, "04:45");
 });
 
+test("the expanded catalog serves eight round-trip corridors with bookable seats", () => {
+  assert.equal(ticketRoutes.length, 16);
+  const trips = buildTicketTrips("2026-12-10");
+  for (const route of ticketRoutes) {
+    assert.ok(ticketRoutes.some(({ origin, destination }) => origin === route.destination && destination === route.origin));
+    const departures = trips.filter(({ routeId }) => routeId === route.id);
+    assert.ok(new Set(departures.map(({ seatLayout }) => seatLayout)).size >= 2);
+    assert.ok(departures.every((trip) => trip.id.length <= 24 && trip.price > 0 && seatsFor(trip).length === trip.capacity));
+  }
+  const dlNightTrip = trips.find(({ routeId, date, departure }) => routeId === "RT-SG-DL" && date === "2026-12-10" && departure === "22:15");
+  assert.equal(dlNightTrip.arrival, "05:00");
+  assert.equal(dlNightTrip.dropoffPoint, "Bến xe Liên tỉnh Đà Lạt");
+  assert.equal(translator("en")(dlNightTrip.dropoffPoint), "Đà Lạt Intercity Bus Station");
+});
+
 test("vehicle layouts use distinct seat codes on each deck and preserve legacy seats", () => {
   const trips = buildTicketTrips("2026-12-04");
   for (const [layout, config] of Object.entries(SEAT_LAYOUTS)) {
