@@ -5,7 +5,7 @@ import { PAYMENT_METHODS, PAYMENT_STATUSES } from "../../../ve-xe/_lib/ticket-da
 import { bookingTransaction, cancelBooking, insertBooking, lockBookableTrips, priceBooking, recordBookingPayment, recordTicketRefund, updateBookingCustomer } from "../../../../lib/server/db/passenger-bookings.ts";
 import { readBookings, readTicketCatalog } from "../../../../lib/server/db/relational-workspace-state.ts";
 import { readBoundedJson } from "../../../../lib/server/http/json-body.ts";
-import { bookingIdInput, customerEmailInput, customerNameInput, customerPhoneInput, editPassengerBookingInput,
+import { bookingIdInput, customerEmailInput, customerPhoneInput, editPassengerBookingInput,
   parcelNoteInput, parcelQuantityInput, transferLocationFields, validTransferLocation } from "../../../../lib/server/http/passenger-booking-input.ts";
 import { errorProblemResponse } from "../../../../lib/server/http/problem.ts";
 import { primaryVNPayCheckoutEnabled } from "../../../../lib/server/payments/vnpay-google-session.ts";
@@ -13,11 +13,12 @@ import { requestVNPayBookings } from "../../../../lib/server/payments/vnpay-mana
 import { requireManager } from "../../../../lib/supabase/server.ts";
 import { requireSameHostMutation } from "../../../../lib/work-center.ts";
 import { ApplicationError } from "../../../../modules/shared/application/errors.ts";
+import { getOrCreateCounterContact, lockCustomerRegistry, readGoogleCustomerContacts } from "../../../../lib/server/db/customer-identity.ts";
 
 const counterBooking = z.strictObject({
   tripId: z.string().regex(/^TRP-[A-Z0-9-]{5,22}$/),
   seats: z.array(z.string().regex(SEAT_CODE)).min(1).max(10),
-  customerName: customerNameInput,
+  customerName: z.string().trim().min(2).max(100),
   customerPhone: customerPhoneInput,
   customerEmail: customerEmailInput,
   ...transferLocationFields,
@@ -35,7 +36,13 @@ export async function GET() {
       readTicketCatalog(), readBookings(),
       primaryVNPayCheckoutEnabled() ? requestVNPayBookings({ action: "list" }).catch(() => null) : [],
     ]);
-    const bookings = [...mainBookings, ...(onlineBookings ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const owners = [...new Set((onlineBookings ?? []).flatMap(({ googleOwnerId }) => googleOwnerId ? [googleOwnerId] : []))];
+    const currentContacts = await readGoogleCustomerContacts(owners);
+    const linkedBookings = (onlineBookings ?? []).map(({ googleOwnerId, ...booking }) => {
+      const customerContact = googleOwnerId ? currentContacts.get(googleOwnerId) : undefined;
+      return { ...booking, customerContact, customerProfileId: customerContact?.id };
+    });
+    const bookings = [...mainBookings, ...linkedBookings].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     const now = Date.now();
     const trips = catalog.trips.filter((trip) => tripSaleState(trip, now) === "open");
     return Response.json({ ...catalog, trips, bookings, onlineBookingsUnavailable: onlineBookings === null }, { headers: { "cache-control": "no-store" } });
@@ -55,8 +62,12 @@ export async function POST(request: Request) {
     }
     const { tripId, seats, ...details } = result.data;
     const id = await bookingTransaction(async (client) => {
+      await lockCustomerRegistry(client);
+      const customer = await getOrCreateCounterContact(client, details);
       const trips = await lockBookableTrips(client, [tripId]);
-      return insertBooking(client, priceBooking(trips.get(tripId), seats, details.transferAddress, details.transferPoint), details);
+      return insertBooking(client, priceBooking(trips.get(tripId), seats, details.transferAddress, details.transferPoint),
+        { ...details, customerName: customer.name.slice(0, 100), customerPhone: customer.phone, customerEmail: customer.email },
+        undefined, customer.id);
     });
     return Response.json({ id }, { status: 201 });
   } catch (error) {

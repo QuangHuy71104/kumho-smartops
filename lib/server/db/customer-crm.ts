@@ -6,16 +6,19 @@ import { CRM_PROFILE_ID, SURVEY_DAYS, measureCustomer, type CrmFeedback, type Cr
   type CustomerFields, type CustomerListItem, type CustomerProfile } from "../../../app/khach-hang/_lib/customer-insights.ts";
 import { ApplicationError } from "../../../modules/shared/application/errors.ts";
 import { getWorkspacePool } from "./workspace-pool.ts";
+import { customerOrganization, lockCustomerRegistry, newCustomerId, registerCustomerPhone } from "./customer-identity.ts";
+import { primaryVNPayCheckoutEnabled } from "../payments/vnpay-google-session.ts";
+import { requestVNPayBookings } from "../payments/vnpay-manager-bookings.ts";
 
-const organizationId = "KSO-TRANSPORT";
-type CustomerRow = CustomerFields & { id: string; createdDate: string };
+const organizationId = customerOrganization;
+type CustomerRow = Omit<CustomerProfile, "lastActivity" | "transactions" | "insights">;
 type TransactionRow = CrmTransaction & { customerId: string };
 type InvoiceRow = CrmInvoice & { customerId: string };
 type FeedbackRow = CrmFeedback & { customerId: string };
 
 const ledger = `
   WITH profiles AS (
-    SELECT id, contact_email FROM public.customers
+    SELECT id, auth_user_id FROM public.customers
     WHERE organization_id = $1 AND ($2::text IS NULL OR id = $2)
   ), activity AS (
     SELECT profile.id AS customer_id, 'crm:' || orders.id AS key, orders.id, orders.service_date,
@@ -36,9 +39,7 @@ const ledger = `
                 WHEN purchase.status = 'Đã xác nhận' AND legs.last_arrival <= statement_timestamp() AT TIME ZONE $3
                   THEN 'Hoàn tất' ELSE 'Đang phục vụ' END
       FROM profiles profile
-      JOIN public.app_user_profiles account ON profile.contact_email <> '' AND lower(account.email) = lower(profile.contact_email)
-        AND account.role = 'customer' AND account.identity_provider = 'google'
-      JOIN public.passenger_booking_orders purchase ON purchase.auth_user_id = account.auth_user_id
+      JOIN public.passenger_booking_orders purchase ON purchase.auth_user_id = profile.auth_user_id
       JOIN LATERAL (
         SELECT string_agg(DISTINCT item.route_label, ' · ') AS route_label,
                sum(item.line_total) FILTER (WHERE booking.status = 'Đã giữ chỗ') AS active_total,
@@ -51,9 +52,20 @@ const ledger = `
          WHERE item.order_id = purchase.id
       ) legs ON legs.route_label IS NOT NULL
      WHERE NOT EXISTS (SELECT 1 FROM public.customer_orders orders WHERE orders.id = purchase.id)
+    UNION ALL
+    SELECT profile.id, 'counter:' || booking.id, booking.id, booking.service_date,
+           'Vé tại quầy / đại lý', booking.route_label, booking.total_amount,
+           CASE WHEN booking.status = 'Đã hủy' THEN 'Đã hủy'
+                WHEN booking.payment_status = 'Đã thanh toán' AND booking.service_date + trip.arrival_time
+                  + CASE WHEN trip.arrival_time < trip.departure_time THEN interval '1 day' ELSE interval '0' END
+                  <= statement_timestamp() AT TIME ZONE $3 THEN 'Hoàn tất'
+                ELSE 'Đang phục vụ' END
+      FROM profiles profile JOIN public.ticket_bookings booking ON booking.customer_profile_id = profile.id
+      JOIN public.ticket_trips trip ON trip.id = booking.trip_id
+     WHERE booking.customer_order_id IS NULL AND booking.booking_channel <> 'Website'
   )`;
 
-async function readTransactions(id?: string): Promise<TransactionRow[]> {
+async function readMainTransactions(id?: string): Promise<TransactionRow[]> {
   const { rows } = await getWorkspacePool().query<Omit<TransactionRow, "value"> & { value: string }>(
     `${ledger}
      SELECT activity.customer_id AS "customerId", activity.key, activity.id, service_date::text AS date,
@@ -65,16 +77,65 @@ async function readTransactions(id?: string): Promise<TransactionRow[]> {
   return rows.map((row) => ({ ...row, value: Number(row.value) }));
 }
 
+async function readVNPayTransactions(id?: string): Promise<TransactionRow[]> {
+  if (!primaryVNPayCheckoutEnabled()) return [];
+  const pool = getWorkspacePool();
+  const { rows: owners } = await pool.query<{ id: string; auth_user_id: string }>(
+    "SELECT id, auth_user_id FROM public.customers WHERE organization_id = $1 AND ($2::text IS NULL OR id = $2) AND auth_user_id IS NOT NULL",
+    [organizationId, id ?? null],
+  );
+  if (!owners.length) return [];
+  const customerByOwner = new Map(owners.map((customer) => [customer.auth_user_id, customer.id]));
+  const bookings = await requestVNPayBookings({ action: "list" }).catch(() => []);
+  const eligible = bookings.filter(({ customerOrderId, googleOwnerId }) => customerOrderId && googleOwnerId && customerByOwner.has(googleOwnerId));
+  const orders = Map.groupBy(eligible, ({ googleOwnerId, customerOrderId }) => `${googleOwnerId}:${customerOrderId}`);
+  if (!orders.size) return [];
+  const { rows: feedback } = await pool.query<{ customer_id: string; transaction_key: string; rating: number | null }>(`
+    SELECT customer_id, transaction_key, rating FROM public.customer_service_feedback WHERE transaction_key = ANY($1::text[])
+  `, [[...new Set(eligible.map(({ customerOrderId }) => `vnpay:${customerOrderId}`))]]);
+  const ratings = new Map(feedback.map((row) => [`${row.customer_id}:${row.transaction_key}`, row.rating]));
+  const now = Date.now();
+  return [...orders.values()].flatMap((legs) => {
+    const [first] = legs;
+    const customerId = first.googleOwnerId && customerByOwner.get(first.googleOwnerId);
+    const orderId = first.customerOrderId;
+    if (!customerId || !orderId) return [];
+    const active = legs.filter(({ status }) => status !== "Đã hủy");
+    const key = `vnpay:${orderId}`;
+    const completed = active.every(({ paymentStatus, arrivesAt }) => paymentStatus === "Đã thanh toán" && arrivesAt != null && arrivesAt <= now);
+    return [{
+      customerId, key, id: orderId, date: operatingDate(new Date(first.createdAt)), service: "Vé hành khách · VNPay",
+      route: [...new Set(legs.map(({ routeLabel }) => routeLabel))].join(" · "),
+      value: (active.length ? active : legs).reduce((total, { total: amount }) => total + amount, 0),
+      status: !active.length ? "Đã hủy" : completed ? "Hoàn tất" : "Đang phục vụ",
+      rating: ratings.get(`${customerId}:${key}`) ?? null,
+    }];
+  });
+}
+
+async function readTransactions(id?: string) {
+  const [main, online] = await Promise.all([readMainTransactions(id), readVNPayTransactions(id)]);
+  return [...main, ...online].sort((left, right) => right.date.localeCompare(left.date) || right.key.localeCompare(left.key));
+}
+
 async function readProfiles(id?: string): Promise<CustomerProfile[]> {
   const pool = getWorkspacePool();
   const args = [organizationId, id ?? null];
   const [profileRows, orders, invoiceRows, feedbackRows] = await Promise.all([
-    pool.query<CustomerRow>(`SELECT customer.id, display_name AS "displayName", customer_type AS type,
-       contact_email AS email, contact_phone AS phone, contact_address AS address, account_owner AS owner,
-       service_preference AS "servicePreference", note,
+    pool.query<CustomerRow>(`SELECT customer.id,
+       coalesce(account.preferred_name, account.display_name, customer.display_name) AS "displayName", customer.customer_type AS type,
+       coalesce(account.email, customer.contact_email) AS email, customer.contact_phone AS phone,
+       coalesce(account.address, customer.contact_address) AS address, customer.account_owner AS owner,
+       customer.service_preference AS "servicePreference", customer.note,
+       CASE WHEN customer.auth_user_id IS NULL THEN 'staff' ELSE 'google' END AS source,
+       account.birth_date::text AS "birthDate", account.gender, account.occupation,
        (customer.created_at AT TIME ZONE $3)::date::text AS "createdDate",
-       ARRAY(SELECT tag FROM public.customer_tags WHERE customer_id = customer.id ORDER BY tag) AS tags
-      FROM public.customers customer WHERE organization_id = $1 AND ($2::text IS NULL OR customer.id = $2)
+       ARRAY(SELECT tag FROM public.customer_tags WHERE customer_id = customer.id ORDER BY tag) AS tags,
+       coalesce((SELECT json_agg(json_build_object('phone', number.phone, 'addedDate', (number.added_at AT TIME ZONE $3)::date)
+         ORDER BY number.added_at DESC, number.phone) FROM public.customer_phone_numbers number WHERE number.customer_id = customer.id), '[]') AS "phoneHistory"
+      FROM public.customers customer
+      LEFT JOIN public.app_user_profiles account ON account.auth_user_id = customer.auth_user_id
+      WHERE customer.organization_id = $1 AND ($2::text IS NULL OR customer.id = $2)
       ORDER BY customer.created_at DESC, customer.id`, [...args, OPERATING_TIME_ZONE]),
     readTransactions(id),
     pool.query<InvoiceRow>(`SELECT invoice.customer_id AS "customerId", due_date::text AS "dueDate",
@@ -98,9 +159,9 @@ async function readProfiles(id?: string): Promise<CustomerProfile[]> {
 }
 
 export async function listCustomerProfiles(): Promise<CustomerListItem[]> {
-  return (await readProfiles()).map(({ id, displayName, type, email, phone, owner, insights }) => {
+  return (await readProfiles()).map(({ id, displayName, type, email, phone, owner, source, phoneHistory, insights }) => {
     const { segment, risk, satisfaction, completedCount, completedValue, feedbackCount, feedbackTotal } = insights;
-    return { id, displayName, type, email, phone, owner, segment, risk, satisfaction, completedCount, completedValue, feedbackCount, feedbackTotal };
+    return { id, displayName, type, email, phone, owner, source, phoneHistory, segment, risk, satisfaction, completedCount, completedValue, feedbackCount, feedbackTotal };
   });
 }
 
@@ -111,21 +172,29 @@ export async function getCustomerProfile(id: string) {
 
 export async function saveCustomerProfile(fields: CustomerFields, existingId?: string) {
   const client = await getWorkspacePool().connect();
-  const id = existingId ?? `KH-${randomBytes(8).toString("hex").toUpperCase()}`;
+  const id = existingId ?? newCustomerId();
   try {
     await client.query("BEGIN");
+    await lockCustomerRegistry(client);
     const values = [id, organizationId, fields.displayName, fields.type, fields.email, fields.phone,
       fields.address, fields.owner, fields.servicePreference, fields.note];
     if (existingId) {
+      const { rows: [customer] } = await client.query<{ auth_user_id: string | null; contact_phone: string }>(
+        "SELECT auth_user_id, contact_phone FROM public.customers WHERE id = $1 AND organization_id = $2", [id, organizationId]);
+      if (!customer) throw new ApplicationError("NOT_FOUND", "Không tìm thấy hồ sơ khách hàng.");
+      if (customer.auth_user_id) throw new ApplicationError("FORBIDDEN", "Khách quản lý thông tin hồ sơ Google của mình. Dùng chức năng thay đổi số điện thoại khi cần.");
+      if (customer.contact_phone !== fields.phone) throw new ApplicationError("INVALID_TRANSITION", "Dùng chức năng Thay đổi số điện thoại để giữ lịch sử hồ sơ.");
       const result = await client.query(`UPDATE public.customers SET display_name = $3, customer_type = $4,
         contact_email = $5, contact_phone = $6, contact_address = $7, account_owner = $8,
         service_preference = $9, note = $10, updated_at = now() WHERE id = $1 AND organization_id = $2`, values);
       if (!result.rowCount) throw new ApplicationError("NOT_FOUND", "Không tìm thấy hồ sơ khách hàng.");
     } else {
+      if (!fields.phone) throw new ApplicationError("VALIDATION_FAILED", "Nhập số điện thoại trước khi tạo hồ sơ khách hàng.");
       await client.query(`INSERT INTO public.customers
         (id, organization_id, display_name, customer_type, contact_email, contact_phone, contact_address, account_owner,
          service_preference, note, segment, risk_level, satisfaction, last_interaction)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'Mới','Thấp',0,'')`, values);
+      await registerCustomerPhone(client, id, fields.phone);
     }
     await client.query("DELETE FROM public.customer_tags WHERE customer_id = $1 AND tag <> ALL($2::varchar[])", [id, fields.tags]);
     await client.query(`INSERT INTO public.customer_tags (customer_id, tag)
@@ -134,9 +203,6 @@ export async function saveCustomerProfile(fields: CustomerFields, existingId?: s
     return id;
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
-    if ((error as { constraint?: string }).constraint === "customers_organization_contact_email_idx") {
-      throw new ApplicationError("IDEMPOTENCY_CONFLICT", "Email liên hệ này đã gắn với một hồ sơ khác.");
-    }
     throw error;
   } finally {
     client.release();

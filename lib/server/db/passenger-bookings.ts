@@ -13,6 +13,7 @@ import { OPERATING_TIME_ZONE } from "../../../app/_lib/operating-time.ts";
 import { getWorkspacePool } from "./workspace-pool.ts";
 import type { PassengerBookingEdit } from "../http/passenger-booking-input.ts";
 import { ONLINE_GOOGLE_EMAIL_SUFFIX } from "../payments/vnpay-google-session.ts";
+import { getOrCreateCounterContact, lockCustomerRegistry } from "./customer-identity.ts";
 
 type Trip = {
   id: string;
@@ -90,6 +91,7 @@ export async function insertBooking(
   item: ReturnType<typeof priceBooking>,
   details: BookingDetails,
   website?: { userId: string; orderId: string; bookingId: string },
+  customerProfileId?: string | null,
 ) {
   const { trip, seats, unitPrice, lineTotal } = item;
   const id = website?.bookingId ?? `BK-${randomBytes(10).toString("hex").toUpperCase()}`;
@@ -99,12 +101,13 @@ export async function insertBooking(
        (id, trip_id, route_label, service_date, departure_time, total_amount, status,
         customer_name, customer_phone, booking_channel, payment_status, payment_method,
         customer_auth_user_id, customer_order_id, customer_email, transfer_address, transfer_fee,
-        parcel_quantity, parcel_note, transfer_point, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6, 'Đã giữ chỗ', $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, now())`,
+        parcel_quantity, parcel_note, transfer_point, customer_profile_id, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, 'Đã giữ chỗ', $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, now())`,
     [id, trip.id, trip.route_label, trip.service_date, trip.departure_time, lineTotal,
       details.customerName, details.customerPhone, details.bookingChannel, details.paymentStatus,
       details.paymentMethod, website?.userId ?? null, website?.orderId ?? null, details.customerEmail ?? "",
-      item.transferAddress, item.transferFee, parcelQuantity, parcelQuantity > 0 ? details.parcelNote ?? "" : "", item.transferPoint],
+      item.transferAddress, item.transferFee, parcelQuantity, parcelQuantity > 0 ? details.parcelNote ?? "" : "", item.transferPoint,
+      customerProfileId ?? null],
   );
   for (const seat of seats) {
     await client.query(
@@ -120,22 +123,32 @@ export async function insertBooking(
 }
 
 export async function updateBookingCustomer(client: PoolClient, edit: PassengerBookingEdit, onlineOnly = false) {
-  const { rows: [booking] } = await client.query<{ customer_order_id: string | null }>(
-    `SELECT ticket.customer_order_id
+  const changingContact = edit.customerName !== undefined && edit.customerPhone !== undefined;
+  if (changingContact) await lockCustomerRegistry(client);
+  const { rows: [booking] } = await client.query<{ customer_order_id: string | null; identity_locked: boolean }>(
+    `SELECT ticket.customer_order_id, (ticket.customer_profile_id IS NOT NULL
+          OR coalesce(account.identity_provider = 'google' OR right(account.email, length($3)) = $3, false)) AS identity_locked
        FROM public.ticket_bookings ticket
        LEFT JOIN public.app_user_profiles account ON account.auth_user_id = ticket.customer_auth_user_id
       WHERE ticket.id = $1 AND ($2::text IS NULL OR
         (ticket.customer_order_id IS NOT NULL AND right(account.email, length($2)) = $2))`,
-    [edit.id, onlineOnly ? ONLINE_GOOGLE_EMAIL_SUFFIX : null],
+    [edit.id, onlineOnly ? ONLINE_GOOGLE_EMAIL_SUFFIX : null, ONLINE_GOOGLE_EMAIL_SUFFIX],
   );
   if (!booking) throw new ApplicationError("NOT_FOUND", "Không tìm thấy vé.");
+  if (booking.identity_locked && changingContact) {
+    throw new ApplicationError("FORBIDDEN", "Thông tin liên hệ thuộc hồ sơ khách hàng. Hãy mở hồ sơ để kiểm tra quyền chỉnh sửa.");
+  }
+  const newContact = edit.customerName !== undefined && edit.customerPhone !== undefined && !booking.customer_order_id
+    ? await getOrCreateCounterContact(client, { customerName: edit.customerName, customerPhone: edit.customerPhone, customerEmail: edit.customerEmail })
+    : null;
 
   // The order lock comes before the ticket locks, as in payment and cancellation.
   const orderId = booking.customer_order_id;
   if (orderId) {
     await client.query(`UPDATE public.passenger_booking_orders
-      SET customer_name = $2, customer_phone = $3, customer_email = coalesce($4, customer_email), updated_at = now()
-      WHERE id = $1`, [orderId, edit.customerName, edit.customerPhone, edit.customerEmail ?? null]);
+      SET customer_name = coalesce($2, customer_name), customer_phone = coalesce($3, customer_phone),
+          customer_email = coalesce($4, customer_email), updated_at = now()
+      WHERE id = $1`, [orderId, edit.customerName ?? null, edit.customerPhone ?? null, edit.customerEmail ?? null]);
   }
   const { rows: [current] } = await client.query<{ status: string; transfer_address: string | null }>(
     "SELECT status, transfer_address FROM public.ticket_bookings WHERE id = $1 FOR UPDATE", [edit.id],
@@ -146,7 +159,8 @@ export async function updateBookingCustomer(client: PoolClient, edit: PassengerB
   }
   await client.query(
     `UPDATE public.ticket_bookings
-        SET customer_name = $3, customer_phone = $4, customer_email = coalesce($5, customer_email),
+        SET customer_name = coalesce($3, customer_name), customer_phone = coalesce($4, customer_phone),
+            customer_email = coalesce($5, customer_email), customer_profile_id = coalesce($11, customer_profile_id),
             transfer_address = CASE WHEN id = $1 THEN coalesce($6, transfer_address) ELSE transfer_address END,
             transfer_point = CASE WHEN id = $1 AND $6::text IS NOT NULL AND ($10 OR $6 IS DISTINCT FROM transfer_address)
               THEN $9 ELSE transfer_point END,
@@ -155,9 +169,10 @@ export async function updateBookingCustomer(client: PoolClient, edit: PassengerB
               ELSE coalesce($8, parcel_note) END,
             updated_at = now()
       WHERE id = $1 OR customer_order_id = $2`,
-    [edit.id, orderId, edit.customerName, edit.customerPhone, edit.customerEmail ?? null,
+    [edit.id, orderId, newContact?.name.slice(0, 100) ?? edit.customerName ?? null, newContact?.phone ?? edit.customerPhone ?? null,
+      newContact?.email ?? edit.customerEmail ?? null,
       edit.transferAddress ?? null, edit.parcelQuantity ?? null, edit.parcelNote ?? null, edit.transferPoint ?? null,
-      edit.transferPoint !== undefined],
+      edit.transferPoint !== undefined, newContact?.id ?? null],
   );
 }
 

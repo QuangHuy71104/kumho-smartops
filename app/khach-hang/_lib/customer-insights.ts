@@ -1,5 +1,6 @@
 import { addOperatingDays } from "../../_lib/operating-time.ts";
 import type { CustomerOrder, CustomerSegment, CustomerType } from "./customer-data.ts";
+import type { CustomerContactSource } from "../../../lib/customer-identity.ts";
 
 export const CRM_RISKS = ["Cao", "Theo dõi", "Thấp", "Chưa đủ dữ liệu"] as const;
 export type CrmRisk = (typeof CRM_RISKS)[number];
@@ -38,6 +39,8 @@ export type CustomerFields = {
 
 export type CustomerListItem = Pick<CustomerFields, "displayName" | "type" | "email" | "phone" | "owner"> & {
   id: string;
+  phoneHistory: { phone: string; addedDate: string }[];
+  source: CustomerContactSource;
   segment: CustomerSegment;
   risk: CrmRisk;
   satisfaction: number | null;
@@ -49,6 +52,11 @@ export type CustomerListItem = Pick<CustomerFields, "displayName" | "type" | "em
 
 export type CustomerProfile = CustomerFields & {
   id: string;
+  source: CustomerContactSource;
+  phoneHistory: CustomerListItem["phoneHistory"];
+  birthDate: string | null;
+  gender: string | null;
+  occupation: string | null;
   createdDate: string;
   lastActivity: string;
   transactions: CrmTransaction[];

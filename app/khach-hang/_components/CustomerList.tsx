@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { normalizeBookingPhone } from "../../../lib/customer-orders";
+import { validPassengerPhone } from "../../../lib/passenger-contact";
 import { CUSTOMER_SEGMENTS, CUSTOMER_TYPES } from "../_lib/customer-data";
 import { CRM_RISKS, type CustomerListItem } from "../_lib/customer-insights";
 import styles from "../Customers.module.css";
@@ -18,9 +20,12 @@ export default function CustomerList({ customers }: { customers: CustomerListIte
   const [segment, setSegment] = useState("");
   const [risk, setRisk] = useState("");
   const query = searchable(search.trim());
+  const phoneQuery = validPassengerPhone(search) ? normalizeBookingPhone(search) : "";
   const visible = customers.filter((customer) => (!type || customer.type === type)
     && (!segment || customer.segment === segment) && (!risk || customer.risk === risk)
-    && searchable([customer.displayName, customer.id, customer.email, customer.phone, customer.owner].join(" ")).includes(query));
+    && (searchable([customer.displayName, customer.id, customer.email, customer.phone, customer.owner,
+      ...customer.phoneHistory.map(({ phone }) => phone)].join(" ")).includes(query) ||
+      !!phoneQuery && (customer.phone === phoneQuery || customer.phoneHistory.some(({ phone }) => phone === phoneQuery))));
   const replies = customers.reduce((total, item) => total + item.feedbackCount, 0);
   const satisfaction = replies ? customers.reduce((total, item) => total + item.feedbackTotal, 0) / replies : null;
 
@@ -39,7 +44,7 @@ export default function CustomerList({ customers }: { customers: CustomerListIte
           <p aria-live="polite">{visible.length} / {customers.length} hồ sơ</p>
         </header>
         <div className={styles.filters}>
-          <label>Tìm khách hàng<input type="search" placeholder="Tên, mã, email hoặc số điện thoại" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+          <label>Tìm khách hàng<input type="search" placeholder="Số điện thoại hiện tại hoặc số cũ, tên, email" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
           <label>Loại khách hàng<select value={type} onChange={(event) => setType(event.target.value)}><option value="">Tất cả</option>{CUSTOMER_TYPES.map((value) => <option key={value}>{value}</option>)}</select></label>
           <label>Phân khúc<select value={segment} onChange={(event) => setSegment(event.target.value)}><option value="">Tất cả</option>{CUSTOMER_SEGMENTS.map((value) => <option key={value}>{value}</option>)}</select></label>
           <label>Rủi ro<select value={risk} onChange={(event) => setRisk(event.target.value)}><option value="">Tất cả</option>{CRM_RISKS.map((value) => <option key={value}>{value}</option>)}</select></label>
@@ -51,7 +56,7 @@ export default function CustomerList({ customers }: { customers: CustomerListIte
               <tbody>
                 {visible.map((customer) => (
                   <tr key={customer.id}>
-                    <td><strong>{customer.displayName}</strong><small>{customer.id} · {customer.type}</small>
+                    <td><strong>{customer.displayName}</strong><small>{customer.id} · {customer.source === "google" ? "Google" : customer.type}</small>
                       <span className={styles.mobileInfo}><span className={styles.badge}>{customer.segment}</span><span className={styles.badge} data-status={customer.risk}>Rủi ro {customer.risk.toLowerCase()}</span></span>
                     </td>
                     <td>{customer.phone || customer.email || "Chưa cập nhật"}{customer.phone && customer.email && <small>{customer.email}</small>}</td>

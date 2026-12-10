@@ -13,9 +13,11 @@ export async function readCustomerOrders(
     ? filter.orderIds ? "orders.auth_user_id = $1 AND orders.id = ANY($2::text[])"
       : filter.exact ? "orders.auth_user_id = $1 AND orders.id = $2"
       : "orders.auth_user_id = $1 AND ($2::text IS NULL OR strpos(orders.id, $2) > 0)"
-    : `orders.id = $1 AND $2 = regexp_replace(
+    : `orders.id = $1 AND ($2 = regexp_replace(
          regexp_replace(orders.customer_phone, '[^0-9]', '', 'g'),
-         '^(0084|84)([0-9]{9,10})$', '0\\2')`;
+         '^(0084|84)([0-9]{9,10})$', '0\\2')
+      OR EXISTS (SELECT 1 FROM public.customers customer JOIN public.customer_phone_numbers number ON number.customer_id = customer.id
+        WHERE customer.auth_user_id = orders.auth_user_id AND number.phone = $2))`;
   const contact = byAccount && filter.exact
     ? "json_build_object('name', orders.customer_name, 'phone', orders.customer_phone, 'email', orders.customer_email) AS contact,"
     : "";

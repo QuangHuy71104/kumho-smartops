@@ -1,0 +1,18 @@
+.lookup { display: grid; gap: .45rem; align-content: start; }
+.lookup > label { display: grid; gap: .4rem; }
+.lookup > .button {
+  justify-self: start;
+  min-height: 2.5rem;
+  padding: .35rem .7rem;
+  border: 1px solid var(--stroke, #c7d1dc);
+  border-radius: .6rem;
+  background: var(--card, #fff);
+  color: var(--accent-text, #7c213a);
+  font: inherit;
+  font-size: .86rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+.lookup > .button:hover { border-color: currentColor; }
+.lookup > .button:disabled { opacity: .6; cursor: wait; }
+.lookup small { color: var(--subtle, #475569); }

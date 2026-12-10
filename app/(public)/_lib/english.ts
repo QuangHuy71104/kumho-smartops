@@ -1,4 +1,11 @@
 export const english: Record<string, string> = {
+  "Đang tìm hồ sơ…": "Looking up your profile…",
+  "Tra cứu theo số điện thoại": "Find by phone number",
+  "Đã tìm thấy hồ sơ.": "Profile found.",
+  "Số này chưa có trong hồ sơ của bạn. Bạn có thể nhập thông tin người đặt.": "This number is not on your profile. You can enter the booking contact details.",
+  "Chưa tra cứu được hồ sơ. Vui lòng thử lại.": "The profile lookup is unavailable. Please try again.",
+  "Dùng địa chỉ trong hồ sơ": "Use the address from my profile",
+  "Số điện thoại này đã gắn với hồ sơ khác. Vui lòng liên hệ hỗ trợ để đối chiếu.": "This phone number is linked to another profile. Contact support to verify your details.",
   "Bạn cần hỗ trợ về việc gì?": "What can we help you with?",
   "Chọn loại hỗ trợ": "Select a support topic",
   "Đặt vé và lịch trình": "Booking and schedules",

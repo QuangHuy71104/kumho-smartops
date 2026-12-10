@@ -20,6 +20,7 @@ export type AppUser = {
   role: AppUserRole;
   isGuest?: boolean;
   isLinkedGoogle?: boolean;
+  isGoogle?: boolean;
 };
 
 export async function createSupabaseServerClient() {
@@ -72,6 +73,7 @@ export const getCurrentAppUser = cache(async (): Promise<AppUser | null> => {
     role: await profileRole(data.user),
     isGuest: data.user.is_anonymous,
     isLinkedGoogle: onlineGoogle,
+    isGoogle: data.user.app_metadata.provider === "google" || !!data.user.identities?.some(({ provider }) => provider === "google"),
   };
 });
 

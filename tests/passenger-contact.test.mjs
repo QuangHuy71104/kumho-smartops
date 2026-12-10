@@ -5,6 +5,7 @@ import { mapPoint, PHONE_PATTERN, validPassengerName, validPassengerPhone } from
 import { containsSupportContact } from "../lib/support-request.ts";
 import { customerPhoneInput, requiredEmailInput, editPassengerBookingInput } from "../lib/server/http/passenger-booking-input.ts";
 import { customerReturn, profileSetupHref } from "../lib/supabase/customer-return.ts";
+import { isCustomerContactLocked } from "../lib/customer-identity.ts";
 
 test("Bíp makes public contact details and approved page references clickable", () => {
   const text = "Gọi 1900 6065 hay +84 903 580 000, gửi tới lienhe@kumhosamco.com.vn, hoặc mở Tra cứu vé. Mã 190060652026 và 099 123 4567.";
@@ -46,4 +47,13 @@ test("transfer pins require bounded coordinates and a transfer address", () => {
   assert.equal(editPassengerBookingInput.safeParse({ ...input, transferAddress: "12345678" }).success, false);
   assert.equal(editPassengerBookingInput.safeParse({ ...input, transferAddress: "Bến xe Miền Đông", transferPoint: point }).success, true);
   assert.equal(mapPoint(91, 106), null);
+});
+
+test("linked booking contacts use their profile while operational edits can omit personal fields", () => {
+  assert.equal(isCustomerContactLocked({ customerContactSource: "google" }), true);
+  assert.equal(isCustomerContactLocked({ customerProfileId: "KH-TEST", customerContactSource: "staff" }), true);
+  assert.equal(isCustomerContactLocked({ customerContactSource: "staff" }), false);
+  const command = { id: "BK-1", action: "edit-customer", parcelQuantity: 1 };
+  assert.equal(editPassengerBookingInput.safeParse(command).success, true);
+  assert.equal(editPassengerBookingInput.safeParse({ ...command, customerEmail: "" }).success, false);
 });

@@ -5,6 +5,8 @@ import { getCustomerProfile } from "../../../lib/server/db/customer-crm";
 import { getCurrentAppUser } from "../../../lib/supabase/server";
 import PortalShell from "../../_components/PortalShell";
 import CustomerSurveyInvite from "../_components/CustomerSurveyInvite";
+import ChangeCustomerPhone from "../_components/ChangeCustomerPhone";
+import { phoneLink } from "../../../lib/passenger-contact";
 import { formatCustomerValue } from "../_lib/customer-data";
 import { CRM_RULES } from "../_lib/customer-insights";
 import styles from "../Customers.module.css";
@@ -21,15 +23,21 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   if (!customer) notFound();
   const { insights, transactions } = customer;
   const rules = CRM_RULES;
+  const phoneHref = phoneLink(customer.phone);
+  const gender = customer.gender === "male" ? "Nam" : customer.gender === "female" ? "Nữ"
+    : customer.gender === "other" ? "Khác" : customer.gender === "undisclosed" ? "Không muốn cung cấp" : "";
   const fields = [
-    ["Email", customer.email], ["Số điện thoại", customer.phone], ["Địa chỉ", customer.address],
+    ["Email", customer.email ? <a href={`mailto:${encodeURIComponent(customer.email).replace("%40", "@")}`}>{customer.email}</a> : ""],
+    ["Số điện thoại hiện tại", phoneHref ? <a href={phoneHref}>{customer.phone}</a> : customer.phone], ["Địa chỉ", customer.address],
+    ...(customer.source === "google" ? [["Ngày sinh", customer.birthDate ? dateLabel(customer.birthDate) : ""], ["Giới tính", gender], ["Nghề nghiệp", customer.occupation]] : []),
     ["Phụ trách", customer.owner], ["Dịch vụ ưu tiên", customer.servicePreference],
     ["Hoạt động gần nhất", dateLabel(customer.lastActivity)],
   ];
 
   return (
-    <PortalShell activePath="/khach-hang" eyebrow="Hồ sơ khách hàng" title={customer.displayName} subtitle={`${id} · ${customer.type}`}
-      headerActions={<div className={styles.actions}><Link className={styles.secondary} href="/khach-hang">← Danh sách</Link><Link className={styles.primary} href={`/khach-hang/${id}/chinh-sua`}>Chỉnh sửa hồ sơ</Link></div>}>
+    <PortalShell activePath="/khach-hang" eyebrow="Hồ sơ khách hàng" title={customer.displayName} subtitle={`${id} · ${customer.type} · ${customer.source === "google" ? "Tài khoản Google" : "Hồ sơ do nhân viên tạo"}`}
+      headerActions={<div className={styles.actions}><Link className={styles.secondary} href="/khach-hang">← Danh sách</Link>{customer.source === "staff" &&
+        <Link className={styles.primary} href={`/khach-hang/${id}/chinh-sua`}>Chỉnh sửa hồ sơ</Link>}</div>}>
       <div className={styles.module}>
         <section className={styles.metrics} aria-label="Chỉ số khách hàng">
           <article><span>Phân khúc</span><strong>{insights.segment}</strong><small>{insights.completedCount} giao dịch hoàn tất · {formatCustomerValue(insights.completedValue)} trong {rules.segmentDays} ngày</small></article>
@@ -39,7 +47,15 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
 
         <section className={`${styles.panel} ${styles.section}`} aria-labelledby="thong-tin-ho-so">
           <h2 id="thong-tin-ho-so">Thông tin hồ sơ</h2>
-          <dl className={styles.profileGrid}>{fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || "Chưa cập nhật"}</dd></div>)}</dl>
+          {customer.source === "google" && <p className={styles.muted}>Khách cập nhật hồ sơ trên KumhoGo. Nhân viên có thể đổi số điện thoại sau khi xác nhận với khách.</p>}
+          <dl className={styles.profileGrid}>{fields.map(([label, value]) => <div key={String(label)}><dt>{label}</dt><dd>{value || "Chưa cập nhật"}</dd></div>)}</dl>
+          <ChangeCustomerPhone id={id} />
+          {customer.phoneHistory.some(({ phone }) => phone !== customer.phone) && <div className={styles.phoneHistory}>
+            <h3>Số điện thoại đã dùng</h3>
+            <ul>{customer.phoneHistory.filter(({ phone }) => phone !== customer.phone).map(({ phone, addedDate }) => (
+              <li key={phone}>{phone}<small>Đã lưu {dateLabel(addedDate)}</small></li>
+            ))}</ul>
+          </div>}
           {customer.tags.length > 0 && <ul className={styles.tags} aria-label="Thẻ hồ sơ">{customer.tags.map((tag) => <li key={tag} className={styles.badge}>{tag}</li>)}</ul>}
           {customer.note && <div className={styles.note}><h3>Ghi chú nội bộ</h3><p>{customer.note}</p></div>}
         </section>

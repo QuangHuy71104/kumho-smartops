@@ -50,7 +50,7 @@ export async function requestVNPayBookings(command: Command) {
   if (response.status === 204 && command.action === "edit-customer") return [];
   const result = await response.json().catch(() => null) as { bookings?: DemoBooking[]; detail?: string } | null;
   if (response.ok && command.action === "list" && Array.isArray(result?.bookings)) return result.bookings;
-  if (response.status === 404 || response.status === 409 || response.status === 422) {
+  if (response.status === 403 || response.status === 404 || response.status === 409 || response.status === 422) {
     throw new HttpProblem({ status: response.status, code: "VNPAY_BOOKING_EDIT_FAILED", detail: result?.detail ?? "Không thể cập nhật vé VNPay." });
   }
   throw onlineBookingsUnavailable();

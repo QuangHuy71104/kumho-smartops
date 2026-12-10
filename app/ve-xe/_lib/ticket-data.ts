@@ -1,6 +1,7 @@
 import { addOperatingDays, clockToMinutes, operatingDate } from "../../_lib/operating-time.ts";
 import { seatLayout, seatPositions, type SeatLayout } from "./seat-layout.ts";
 import type { MapPoint } from "../../../lib/passenger-contact.ts";
+import type { CustomerContact, CustomerContactSource } from "../../../lib/customer-identity.ts";
 
 export type TicketRoute = {
   id: string;
@@ -50,6 +51,11 @@ export type BookingDetails = {
 
 export type DemoBooking = BookingDetails & {
   source?: "main" | "vnpay";
+  customerProfileId?: string;
+  customerContactSource?: CustomerContactSource;
+  customerContact?: CustomerContact;
+  googleOwnerId?: string;
+  arrivesAt?: number;
   transferFee?: number;
   onlineStatus?: "pending" | "failed" | "paid" | "review";
   paymentProvider?: "VNPay" | "OnePay" | "QR";

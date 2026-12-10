@@ -18,9 +18,9 @@ export default async function SupportRequestPage({ params }: { params: Promise<{
     `SELECT request.subject, request.message, request.topic, request.contact_mode,
             request.order_reference, to_char(request.travel_date, 'DD/MM/YYYY') AS travel_date,
             request.resolved_at,
-            CASE WHEN request.contact_mode <> 'anonymous' THEN coalesce(request.contact_name, profile.preferred_name, profile.display_name) END AS display_name,
-            CASE WHEN request.contact_mode <> 'anonymous' THEN coalesce(request.contact_email, profile.email) END AS email,
-            CASE WHEN request.contact_mode <> 'anonymous' THEN coalesce(request.contact_phone, profile.phone) END AS phone
+            CASE WHEN request.contact_mode <> 'anonymous' THEN coalesce(profile.preferred_name, profile.display_name, request.contact_name) END AS display_name,
+            CASE WHEN request.contact_mode <> 'anonymous' THEN coalesce(profile.email, request.contact_email) END AS email,
+            CASE WHEN request.contact_mode <> 'anonymous' THEN coalesce(profile.phone, request.contact_phone) END AS phone
        FROM public.customer_support_requests AS request
        LEFT JOIN public.app_user_profiles AS profile ON profile.auth_user_id = request.auth_user_id
       WHERE request.id = $1`, [id],

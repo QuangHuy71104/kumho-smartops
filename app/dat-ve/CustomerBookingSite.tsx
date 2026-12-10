@@ -14,6 +14,7 @@ import { PHONE_PATTERN, PROFILE_REQUIRED, validPassengerName, validPassengerPhon
 import { TRANSFER_ADDRESS_MIN, TRANSFER_ADDRESS_MAX, TRANSFER_FEE } from "../../lib/passenger-services";
 import { addOperatingDays } from "../_lib/operating-time";
 import AddressPicker, { type AddressSelection } from "../_components/AddressPicker";
+import CustomerPhoneLookup from "../_components/CustomerPhoneLookup";
 import { BOOKING_CUTOFF_MINUTES, BOOKING_CUTOFF_MS, tripDepartureAt, tripSaleState } from "../_lib/ticket-sale";
 import GoogleMark from "../(public)/_components/GoogleMark";
 import CustomerOrders from "../(public)/_components/CustomerOrders";
@@ -117,6 +118,9 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
   const [selectedTripId, setSelectedTripId] = useState("");
   const [selectedSeats, setSelectedSeats] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [contactName, setContactName] = useState(checkoutProfile?.name ?? user?.displayName ?? "");
+  const [contactPhone, setContactPhone] = useState(checkoutProfile?.phone ?? "");
+  const [contactAddress, setContactAddress] = useState<AddressSelection | null>(null);
   const [checkoutError, setCheckoutError] = useState("");
   const [transfers, setTransfers] = useState(new Map<string, AddressSelection>());
   const [now, setNow] = useState(serverTime);
@@ -346,8 +350,17 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
               </Link>
             </div>
             : canBook && user ? <form onSubmit={checkout}>
-              <label>{t("Họ và tên người đặt")}<input name="customerName" defaultValue={checkoutProfile?.name ?? user.displayName} autoComplete="name" required minLength={2} maxLength={100} /></label>
-              <label>{t("Số điện thoại")}<input type="tel" name="customerPhone" defaultValue={checkoutProfile?.phone} autoComplete="tel" pattern={PHONE_PATTERN} required maxLength={32} /></label>
+              {user.isGoogle && !user.isLinkedGoogle ? <CustomerPhoneLookup scope="customer" t={t} name="customerPhone"
+                value={contactPhone} onChange={setContactPhone} onContact={(contact) => {
+                  setContactAddress(contact?.address ? { address: contact.address, point: contact.addressPoint ?? null } : null);
+                  if (contact) {
+                    setContactName(contact.name);
+                    setContactPhone(contact.phone);
+                  }
+                }} /> : <label>{t("Số điện thoại")}<input type="tel" name="customerPhone" value={contactPhone} onChange={(event) => setContactPhone(event.target.value)}
+                  autoComplete="tel" pattern={PHONE_PATTERN} required maxLength={32} /></label>}
+              <label>{t("Họ và tên người đặt")}<input name="customerName" value={contactName} onChange={(event) => setContactName(event.target.value)} autoComplete="name" required minLength={2} maxLength={100} /></label>
+              {user.email && <label>Email<input type="email" value={user.email} autoComplete="email" readOnly /></label>}
               {cartDetails.map(({ tripId, trip, route: itinerary }) => <fieldset className={styles.cartTransfer} disabled={submitting} key={tripId}>
                 <legend>{t("Trung chuyển")}{itinerary && trip ? ` · ${t(itinerary.origin)} → ${t(itinerary.destination)} · ${trip.departure} ${formatTravelDate(trip.date)}` : ""}</legend>
                 <label>{t("Bạn có cần trung chuyển không?")}<select value={transfers.has(tripId) ? "yes" : "no"}
@@ -357,6 +370,9 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
                 </select></label>
                 {transfers.get(tripId) ? <AddressPicker label={t("Địa chỉ trung chuyển")} t={t} minLength={TRANSFER_ADDRESS_MIN}
                   maxLength={TRANSFER_ADDRESS_MAX} value={transfers.get(tripId)!} onChange={(selection) => updateTransfer(tripId, selection)} /> : null}
+                {transfers.has(tripId) && contactAddress && <button type="button" className={styles.outline} onClick={() => updateTransfer(tripId, contactAddress)}>
+                  {t("Dùng địa chỉ trong hồ sơ")}
+                </button>}
               </fieldset>)}
               <label>{t("Phương thức thanh toán")}<select name="paymentMethod" defaultValue={qrEnabled || demoPayments ? "Ví điện tử" : "Tiền mặt"}>
                 {demoPayments ? <option value="Ví điện tử">{t("Thanh toán trực tuyến")}</option> : null}

@@ -636,6 +636,23 @@ export const appUserProfiles = pgTable("app_user_profiles", {
   ...mutableTimestamps(),
 });
 
+export const relationalCustomers = pgTable("customers", {
+  id: varchar("id", { length: 24 }).primaryKey(),
+  organizationId: varchar("organization_id", { length: 24 }).notNull().references(() => relationalOrganizations.id),
+  authUserId: uuid("auth_user_id").references(() => appUserProfiles.authUserId, { onDelete: "set null" }),
+  displayName: varchar("display_name", { length: 180 }).notNull(),
+  contactEmail: varchar("contact_email", { length: 254 }).notNull().default(""),
+  contactPhone: varchar("contact_phone", { length: 32 }).notNull().default(""),
+  contactAddress: varchar("contact_address", { length: 300 }).notNull().default(""),
+  ...mutableTimestamps(),
+});
+
+export const customerPhoneNumbers = pgTable("customer_phone_numbers", {
+  phone: varchar("phone", { length: 32 }).primaryKey(),
+  customerId: varchar("customer_id", { length: 24 }).notNull().references(() => relationalCustomers.id, { onDelete: "cascade" }),
+  addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const passengerBookingOrders = pgTable("passenger_booking_orders", {
   id: varchar("id", { length: 32 }).primaryKey(),
   authUserId: uuid("auth_user_id").notNull().references(() => appUserProfiles.authUserId),
@@ -693,6 +710,7 @@ export const relationalTicketBookings = pgTable("ticket_bookings", {
   paymentMethod: varchar("payment_method", { length: 24 }).notNull(),
   customerAuthUserId: uuid("customer_auth_user_id").references(() => appUserProfiles.authUserId),
   customerOrderId: varchar("customer_order_id", { length: 32 }).references(() => passengerBookingOrders.id),
+  customerProfileId: varchar("customer_profile_id", { length: 24 }).references(() => relationalCustomers.id, { onDelete: "set null" }),
   transferPoint: jsonb("transfer_point").$type<{ lat: number; lng: number }>(),
   ...mutableTimestamps(),
 });

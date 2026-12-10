@@ -5,6 +5,7 @@ import { avatarPath, type PassengerProfile, type ProfileFields, type ProfileGend
 import { ApplicationError } from "../../../modules/shared/application/errors.ts";
 import type { MapPoint } from "../../passenger-contact.ts";
 import { getWorkspacePool } from "./workspace-pool.ts";
+import { lockCustomerRegistry, syncGoogleCustomer } from "./customer-identity.ts";
 
 type ProfileRow = {
   preferred_name: string | null;
@@ -42,17 +43,28 @@ export const readPassengerProfile = cache(async (userId: string, accountName: st
 });
 
 export async function updatePassengerProfile(userId: string, fields: ProfileFields, avatar: Buffer | null) {
-  const result = await getWorkspacePool().query(
-    `UPDATE public.app_user_profiles
-        SET preferred_name = $2, phone = $3, gender = $4, birth_date = $5,
-            address = $6, occupation = $7, avatar_webp = COALESCE($8, avatar_webp), address_point = $9,
-            checkout_profile_confirmed = true,
-            updated_at = now()
-      WHERE auth_user_id = $1`,
-    [userId, fields.name, fields.phone || null, fields.gender || null, fields.birthDate || null,
-      fields.address || null, fields.occupation || null, avatar, fields.addressPoint],
-  );
-  if (!result.rowCount) throw new ApplicationError("NOT_FOUND", "Không tìm thấy hồ sơ tài khoản.");
+  const client = await getWorkspacePool().connect();
+  try {
+    await client.query("BEGIN");
+    await lockCustomerRegistry(client);
+    await syncGoogleCustomer(client, userId, fields);
+    const result = await client.query(
+      `UPDATE public.app_user_profiles
+          SET preferred_name = $2, phone = $3, gender = $4, birth_date = $5,
+              address = $6, occupation = $7, avatar_webp = COALESCE($8, avatar_webp), address_point = $9,
+              checkout_profile_confirmed = true, updated_at = now()
+        WHERE auth_user_id = $1`,
+      [userId, fields.name, fields.phone, fields.gender || null, fields.birthDate || null,
+        fields.address || null, fields.occupation || null, avatar, fields.addressPoint],
+    );
+    if (!result.rowCount) throw new ApplicationError("NOT_FOUND", "Không tìm thấy hồ sơ tài khoản.");
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function confirmLinkedBookingProfile(userId: string) {

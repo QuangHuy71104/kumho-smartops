@@ -15,7 +15,7 @@ export default async function CustomerSupportPage() {
   const result = await getWorkspacePool().query(
     `SELECT request.id, request.subject, request.topic, request.resolved_at, request.contact_mode,
             CASE WHEN request.contact_mode <> 'anonymous'
-              THEN coalesce(request.contact_name, profile.preferred_name, profile.display_name) END AS display_name
+              THEN coalesce(profile.preferred_name, profile.display_name, request.contact_name) END AS display_name
        FROM public.customer_support_requests AS request
        LEFT JOIN public.app_user_profiles AS profile ON profile.auth_user_id = request.auth_user_id
       ORDER BY (request.resolved_at IS NOT NULL), request.id DESC LIMIT 100`,

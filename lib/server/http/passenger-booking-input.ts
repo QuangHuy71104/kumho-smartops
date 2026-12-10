@@ -25,12 +25,15 @@ export const editPassengerBookingInput = z.strictObject({
   id: bookingIdInput,
   action: z.literal("edit-customer"),
   source: z.enum(["main", "vnpay"]).optional(),
-  customerName: customerNameInput,
-  customerPhone: customerPhoneInput,
+  customerName: customerNameInput.optional(),
+  customerPhone: customerPhoneInput.optional(),
   customerEmail: customerEmailInput,
   ...transferLocationFields,
   parcelQuantity: parcelQuantityInput,
   parcelNote: parcelNoteInput,
-}).refine(validTransferLocation, "Điểm trung chuyển cần có địa chỉ.");
+}).refine(validTransferLocation, "Điểm trung chuyển cần có địa chỉ.")
+  .refine((input) => input.customerName !== undefined && input.customerPhone !== undefined ||
+    input.customerName === undefined && input.customerPhone === undefined && input.customerEmail === undefined,
+  "Để đổi liên hệ trên vé cũ, hãy nhập họ tên và số điện thoại.");
 
 export type PassengerBookingEdit = z.infer<typeof editPassengerBookingInput>;

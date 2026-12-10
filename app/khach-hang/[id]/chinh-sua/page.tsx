@@ -12,6 +12,7 @@ export default async function EditCustomerPage({ params }: { params: Promise<{ i
   const { id } = await params;
   const customer = await getCustomerProfile(id);
   if (!customer) notFound();
+  if (customer.source === "google") redirect(`/khach-hang/${id}`);
   const { displayName, type, email, phone, address, owner, servicePreference, tags, note } = customer;
 
   return (

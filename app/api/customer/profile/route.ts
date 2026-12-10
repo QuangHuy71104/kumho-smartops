@@ -11,6 +11,9 @@ export async function POST(request: Request) {
     requireSameHostMutation(request);
     const user = await getCurrentAppUser();
     if (!user) throw new ApplicationError("AUTHENTICATION_REQUIRED", "Vui lòng đăng nhập để cập nhật hồ sơ.");
+    if (!user.isGoogle || user.isLinkedGoogle || user.role !== "customer") {
+      throw new ApplicationError("FORBIDDEN", "Hãy cập nhật hồ sơ bằng tài khoản Google trên website KumhoGo.");
+    }
     if (!requiredEmailInput.safeParse(user.email).success) throw new ApplicationError("VALIDATION_FAILED", "Hãy đăng nhập bằng tài khoản Google có email hợp lệ.");
     const { fields, avatar } = await readPassengerProfileForm(request);
     await updatePassengerProfile(user.id, fields, avatar);

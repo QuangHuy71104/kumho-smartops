@@ -8,6 +8,7 @@ import { readBoundedJson } from "../../../../lib/server/http/json-body.ts";
 import { customerNameInput, customerPhoneInput, requiredEmailInput, transferLocationFields, validTransferLocation } from "../../../../lib/server/http/passenger-booking-input.ts";
 import { PROFILE_REQUIRED } from "../../../../lib/passenger-contact.ts";
 import { readPassengerProfile } from "../../../../lib/server/db/passenger-profile.ts";
+import { findGoogleCustomerIdentity } from "../../../../lib/server/db/customer-identity.ts";
 import { requireSameHostMutation } from "../../../../lib/work-center.ts";
 import { errorProblemResponse } from "../../../../lib/server/http/problem.ts";
 import { getCurrentAppUser } from "../../../../lib/supabase/server.ts";
@@ -64,6 +65,7 @@ export async function POST(request: NextRequest) {
     }
 
     const order = await bookingTransaction(async (client) => {
+      const customerProfileId = user.isGoogle ? await findGoogleCustomerIdentity(client, user.id) : null;
       const trips = await lockBookableTrips(client, uniqueTripIds);
       const items = parsed.data.items.map(({ tripId, seats, transferAddress, transferPoint }) =>
         priceBooking(trips.get(tripId), seats, transferAddress, transferPoint));
@@ -93,7 +95,7 @@ export async function POST(request: NextRequest) {
           paymentMethod: parsed.data.paymentMethod,
           bookingChannel: "Website",
           paymentStatus: "Chưa thanh toán",
-        }, { userId: user.id, orderId: id, bookingId: `BK-${id.slice(4)}-${index + 1}` });
+        }, { userId: user.id, orderId: id, bookingId: `BK-${id.slice(4)}-${index + 1}` }, customerProfileId);
       }
       return { id, totalAmount, status: "Chờ thanh toán" };
     });

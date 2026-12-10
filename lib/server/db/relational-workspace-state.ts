@@ -13,7 +13,7 @@ import { seatLayout } from "../../../app/ve-xe/_lib/seat-layout.ts";
 import type { WorkspaceStateKey } from "../../workspace-state.ts";
 import { getWorkspacePool } from "./workspace-pool.ts";
 import { listCustomerProfiles } from "./customer-crm.ts";
-import { ONLINE_GOOGLE_EMAIL_SUFFIX } from "../payments/vnpay-google-session.ts";
+import { isOnlineGoogleEmail, ONLINE_GOOGLE_EMAIL_SUFFIX } from "../payments/vnpay-google-session.ts";
 
 const ORGANIZATION_ID = "KSO-TRANSPORT";
 
@@ -218,11 +218,24 @@ export async function readTicketCatalog(queryable: Queryable = getWorkspacePool(
 export async function readBookings(queryable: Queryable = getWorkspacePool(), onlineOnly = false): Promise<DemoBooking[]> {
   const bookingRows = await rows(queryable, `
     SELECT booking.*, coalesce(purchase.customer_email, booking.customer_email) AS contact_email,
+           account.identity_provider, account.email AS account_email,
+           customer.id AS crm_id, customer.auth_user_id AS crm_owner,
+           coalesce(owner.preferred_name, owner.display_name, customer.display_name) AS crm_name,
+           coalesce(owner.email, customer.contact_email) AS crm_email,
+           customer.contact_phone AS crm_phone, coalesce(owner.address, customer.contact_address) AS crm_address,
+           (extract(epoch FROM ((booking.service_date + trip.arrival_time
+             + CASE WHEN trip.arrival_time < trip.departure_time THEN interval '1 day' ELSE interval '0' END
+           ) AT TIME ZONE $2)) * 1000)::float8 AS arrives_at,
            payment.mode AS online_mode, payment.status AS online_status, payment.provider_transaction,
            ARRAY(SELECT seat_code FROM public.booking_seats WHERE booking_id = booking.id ORDER BY seat_code) AS seats
       FROM public.ticket_bookings AS booking
+      JOIN public.ticket_trips AS trip ON trip.id = booking.trip_id
       LEFT JOIN public.passenger_booking_orders AS purchase ON purchase.id = booking.customer_order_id
       LEFT JOIN public.app_user_profiles AS account ON account.auth_user_id = booking.customer_auth_user_id
+      LEFT JOIN public.customers AS customer
+        ON customer.id = booking.customer_profile_id OR
+           (booking.customer_profile_id IS NULL AND customer.auth_user_id = booking.customer_auth_user_id)
+      LEFT JOIN public.app_user_profiles AS owner ON owner.auth_user_id = customer.auth_user_id
       LEFT JOIN LATERAL (
         SELECT mode, CASE WHEN mode = 'demo' AND status = 'pending' AND expires_at <= statement_timestamp()
           THEN 'failed' ELSE status END AS status, provider_transaction
@@ -232,38 +245,48 @@ export async function readBookings(queryable: Queryable = getWorkspacePool(), on
          ORDER BY (status = 'review') DESC, created_at DESC LIMIT 1
       ) AS payment ON true
      WHERE $1::text IS NULL OR (purchase.id IS NOT NULL AND right(account.email, length($1)) = $1)
-     ORDER BY booking.created_at DESC, booking.id`, [onlineOnly ? ONLINE_GOOGLE_EMAIL_SUFFIX : null]);
-  return bookingRows.map((row) => ({
-    id: row.id,
-    tripId: row.trip_id,
-    routeLabel: row.route_label,
-    date: isoDate(row.service_date),
-    departure: timeLabel(row.departure_time),
-    seats: row.seats,
-    total: Number(row.total_amount),
-    status: row.status,
-    createdAt: new Date(row.created_at).toISOString(),
-    customerName: row.customer_name,
-    customerPhone: row.customer_phone,
-    customerEmail: row.contact_email,
-    transferAddress: row.transfer_address,
-    transferPoint: row.transfer_point,
-    transferFee: row.transfer_fee,
-    parcelQuantity: row.parcel_quantity,
-    parcelNote: row.parcel_note,
-    bookingChannel: row.booking_channel,
-    customerOrderId: row.customer_order_id ?? undefined,
-    paymentStatus: row.payment_status,
-    paymentMethod: row.payment_method,
-    source: onlineOnly ? "vnpay" : "main",
-    onlineStatus: row.online_status ?? undefined,
-    paymentProvider: row.online_mode === "vnpay_sandbox" ? "VNPay"
-      : row.online_mode === "demo" ? "QR" : row.online_mode ? "OnePay" : undefined,
-    refundStatus: row.refund_status ?? undefined,
-    refundAmount: row.refund_amount === null ? undefined : Number(row.refund_amount),
-    refundReference: row.refund_reference ?? undefined,
-    providerTransaction: row.provider_transaction ?? undefined,
-  }));
+     ORDER BY booking.created_at DESC, booking.id`, [onlineOnly ? ONLINE_GOOGLE_EMAIL_SUFFIX : null, OPERATING_TIME_ZONE]);
+  return bookingRows.map((row) => {
+    const linkedGoogle = isOnlineGoogleEmail(row.account_email);
+    const customerContactSource = linkedGoogle || row.crm_owner || row.identity_provider === "google" ? "google" : "staff";
+    return {
+      id: row.id,
+      tripId: row.trip_id,
+      routeLabel: row.route_label,
+      date: isoDate(row.service_date),
+      departure: timeLabel(row.departure_time),
+      seats: row.seats,
+      total: Number(row.total_amount),
+      status: row.status,
+      createdAt: new Date(row.created_at).toISOString(),
+      customerName: row.customer_name,
+      customerPhone: row.customer_phone,
+      customerEmail: row.contact_email,
+      customerProfileId: row.crm_id ?? undefined,
+      customerContactSource,
+      customerContact: row.crm_id ? { id: row.crm_id, name: row.crm_name, email: row.crm_email, phone: row.crm_phone,
+        address: row.crm_address, source: customerContactSource } : undefined,
+      googleOwnerId: linkedGoogle && onlineOnly ? row.account_email.slice(0, -ONLINE_GOOGLE_EMAIL_SUFFIX.length) : undefined,
+      arrivesAt: row.arrives_at,
+      transferAddress: row.transfer_address,
+      transferPoint: row.transfer_point,
+      transferFee: row.transfer_fee,
+      parcelQuantity: row.parcel_quantity,
+      parcelNote: row.parcel_note,
+      bookingChannel: row.booking_channel,
+      customerOrderId: row.customer_order_id ?? undefined,
+      paymentStatus: row.payment_status,
+      paymentMethod: row.payment_method,
+      source: onlineOnly ? "vnpay" : "main",
+      onlineStatus: row.online_status ?? undefined,
+      paymentProvider: row.online_mode === "vnpay_sandbox" ? "VNPay"
+        : row.online_mode === "demo" ? "QR" : row.online_mode ? "OnePay" : undefined,
+      refundStatus: row.refund_status ?? undefined,
+      refundAmount: row.refund_amount === null ? undefined : Number(row.refund_amount),
+      refundReference: row.refund_reference ?? undefined,
+      providerTransaction: row.provider_transaction ?? undefined,
+    };
+  });
 }
 
 function contractFromRow(row: Record<string, unknown>) {
