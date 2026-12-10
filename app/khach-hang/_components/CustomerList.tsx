@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { normalizeBookingPhone } from "../../../lib/customer-orders";
 import { formatContactPhone, validPassengerPhone } from "../../../lib/passenger-contact";
 import { CUSTOMER_SEGMENTS, CUSTOMER_TYPES } from "../_lib/customer-data";
@@ -9,6 +9,7 @@ import { CRM_RISKS, type CustomerListItem } from "../_lib/customer-insights";
 import styles from "../Customers.module.css";
 
 const score = new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const names = new Intl.Collator("vi-VN", { sensitivity: "accent" });
 const pageSize = 25;
 
 function searchable(value: string) {
@@ -21,9 +22,11 @@ export default function CustomerList({ customers }: { customers: CustomerListIte
   const [segment, setSegment] = useState("");
   const [risk, setRisk] = useState("");
   const [page, setPage] = useState(1);
+  const sortedCustomers = useMemo(() => [...customers].sort((left, right) =>
+    names.compare(left.displayName, right.displayName) || left.id.localeCompare(right.id)), [customers]);
   const query = searchable(search.trim());
   const phoneQuery = validPassengerPhone(search) ? normalizeBookingPhone(search) : "";
-  const visible = customers.filter((customer) => (!type || customer.type === type)
+  const visible = sortedCustomers.filter((customer) => (!type || customer.type === type)
     && (!segment || customer.segment === segment) && (!risk || customer.risk === risk)
     && (searchable([customer.displayName, customer.id, customer.email, customer.phone, customer.owner,
       ...customer.phoneHistory.map(({ phone }) => phone)].join(" ")).includes(query) ||
@@ -57,7 +60,10 @@ export default function CustomerList({ customers }: { customers: CustomerListIte
         {visible.length ? (<>
           <div className={styles.tableWrap}>
             <table aria-labelledby="danh-sach-khach-hang" className={styles.customerTable}>
-              <thead><tr>{["Khách hàng", "Liên hệ", "Phân khúc", "Rủi ro", "Hài lòng", "Thao tác"].map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
+              <thead><tr>
+                <th scope="col" aria-sort="ascending">Khách hàng</th>
+                {["Liên hệ", "Phân khúc", "Rủi ro", "Hài lòng", "Thao tác"].map((label) => <th key={label} scope="col">{label}</th>)}
+              </tr></thead>
               <tbody>
                 {shown.map((customer) => (
                   <tr key={customer.id}>
