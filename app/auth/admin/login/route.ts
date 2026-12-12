@@ -11,11 +11,8 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     return errorProblemResponse(error);
   }
-  const loginError = (reason: string) => {
-    const url = new URL(bookingPath("/quan-tri/dang-nhap"), request.url);
-    url.searchParams.set("error", reason);
-    return NextResponse.redirect(url, 303);
-  };
+  const loginError = (reason: "auth-config" | "credentials" | "forbidden") =>
+    new NextResponse(null, { status: 303, headers: { location: bookingPath(`/quan-tri/dang-nhap?error=${reason}`) } });
   const routeClient = createSupabaseRouteClient(request);
   if (!routeClient) {
     return loginError("auth-config");
@@ -35,5 +32,5 @@ export async function POST(request: NextRequest) {
     await routeClient.client.auth.signOut();
     return routeClient.applyCookies(loginError("forbidden"));
   }
-  return routeClient.applyCookies(NextResponse.redirect(new URL(bookingPath("/quan-tri"), request.url), 303));
+  return routeClient.applyCookies(new NextResponse(null, { status: 303, headers: { location: bookingPath("/quan-tri") } }));
 }

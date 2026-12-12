@@ -9,7 +9,7 @@ export async function POST(request: NextRequest) {
     requireSameHostMutation(request);
     const routeClient = createSupabaseRouteClient(request);
     if (routeClient) await routeClient.client.auth.signOut({ scope: "local" });
-    const response = NextResponse.redirect(new URL(bookingPath("/"), request.url), 303);
+    const response = new NextResponse(null, { status: 303, headers: { location: bookingPath("/") } });
     return routeClient ? routeClient.applyCookies(response) : response;
   } catch (error) {
     return errorProblemResponse(error);
