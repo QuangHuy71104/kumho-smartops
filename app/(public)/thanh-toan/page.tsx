@@ -10,7 +10,6 @@ import { getCurrentAppUser } from "../../../lib/supabase/server";
 import { formatDemoPrice, formatTravelDate } from "../../ve-xe/_lib/ticket-data";
 import OrderCard from "../_components/OrderCard";
 import OrderPaymentActions from "../_components/OrderPaymentActions";
-import { DemoPaymentQr } from "../_components/DemoPayment";
 import { localizedMetadata, publicTranslator } from "../_lib/preferences";
 import styles from "../public.module.css";
 import page from "../secondary.module.css";
@@ -81,7 +80,6 @@ export default async function PaymentPage({ searchParams }: { searchParams: Prom
             </div> : null}
             <OrderPaymentActions orderId={order.id} qrEnabled={qrEnabled} vnPayEnabled={vnPayEnabled} vnPayPending={vnPayPending}
               onlinePending={onlinePending} cash={cash} expired={order.expired} />
-            {demo && eligible && !order.expired && !vnPayPending ? <DemoPaymentQr orderId={order.id} /> : null}
           </> : null}
           {order.status === "Đã xác nhận" ? <Link className={styles.primary} href="/ve-cua-toi">{t("Mở vé lên xe")}</Link> : null}
           <Link className={page.textLink} href="/lien-he#request-heading">{t("Liên hệ hỗ trợ") + " →"}</Link>

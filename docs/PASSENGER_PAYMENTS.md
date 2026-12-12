@@ -6,7 +6,7 @@ Khách chọn ghế vào giỏ, nhập số điện thoại và xác nhận đ�
 
 Khách đưa mã đơn và số điện thoại tại quầy nhà xe trước giờ khởi hành của chuyến đầu tiên cần thanh toán. Manager mở **Vé xe**, tìm theo mã đơn, mở chi tiết và kiểm tra số tiền còn phải thu. Sau khi nhận tiền, chọn **Xác nhận đã thu tiền mặt cả đơn**. Trang thanh toán và lịch sử sẽ hiển thị kết quả khi khách tải lại.
 
-Đơn đặt tự động trên website được ghi với phương thức **Tiền mặt** và trạng thái **Chờ thanh toán**. Các đơn này giữ ghế trong cùng kho ghế với các đơn của khách. Tác vụ định kỳ đóng lượt giữ sau 30 phút và mở lại ghế nếu đơn vẫn chờ thanh toán.
+Đơn tiền mặt do hành khách đặt hoặc nhân viên tạo tại quầy. Tác vụ giải phóng chỗ của các đơn tự động từ trước vẫn chạy cho tới khi các lượt giữ cũ hết hạn.
 
 ## Kích hoạt OnePay
 
@@ -30,11 +30,9 @@ Khi cổng hoạt động, khách dùng **Mở mã QR thanh toán** để đư�
 
 [Tài liệu tích hợp OnePay](https://mtf.onepay.vn/developer/resource/documents/docx/introduction_merchant_integration.pdf) · [Các ứng dụng hỗ trợ quét QR](https://onepay.vn/documents/2024.11_OnePay_Huong_dan_thanh_toan.pdf#page=3)
 
-## Trình diễn thanh toán thử
+## Môi trường VNPay Sandbox
 
-Bấm **Đặt vé và thanh toán QR** từ trang **Đặt vé** chính. Luồng đặt vé trực tuyến mở dưới `/dat-ve-online` trên cùng tên miền và lưu lượt đặt thử trong project Supabase riêng có bật đăng nhập khách ẩn danh. Giỏ và phiên khách thử có phạm vi riêng. Giao diện hiển thị thông báo **Không thu tiền thật**.
-
-Khách đặt chỗ và mở mã QR chuyển khoản, rồi quét bằng điện thoại hoặc mở trên cùng thiết bị. Bấm **Xác nhận chuyển khoản** để cập nhật đơn thử và cấp vé lên xe trong **Vé của tôi**. Có thể bấm **Hủy giao dịch** để quay lại thiết bị đặt vé và tạo mã mới. Mỗi phiên thử hết hạn sau 10 phút.
+Khách chọn **Thanh toán qua VNPay (Sandbox)** trong giỏ vé chính. Luồng này dùng lịch chuyến đã công bố, nhưng đơn và giao dịch thử được ghi vào project Supabase riêng dưới `/dat-ve-online`. Giao dịch thử không thu tiền và không cấp quyền lên chuyến thật.
 
 Triển khai backend thử dưới dạng Vercel Preview với `NEXT_PUBLIC_KUMHOGO_MOUNT_DEMO=1` lúc build và chạy, cùng `KUMHOGO_DEMO_PROJECT_REF`, `DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL` và `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` của project thử. Gán `kumhogo-booking-runtime.vercel.app` cho deployment này. Trang chính chuyển tiếp `/dat-ve-online` và hai URL phản hồi VNPay đến deployment đó. Trang chính có thể dùng `KUMHOGO_DEMO_PROJECT_REF` để chuyển phiên khách khi truy cập lại liên kết đặt vé cũ.
 

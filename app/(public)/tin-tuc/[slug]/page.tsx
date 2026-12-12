@@ -5,19 +5,16 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import shared from "../../public.module.css";
-import { findNews, localizeNews, recentNews, newsArticles, newsTopics } from "../articles";
+import { localizeNews, newsTopics } from "../articles";
+import { publishedNews } from "../../../../lib/server/db/passenger-news";
 import styles from "../news.module.css";
 
 type ArticlePageProps = { params: Promise<{ slug: string }> };
 
-export function generateStaticParams() {
-  return newsArticles.map(({ slug }) => ({ slug }));
-}
-
 export async function generateMetadata({ params }: ArticlePageProps): Promise<Metadata> {
   const [t, { language }] = await Promise.all([publicTranslator(), publicPreferences()]);
   const { slug } = await params;
-  const rawArticle = findNews(slug);
+  const rawArticle = (await publishedNews(slug)).find((entry) => entry.slug === slug);
   const article = rawArticle ? localizeNews(rawArticle, language) : undefined;
   return article ? { title: t(article.title), description: t(article.summary) } : {};
 }
@@ -26,11 +23,12 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
   const t = await publicTranslator();
   const { language } = await publicPreferences();
   const { slug } = await params;
-  const rawArticle = findNews(slug);
+  const [items, current] = await Promise.all([publishedNews(), publishedNews(slug)]);
+  const rawArticle = current.find((entry) => entry.slug === slug);
   if (!rawArticle) notFound();
   const article = localizeNews(rawArticle, language);
 
-  const related = recentNews().filter((entry) => entry.slug !== slug).slice(0, 2).map((entry) => localizeNews(entry, language));
+  const related = items.filter((entry) => entry.slug !== slug).slice(0, 2).map((entry) => localizeNews(entry, language));
 
   return <div className={`${shared.frame} ${styles.newsFrame} ${styles.articleFrame}`}>
     <Link className={styles.backLink} href="/tin-tuc"><span aria-hidden="true">←</span>{" " + t("Tin tức và cẩm nang")}</Link>
@@ -50,7 +48,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
           {article.sections.map(({ title, body }) => (
             <section key={title}>
               <h2>{t(title)}</h2>
-              <p>{t(body)}</p>
+              <p style={{ whiteSpace: "pre-wrap" }}>{t(body)}</p>
             </section>
           ))}
           <Link className={shared.primary} href={article.action.href}>{t(article.action.label)} <span aria-hidden="true">→</span></Link>

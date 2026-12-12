@@ -1,3 +1,9 @@
+export const SUPPORT_TRACKING_CODE = /^[0-9a-f]{48}$/u;
+
+export function supportStatus(startedAt: unknown, resolvedAt: unknown) {
+  return resolvedAt ? "Đã giải quyết" : startedAt ? "Đang xử lý" : "Đã tiếp nhận";
+}
+
 export const supportTopics = {
   booking: { label: "Đặt vé và lịch trình", prompt: "Cho biết tuyến, ngày đi và bước bạn đang gặp khó khăn." },
   payment: { label: "Thanh toán và hoàn tiền", prompt: "Cho biết phương thức thanh toán, thời điểm giao dịch và trạng thái hiển thị." },

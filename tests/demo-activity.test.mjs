@@ -3,7 +3,7 @@ import test from "node:test";
 import { addOperatingDays } from "../app/_lib/operating-time.ts";
 import { extraCrewDuties, extraTripKey, isExtraTripId } from "../app/ve-xe/_lib/extra-service.ts";
 import { buildTicketTrips } from "../app/ve-xe/_lib/ticket-data.ts";
-import { findNews, localizeNews, recentNews } from "../app/(public)/tin-tuc/articles.ts";
+import { localizeNews, newsArticles } from "../app/(public)/tin-tuc/articles.ts";
 import { formatContactPhone } from "../lib/passenger-contact.ts";
 import { demoCustomerNames } from "../scripts/demo-customer-names.mjs";
 
@@ -39,17 +39,10 @@ test("ten additional departures use seven shifts and fourteen drivers across the
   assert.equal(drivers.size, 14);
 });
 
-test("each Vietnam calendar day publishes a stable and bilingual travel guide", () => {
-  const today = "2026-12-12";
-  const [lead, previous] = recentNews(today);
-  assert.equal(lead.publishedAt, today);
-  assert.equal(previous.publishedAt, "2026-12-11");
-  assert.notEqual(lead.title, previous.title);
-  assert.equal(findNews(previous.slug, today).title, previous.title);
-  assert.match(localizeNews(lead, "en").title, /Travel to/);
-  assert.match(lead.action.href, /^\/lich-trinh\?tuyen=RT-/u);
-  assert.equal(findNews("cam-nang-2027-02-30", "2027-03-02"), undefined);
-  assert.equal(findNews("cam-nang-2026-12-13", today), undefined);
+test("curated guides have stable canonical URLs and no synthetic daily datelines", () => {
+  assert.ok(newsArticles.every((article) => !/^cam-nang-\d{4}/u.test(article.slug)));
+  assert.equal(new Set(newsArticles.map(({ slug }) => slug)).size, newsArticles.length);
+  assert.ok(newsArticles.every((article) => localizeNews(article, "en").summary.length > 0));
   assert.equal(formatContactPhone("14155550101"), "+1 (415) 555-0101");
   assert.equal(formatContactPhone("0909001234"), "0909001234");
 });

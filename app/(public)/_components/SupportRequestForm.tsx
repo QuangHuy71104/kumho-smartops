@@ -3,7 +3,7 @@
 import { bookingPath } from "../../../lib/booking-demo-path";
 import Link from "next/link";
 import { PHONE_PATTERN } from "../../../lib/passenger-contact";
-import { supportTopicIds, supportTopics, type SupportTopic } from "../../../lib/support-request";
+import { SUPPORT_TRACKING_CODE, supportTopicIds, supportTopics, type SupportTopic } from "../../../lib/support-request";
 
 import { translator } from "../_lib/language";
 import { usePublicLanguage } from "./PublicPreferences";
@@ -16,7 +16,7 @@ export default function SupportRequestForm({ invoice = false, account, loginHref
   invoice?: boolean; account?: { name: string; email: string; phone: string }; loginHref?: string;
 }) {
   const t = translator(usePublicLanguage());
-  const [feedback, setFeedback] = useState<{ text: string; success: boolean; id?: number } | null>(null);
+  const [feedback, setFeedback] = useState<{ text: string; success: boolean; id?: number; trackingCode?: string } | null>(null);
   const [sending, setSending] = useState(false);
   const [anonymous, setAnonymous] = useState(false);
   const [topic, setTopic] = useState<SupportTopic | "">("");
@@ -45,7 +45,8 @@ export default function SupportRequestForm({ invoice = false, account, loginHref
       if (!response.ok) throw new Error(result.detail ?? "Không thể gửi yêu cầu.");
       form.reset();
       setTopic("");
-      setFeedback({ text: "Đã gửi yêu cầu #{id}.", id: result.id, success: true });
+      setFeedback({ text: "Đã gửi yêu cầu #{id}.", id: Number(result.id), success: true,
+        trackingCode: typeof result.trackingCode === "string" && SUPPORT_TRACKING_CODE.test(result.trackingCode) ? result.trackingCode : undefined });
     } catch (error) {
       setFeedback({ text: error instanceof Error ? error.message : "Không thể gửi yêu cầu.", success: false });
     } finally {
@@ -102,6 +103,11 @@ export default function SupportRequestForm({ invoice = false, account, loginHref
     </fieldset>
     <button className={styles.primary} type="submit" disabled={sending}>{sending ? t("Đang gửi…") : t("Gửi yêu cầu")}</button>
     {feedback ? <p className={page.feedback} data-success={feedback.success} role={feedback.success ? "status" : "alert"}>{t(feedback.text, feedback.id === undefined ? undefined : { id: feedback.id })}</p> : null}
+    {feedback?.trackingCode && <div>
+      <p>{t("Lưu mã theo dõi này để xem phản hồi của nhân viên.")}</p>
+      <p><code>{feedback.trackingCode}</code></p>
+      <Link className={page.textLink} href={`/lien-he/theo-doi?ma=${feedback.trackingCode}`} referrerPolicy="no-referrer">{t("Theo dõi yêu cầu")}</Link>
+    </div>}
     {!invoice && loginHref && <div className={page.supportSignIn}>
       <p>{t("Bạn muốn đăng nhập để khỏi nhập lại họ tên, số điện thoại và email?")}</p>
       <Link href={loginHref} className={styles.secondary}><GoogleMark /> {t("Đăng nhập bằng Google")}</Link>

@@ -4,7 +4,7 @@ import PortalShell from "../../_components/PortalShell";
 import PortalPageLink from "../../_components/PortalPageLink";
 import { getWorkspacePool } from "../../../lib/server/db/workspace-pool.ts";
 import { getCurrentAppUser } from "../../../lib/supabase/server.ts";
-import { supportTopicLabel } from "../../../lib/support-request";
+import { supportStatus, supportTopicLabel } from "../../../lib/support-request";
 import styles from "../../_components/PortalRecords.module.css";
 
 export const metadata: Metadata = { title: "Hỗ trợ khách hàng" };
@@ -13,7 +13,7 @@ export default async function CustomerSupportPage() {
   const user = await getCurrentAppUser();
   if (user?.role !== "manager") redirect("/quan-tri/dang-nhap");
   const result = await getWorkspacePool().query(
-    `SELECT request.id, request.subject, request.topic, request.resolved_at, request.contact_mode,
+    `SELECT request.id, request.subject, request.topic, request.started_at, request.resolved_at, request.contact_mode,
             CASE WHEN request.contact_mode <> 'anonymous'
               THEN coalesce(profile.preferred_name, profile.display_name, request.contact_name) END AS display_name
        FROM public.customer_support_requests AS request
@@ -26,9 +26,9 @@ export default async function CustomerSupportPage() {
       {result.rows.length ? <div className={styles.tableWrap}><table className={styles.table} aria-labelledby="support-list-title">
         <thead><tr><th scope="col">Yêu cầu</th><th scope="col">Loại hỗ trợ</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
         <tbody>{result.rows.map((request) => <tr key={request.id}>
-          <td><strong>{request.subject}</strong><small>#{request.id} · {request.display_name ?? "Ẩn danh"}</small><small className={styles.mobileInfo}>{request.resolved_at ? "Đã xử lý" : "Chờ xử lý"}</small></td>
+          <td><strong>{request.subject}</strong><small>#{request.id} · {request.display_name ?? "Ẩn danh"}</small><small className={styles.mobileInfo}>{supportStatus(request.started_at, request.resolved_at)}</small></td>
           <td>{supportTopicLabel(request.topic)}</td>
-          <td>{request.resolved_at ? "Đã xử lý" : "Chờ xử lý"}</td>
+          <td>{supportStatus(request.started_at, request.resolved_at)}</td>
           <td><PortalPageLink href={`/quan-tri/ho-tro/${request.id}`} label={`Xem thêm yêu cầu #${request.id}`}>Xem thêm</PortalPageLink></td>
         </tr>)}</tbody>
       </table></div> : <p className={styles.empty}>Chưa có yêu cầu hỗ trợ.</p>}

@@ -630,9 +630,14 @@ export const relationalTicketTrips = pgTable("ticket_trips", {
   status: varchar("status", { length: 20 }).notNull().default("scheduled"),
   crewShiftId: varchar("crew_shift_id", { length: 32 }).references(() => driverShifts.id),
   crewVehicleId: varchar("crew_vehicle_id", { length: 20 }).references(() => relationalVehicles.id),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  changedAt: timestamp("changed_at", { withTimezone: true }),
+  salesSuspendedAt: timestamp("sales_suspended_at", { withTimezone: true }),
+  changeNote: varchar("change_note", { length: 500 }),
   ...mutableTimestamps(),
 }, (table) => [
-  unique("ticket_trips_route_id_service_date_departure_time_key").on(table.routeId, table.serviceDate, table.departureTime),
+  uniqueIndex("ticket_trips_published_schedule_idx").on(table.routeId, table.serviceDate, table.departureTime)
+    .where(sql`${table.publishedAt} IS NOT NULL AND ${table.status} <> 'cancelled'`),
   check("ticket_trips_crew_pair", sql`(${table.crewShiftId} IS NULL) = (${table.crewVehicleId} IS NULL)`),
 ]);
 
@@ -729,7 +734,13 @@ export const customerSupportRequests = pgTable("customer_support_requests", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   resolvedAt: timestamp("resolved_at", { withTimezone: true }),
   resolvedBy: uuid("resolved_by").references(() => appUserProfiles.authUserId),
-});
+  trackingDigest: char("tracking_digest", { length: 64 }),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  reply: varchar("reply", { length: 2000 }),
+  repliedAt: timestamp("replied_at", { withTimezone: true }),
+}, (table) => [
+  uniqueIndex("customer_support_tracking_digest_idx").on(table.trackingDigest).where(sql`${table.trackingDigest} IS NOT NULL`),
+]);
 
 export const passengerBookingOrderItems = pgTable("passenger_booking_order_items", {
   id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),

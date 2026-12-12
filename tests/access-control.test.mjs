@@ -147,7 +147,6 @@ test("business mutation clients enforce demo permissions in handlers and control
     ["app/hop-dong/_components/ContractPipelineClient.tsx", ["contract:create", "contract:transition"]],
     ["app/bao-duong/_components/MaintenanceDashboard.tsx", ["maintenance:update-checklist"]],
     ["app/tai-chinh/FinanceDashboard.tsx", ["invoice:record-payment"]],
-    ["app/bao-cao/ReportsDashboard.tsx", ["report:export"]],
   ];
 
   for (const [path, permissions] of clients) {

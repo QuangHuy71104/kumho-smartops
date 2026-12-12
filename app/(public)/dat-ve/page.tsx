@@ -1,13 +1,9 @@
-import { localizedMetadata, publicTranslator } from "../_lib/preferences";
+import { localizedMetadata } from "../_lib/preferences";
 import type { Metadata } from "next";
-import { BOOKING_DEMO_PATH } from "../../../lib/booking-demo-path";
-import { demoPaymentsEnabled } from "../../../lib/demo-payments";
 import CustomerBookingSite from "../../dat-ve/CustomerBookingSite";
 import { publicBookingProps } from "../../dat-ve/_lib/public-booking";
 import { resolveBookingSearch } from "../../dat-ve/_lib/booking-search";
 import { operatingDate } from "../../_lib/operating-time";
-import styles from "../public.module.css";
-import page from "../secondary.module.css";
 
 const metadata: Metadata = {
   title: "Đặt vé xe",
@@ -19,14 +15,8 @@ export function generateMetadata() {
 }
 
 export default async function CustomerBookingPage({ searchParams }: { searchParams: Promise<{ tuyen?: string | string[]; ngay?: string | string[] }> }) {
-  const [bookingData, query, t] = await Promise.all([publicBookingProps(), searchParams, publicTranslator()]);
+  const [bookingData, query] = await Promise.all([publicBookingProps(), searchParams]);
   const today = operatingDate(new Date(bookingData.serverTime));
   const search = resolveBookingSearch(bookingData.catalog, query.tuyen, query.ngay, today);
-  return <>
-    {!demoPaymentsEnabled() ? <div className={`${styles.frame} ${page.demoEntry}`}>
-      <a className={styles.secondary} href={`${BOOKING_DEMO_PATH}/dat-ve`}>{t("Đặt vé và thanh toán QR")}</a>
-      <span>{t("Không thu tiền thật.")}</span>
-    </div> : null}
-    <CustomerBookingSite {...bookingData} search={search} today={today} />
-  </>;
+  return <CustomerBookingSite {...bookingData} search={search} today={today} />;
 }

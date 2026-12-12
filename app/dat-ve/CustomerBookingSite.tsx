@@ -376,7 +376,7 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
               </fieldset>)}
               <label>{t("Phương thức thanh toán")}<select name="paymentMethod" defaultValue={qrEnabled || demoPayments ? "Ví điện tử" : "Tiền mặt"}>
                 {demoPayments ? <option value="Ví điện tử">{t("Thanh toán trực tuyến")}</option> : null}
-                {vnPayCheckout ? <option value="vnpay">{t("Thanh toán qua VNPay")}</option> : null}
+                {vnPayCheckout ? <option value="vnpay">{t("Thanh toán qua VNPay")} (Sandbox)</option> : null}
                 {qrEnabled ? <option value="Ví điện tử">{t("Quét QR qua OnePay")}</option> : null}
                 <option value="Tiền mặt">{t("Tiền mặt tại quầy")}</option>
               </select></label>
@@ -419,7 +419,8 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
     </div>
 
     <div className={`${publicStyles.frame} ${styles.bookingFrame}`}>
-      {scheduleOnly ? <div className={styles.catalogNotice} role="status"><p>{t("Đang hiển thị lịch dự kiến. Đặt vé trực tuyến tạm gián đoạn.")}</p><button className={styles.outline} type="button" disabled={pending} onClick={() => startTransition(() => router.refresh())}>{pending ? t("Đang tải…") : t("Thử tải lại")}</button></div> : null}
+      {scheduleOnly ? <div className={styles.catalogNotice} role="status"><p>{t("Chưa tải được lịch chuyến")}</p><button className={styles.outline} type="button" disabled={pending} onClick={() => startTransition(() => router.refresh())}>{pending ? t("Đang tải…") : t("Thử tải lại")}</button></div> : null}
+      {catalogState === "connected" && !catalog.trips.length && <div className={styles.catalogNotice} role="status"><p>{t("Chưa có chuyến được công bố mở bán.")}</p></div>}
       <div className={styles.workspace}>
         <section className={styles.results} aria-labelledby="trip-results" aria-busy={pending}>
           <div className={styles.resultsHeading}>

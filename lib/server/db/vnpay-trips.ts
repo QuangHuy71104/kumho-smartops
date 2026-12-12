@@ -6,7 +6,6 @@ import { HttpProblem } from "../http/problem.ts";
 import type { VNPayTrip } from "../payments/vnpay-google-session.ts";
 import { bookingTransaction, lockBookableTrips } from "./passenger-bookings.ts";
 import { readTicketCatalog } from "./relational-workspace-state.ts";
-import { isExtraTripId } from "../../../app/ve-xe/_lib/extra-service.ts";
 
 const tripUnavailable = () => new HttpProblem({
   status: 409,
@@ -29,7 +28,6 @@ export async function readVNPayTrips(tripIds: string[]): Promise<VNPayTrip[]> {
 }
 
 export async function prepareVNPayTrips(trips: VNPayTrip[]) {
-  if (trips.some(({ id }) => isExtraTripId(id))) await readTicketCatalog();
   return bookingTransaction(async (client) => {
     const tripMapping: Record<string, string> = {};
     const orderedTrips = [...trips].sort((a, b) => a.routeId.localeCompare(b.routeId)
@@ -41,16 +39,15 @@ export async function prepareVNPayTrips(trips: VNPayTrip[]) {
          VALUES ($1, $2, $3, $4) ON CONFLICT (id) DO NOTHING`,
         [route.id, route.origin, route.destination, route.duration],
       );
-      // A schedule key stays stable across databases even if their original trip IDs differ.
-      const scheduleKey = `${trip.routeId}:${trip.date}:${trip.departure}`;
-      const id = "TRP-" + createHash("sha256").update(scheduleKey).digest("hex").slice(0, 20).toUpperCase();
       const values = [trip.routeId, trip.date, trip.departure, trip.arrival, trip.vehicle, trip.serviceClass,
         trip.pickupPoint, trip.dropoffPoint, trip.capacity, trip.price, trip.seatLayout ?? "seated"];
-      if (!isExtraTripId(trip.id)) await client.query(
+      // The Sandbox snapshot represents the exact version authorized by the main site.
+      const id = "TRP-" + createHash("sha256").update(JSON.stringify([trip.id, ...values])).digest("hex").slice(0, 20).toUpperCase();
+      await client.query(
         `INSERT INTO public.ticket_trips
            (route_id, service_date, departure_time, arrival_time, vehicle_display, service_class,
-            pickup_point, dropoff_point, seat_capacity, ticket_price, seat_layout, id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+            pickup_point, dropoff_point, seat_capacity, ticket_price, seat_layout, id, published_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now())
          ON CONFLICT DO NOTHING`,
         [...values, id],
       );
@@ -61,8 +58,8 @@ export async function prepareVNPayTrips(trips: VNPayTrip[]) {
            AND trip.arrival_time = $4 AND trip.vehicle_display = $5 AND trip.service_class = $6
            AND trip.pickup_point = $7 AND trip.dropoff_point = $8 AND trip.seat_capacity = $9
            AND trip.ticket_price = $10 AND trip.seat_layout = $11
-           AND route.origin = $12 AND route.destination = $13`,
-        [...values, route.origin, route.destination],
+           AND route.origin = $12 AND route.destination = $13 AND trip.id = $14`,
+        [...values, route.origin, route.destination, id],
       );
       if (!matching) {
         throw new HttpProblem({

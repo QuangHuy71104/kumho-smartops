@@ -6,18 +6,21 @@ import styles from "../../../_components/PortalRecords.module.css";
 import { getWorkspacePool } from "../../../../lib/server/db/workspace-pool.ts";
 import { getCurrentAppUser, requireManager } from "../../../../lib/supabase/server.ts";
 import { phoneLink } from "../../../../lib/passenger-contact";
-import { supportTopicLabel } from "../../../../lib/support-request";
+import { supportStatus, supportTopicLabel } from "../../../../lib/support-request";
 
 export const metadata: Metadata = { title: "Chi tiết yêu cầu hỗ trợ" };
 
-export default async function SupportRequestPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function SupportRequestPage({ params, searchParams }: {
+  params: Promise<{ id: string }>; searchParams: Promise<{ loi?: string }>;
+}) {
   if ((await getCurrentAppUser())?.role !== "manager") redirect("/quan-tri/dang-nhap");
   const { id } = await params;
+  const { loi } = await searchParams;
   if (!/^\d{1,18}$/u.test(id)) notFound();
   const { rows: [request] } = await getWorkspacePool().query(
     `SELECT request.subject, request.message, request.topic, request.contact_mode,
             request.order_reference, to_char(request.travel_date, 'DD/MM/YYYY') AS travel_date,
-            request.resolved_at,
+            request.started_at, request.resolved_at, request.reply,
             CASE WHEN request.contact_mode <> 'anonymous' THEN coalesce(profile.preferred_name, profile.display_name, request.contact_name) END AS display_name,
             CASE WHEN request.contact_mode <> 'anonymous' THEN coalesce(profile.email, request.contact_email) END AS email,
             CASE WHEN request.contact_mode <> 'anonymous' THEN coalesce(profile.phone, request.contact_phone) END AS phone
@@ -31,12 +34,23 @@ export default async function SupportRequestPage({ params }: { params: Promise<{
   const emailHref = typeof request.email === "string" && /^[^\s<>?@]+@[^\s<>?@]+\.[^\s<>?@]+$/u.test(request.email)
     ? `mailto:${encodeURIComponent(request.email).replace("%40", "@")}` : undefined;
 
-  async function resolveRequest() {
+  async function updateRequest(fields: FormData) {
     "use server";
     const manager = await requireManager();
+    const reply = String(fields.get("reply") ?? "").trim();
+    const resolve = fields.get("action") === "resolve";
+    if (reply.length > 2000 || (resolve && !reply)) {
+      redirect(`/quan-tri/ho-tro/${id}?loi=phan-hoi`);
+    }
     await getWorkspacePool().query(
-      "UPDATE public.customer_support_requests SET resolved_at = now(), resolved_by = $2 WHERE id = $1 AND resolved_at IS NULL",
-      [id, manager.id],
+      `UPDATE public.customer_support_requests
+          SET started_at = coalesce(started_at, now()),
+              reply = coalesce(nullif($3, ''), reply),
+              replied_at = CASE WHEN $3 <> '' THEN now() ELSE replied_at END,
+              resolved_at = CASE WHEN $4 THEN now() ELSE resolved_at END,
+              resolved_by = CASE WHEN $4 THEN $2 ELSE resolved_by END
+        WHERE id = $1 AND resolved_at IS NULL`,
+      [id, manager.id, reply, resolve],
     );
     revalidatePath("/quan-tri/ho-tro");
     revalidatePath(`/quan-tri/ho-tro/${id}`);
@@ -55,10 +69,18 @@ export default async function SupportRequestPage({ params }: { params: Promise<{
           {request.order_reference && <div><dt>Mã đơn vé</dt><dd>{request.order_reference}</dd></div>}
         </>}
         {request.travel_date && <div><dt>Ngày đi</dt><dd>{request.travel_date}</dd></div>}
-        <div><dt>Trạng thái</dt><dd>{request.resolved_at ? "Đã xử lý" : "Chờ xử lý"}</dd></div>
+        <div><dt>Trạng thái</dt><dd>{supportStatus(request.started_at, request.resolved_at)}</dd></div>
       </dl>
       <p className={styles.message}>{request.message}</p>
-      {!request.resolved_at && <form action={resolveRequest}><button type="submit">Đánh dấu đã xử lý</button></form>}
+      {request.resolved_at && request.reply && <p className={styles.message}>{request.reply}</p>}
+      {!request.resolved_at && <form action={updateRequest}>
+        {loi === "phan-hoi" && <p role="alert">Nhập phản hồi tối đa 2.000 ký tự trước khi hoàn tất yêu cầu.</p>}
+        <label>Phản hồi cho hành khách<textarea name="reply" defaultValue={request.reply ?? ""} rows={4} maxLength={2000} /></label>
+        <div className={styles.actions}>
+          <button type="submit" name="action" value="progress">Lưu đang xử lý</button>
+          <button type="submit" name="action" value="resolve">Gửi phản hồi và hoàn tất</button>
+        </div>
+      </form>}
     </section>
   </PortalRecordPage>;
 }

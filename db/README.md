@@ -14,6 +14,7 @@ Dùng `MIGRATION_DATABASE_URL` trong môi trường shell cho `npm run db:migrat
 | `0014`–`0020` | Thanh toán, hoàn tiền, QR lên xe, VNPay Sandbox, trung chuyển, gửi đồ và ràng buộc giữ ghế |
 | `0021`–`0024` | CRM, khảo sát, tọa độ địa chỉ, danh bạ số điện thoại, liên hệ nghiệp vụ, ca làm và chấm công |
 | `0025`–`0026` | Gắn xe và ca tài xế với chuyến bổ sung, đặt vé tự động qua sổ đặt vé và kho ghế dùng chung |
+| `0027`–`0028` | Công bố lịch chạy độc lập với lịch lưu trữ, đổi chuyến có lịch sử, theo dõi yêu cầu, đăng thông báo và dừng sinh dữ liệu trình diễn tự động |
 
 `npm run db:setup:supabase` đọc `MIGRATION_DATABASE_URL` từ shell hoặc `.env.local`, áp dụng migration, rồi chạy relational seed và Work Center seed trên cùng database. Dùng lệnh này cho database phát triển hoặc trình diễn. Sau khi thiết lập, ứng dụng dùng `DATABASE_URL` để kết nối runtime.
 
@@ -30,9 +31,9 @@ psql $env:MIGRATION_DATABASE_URL -v ON_ERROR_STOP=1 -f db/seeds/dev/001_syntheti
 
 ## Lịch chuyến và đặt vé tự động
 
-Ứng dụng tạo khung lịch đặt vé cuốn chiếu theo giờ Việt Nam khi đọc danh mục chuyến. Tác vụ `refresh_live_transport_operations()` cập nhật trạng thái vận hành. Trên Supabase có `pg_cron`, migration `0026` lập lịch `refresh_automatic_web_bookings()` mỗi phút để xử lý các lượt đã đến giờ và giải phóng chỗ hết hạn. Tác vụ `ksops-automatic-booking-catalog` làm mới danh mục lúc 06:05 giờ Việt Nam khi có `pg_net` và URL đã được cấu hình bằng `configure_automatic_booking_catalog(...)`.
+Lịch bán vé lấy các chuyến có `published_at`, còn mở bán và chưa khởi hành theo giờ Việt Nam. Manager nhập chuyến hoặc tải CSV tại **Bán vé → Quản lý lịch chạy**. Khi mở chuyến mới, dùng thông tin lịch, phương tiện và giá đã được nhà xe xác nhận.
 
-Đơn tự động có `automatic_slot` và thời hạn giữ chỗ. Đơn dùng cùng bảng vé và kho ghế với luồng đặt vé, ở trạng thái chờ trả tiền mặt cho đến khi hết hạn hoặc được xử lý tại quầy. Tác vụ cũ dùng ledger `demo_web_bookings` đã được thay thế bởi migration `0026`.
+Migration `0027` dừng các lịch tự sinh chuyến, ca và đơn minh họa. Tác vụ `ksops-release-automatic-holds` chỉ giải phóng ghế của đơn tự động cũ đã hết hạn. Dữ liệu lịch sử được giữ trong database. Các đơn tự động được loại khỏi danh sách bán vé và báo cáo hiện tại.
 
 ## Xác thực và quyền dữ liệu
 

@@ -1,0 +1,61 @@
+import Link from "next/link";
+import { bookingPath } from "../../lib/booking-demo-path";
+import { readPassengerReport, reportDays, type PassengerReportRow } from "../../lib/server/db/passenger-report";
+import { formatDemoPrice, formatTravelDate } from "../ve-xe/_lib/ticket-data";
+import records from "../_components/PortalRecords.module.css";
+import styles from "./Reports.module.css";
+
+function totals(rows: PassengerReportRow[]) {
+  return rows.reduce((sum, row) => ({
+    trips: sum.trips + row.trips, sold: sum.sold + row.sold, capacity: sum.capacity + row.capacity,
+    boarded: sum.boarded + row.boarded, gross: sum.gross + Number(row.gross), refunded: sum.refunded + Number(row.refunded),
+  }), { trips: 0, sold: 0, capacity: 0, boarded: 0, gross: 0, refunded: 0 });
+}
+
+export default async function LivePassengerReport({ view = "summary", initialPeriod }: {
+  view?: "summary" | "performance" | "routes"; initialPeriod?: string;
+}) {
+  const days = reportDays(initialPeriod);
+  const subpage = view === "performance" ? "/hieu-suat" : view === "routes" ? "/tuyen" : "";
+  const rows = await readPassengerReport(days);
+  const summary = totals(rows);
+  const percent = (sold: number, capacity: number) => capacity ? `${(sold / capacity * 100).toFixed(1)}%` : "—";
+  const groups = new Map<string, PassengerReportRow[]>();
+  for (const row of rows) {
+    const key = view === "routes" ? row.route : row.day;
+    const group = groups.get(key);
+    if (group) group.push(row);
+    else groups.set(key, [row]);
+  }
+  return <div className={styles.reports}>
+    <div className={styles.toolbar}>
+      <nav className={records.actions} aria-label="Kỳ báo cáo">
+        {[7, 30, 90].map((period) => <Link key={period} className={records.link} aria-current={days === period ? "page" : undefined}
+          href={`/bao-cao${subpage}?ky=${period}`}>{period} ngày</Link>)}
+      </nav>
+      <a href={bookingPath(`/api/manager/passenger-report?ky=${days}`)}>Tải CSV</a>
+    </div>
+    <p>Doanh thu vé được tổng hợp theo ngày chạy của chuyến đã công bố, gồm vé đã thanh toán và khoản hoàn đã ghi nhận.</p>
+    <section className={styles.metricGrid} aria-label="Chỉ số vé">
+      <article><span>Đã thu</span><strong>{formatDemoPrice(summary.gross)}</strong></article>
+      <article><span>Đã hoàn</span><strong>{formatDemoPrice(summary.refunded)}</strong></article>
+      <article><span>Thu sau hoàn</span><strong>{formatDemoPrice(summary.gross - summary.refunded)}</strong></article>
+      <article><span>Tỷ lệ lấp đầy trả tiền</span><strong>{percent(summary.sold, summary.capacity)}</strong><small>{summary.sold}/{summary.capacity} chỗ</small></article>
+    </section>
+    <nav className={records.actions} aria-label="Nhóm báo cáo">
+      <Link className={records.link} href={`/bao-cao/hieu-suat?ky=${days}`}>Theo ngày chạy</Link>
+      <Link className={records.link} href={`/bao-cao/tuyen?ky=${days}`}>Theo tuyến</Link>
+    </nav>
+    <section className={records.panel}>
+      {rows.length ? <div className={records.tableWrap}><table className={records.table}>
+        <thead><tr><th>{view === "routes" ? "Tuyến" : "Ngày chạy"}</th><th>Chuyến</th><th>Đã trả tiền</th><th>Đã lên xe</th>
+          <th>Tỷ lệ lấp đầy</th><th>Thu sau hoàn</th></tr></thead>
+        <tbody>{[...groups].map(([key, entries]) => {
+          const row = totals(entries);
+          return <tr key={key}><td>{view === "routes" ? key : formatTravelDate(key)}</td><td>{row.trips}</td><td>{row.sold}</td><td>{row.boarded}</td>
+            <td>{percent(row.sold, row.capacity)}</td><td>{formatDemoPrice(row.gross - row.refunded)}</td></tr>;
+        })}</tbody>
+      </table></div> : <p className={records.empty}>Kỳ này chưa có lịch chạy đã công bố.</p>}
+    </section>
+  </div>;
+}

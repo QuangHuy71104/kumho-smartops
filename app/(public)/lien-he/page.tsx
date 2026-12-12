@@ -63,6 +63,7 @@ export default async function SupportPage() {
         <section className={page.panel} aria-labelledby="request-heading">
           <h2 id="request-heading">{t("Hỗ trợ khách hàng")}</h2>
           <p>{t("Nhân viên KumhoGo sẽ tiếp nhận và tư vấn cho bạn. Nếu yêu cầu liên quan đến vé, bạn có thể tìm mã đơn tại") + " "}<Link className={page.textLink} href="/tra-cuu-ve">{t("Tra cứu vé")}</Link>.</p>
+          <p><Link href="/lien-he/theo-doi" className={page.textLink}>{t("Theo dõi yêu cầu hỗ trợ")}</Link></p>
           {canSend ? <SupportRequestForm account={user ? { name: profile?.name || user.displayName, email: user.email, phone: profile?.phone ?? "" } : undefined}
             loginHref={!user && isCustomerAuthConfigured() ? customerLoginHref("/lien-he#request-heading") : undefined} />
             : <p className={page.stateBox}>{t("Biểu mẫu đang tạm đóng. Bạn có thể gọi tổng đài để được hỗ trợ.")}</p>}

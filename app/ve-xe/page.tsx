@@ -25,6 +25,7 @@ export default async function PassengerTicketsPage({ searchParams }: { searchPar
         {/* Full navigation applies the camera Permissions-Policy for the scanner. */}
         <a className={styles.scanLink} href={bookingPath("/ve-xe/quet-ve")}>Quét vé lên xe</a>
         <PortalPageLink href="/ve-xe/danh-sach" primary>Danh sách vé đã đặt</PortalPageLink>
+        <PortalPageLink href="/ve-xe/lich-chay">Quản lý lịch chạy</PortalPageLink>
       </>}
     >
       <TicketBookingClient initialSearch={initialSearch} />

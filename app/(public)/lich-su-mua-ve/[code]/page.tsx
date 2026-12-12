@@ -35,7 +35,7 @@ function maskEmail(email: string) {
 
 export default async function TicketDetailPage({ params, searchParams }: {
   params: Promise<{ code: string }>;
-  searchParams: Promise<{ ve?: string | string[] }>;
+  searchParams: Promise<{ ve?: string | string[]; "doi-chuyen"?: string }>;
 }) {
   const [{ code }, query, t, user] = await Promise.all([params, searchParams, publicTranslator(), getCurrentAppUser().catch(() => null)]);
   if (!ORDER_CODE.test(code)) notFound();
@@ -58,6 +58,7 @@ export default async function TicketDetailPage({ params, searchParams }: {
       </div>
     </section>
     <div className={`${styles.frame} ${page.shell} ${page.ticketDetailShell}`}>
+      {query["doi-chuyen"] === "1" && <p className={page.stateBox} role="status">{t("Đã đổi chuyến. Chi tiết vé và mã lên xe đã được cập nhật.")}</p>}
       {bookingId && order.items.length > 1 ? <nav className={page.ticketLinks} aria-label={t("Các vé trong đơn")}>
         <Link href={ticketDetailHref(order.id)} className={page.textLink}>{t("Xem tất cả vé trong đơn") + " →"}</Link>
       </nav> : null}
@@ -100,6 +101,8 @@ export default async function TicketDetailPage({ params, searchParams }: {
               </p> : null}
               {ticket.refundStatus === "pending" ? <p className={page.ticketPolicy}>{t("Nhân viên đang kiểm tra điều kiện và số tiền hoàn. Bạn có thể theo dõi kết quả tại đây.")}</p> : null}
               <div className={page.ticketActions}>
+                {ticket.bookingId && canCancel && ticket.routeId && <Link className={styles.secondary}
+                  href={`/lich-su-mua-ve/${order.id}/doi-chuyen?ve=${ticket.bookingId}`}>{t("Đổi chuyến")}</Link>}
                 {rebook ? <Link href={rebook} className={styles.primary}>{t("Đặt lại vé") + " →"}</Link> : null}
                 {ticket.bookingId && canCancel ? <CancelTicket bookingId={ticket.bookingId} paid={paid} seatCount={ticket.seats.length} /> : null}
               </div>

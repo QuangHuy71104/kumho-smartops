@@ -83,7 +83,8 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
           </Link> : null}
         </div>
 
-        {!connected ? <p className={styles.notice}>{t("Lịch dự kiến. Thông tin chỗ trống hiện chưa khả dụng.")}</p> : null}
+        {!connected ? <p className={styles.notice}>{t("Chưa tải được lịch chuyến")}</p> : !catalog.trips.length ?
+          <p className={styles.notice}>{t("Chưa có chuyến được công bố mở bán.")}</p> : null}
         {connected && !onlineBooking ? <p className={styles.notice}>{t("Đặt vé trực tuyến hiện chưa khả dụng.")}</p> : null}
         {departures.length ? <>
           <div className={styles.listHeading}><span>{t("Giờ Việt Nam")}</span><span>{t("Cập nhật lúc") + " "}{operatingClock(timestamp)}</span></div>

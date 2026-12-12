@@ -1,6 +1,5 @@
 import { buonMaThuotService, kumhoSamco } from "../../../content/kumho-samco.ts";
 import { BOOKING_CUTOFF_MINUTES } from "../../_lib/ticket-sale.ts";
-import { addOperatingDays, operatingDate } from "../../_lib/operating-time.ts";
 import type { PublicLanguage } from "../_lib/language.ts";
 
 export const newsTopics = {
@@ -124,68 +123,6 @@ export const newsArticles: [NewsArticle, ...NewsArticle[]] = [
     action: { label: "Liên hệ tư vấn thuê xe", href: "/lien-he#tu-van-thue-xe" },
   },
 ];
-
-const firstDailyPost = "2026-12-10";
-const destinations = [
-  { name: "Đà Lạt", route: "RT-SG-DL", photo: "/kumhogo-highlands.webp", alt: "Minh họa đồi cà phê trên cao nguyên" },
-  { name: "Vũng Tàu", route: "RT-SG-VT", photo: "/kumhogo-coast.webp", alt: "Minh họa bãi biển và đồi ven bờ" },
-  { name: "Cần Thơ", route: "RT-SG-CT", photo: "/kumhogo-mekong.webp", alt: "Minh họa ghe chở trái cây trên sông miền Tây" },
-  { name: "Phan Thiết", route: "RT-SG-PT", photo: "/kumhogo-coast.webp", alt: "Minh họa bãi biển và đồi ven bờ" },
-  { name: "Buôn Ma Thuột", route: "RT-SG-BMT", photo: "/kumhogo-highlands.webp", alt: "Minh họa đồi cà phê trên cao nguyên" },
-  { name: "Rạch Giá", route: "RT-SG-RG", photo: "/kumhogo-mekong.webp", alt: "Minh họa ghe chở trái cây trên sông miền Tây" },
-  { name: "Hà Tiên", route: "RT-SG-HT", photo: "/kumhogo-coast.webp", alt: "Minh họa bãi biển và đồi ven bờ" },
-  { name: "Kiên Lương", route: "RT-SG-KL", photo: "/kumhogo-boarding.webp", alt: "Hai hành khách kéo vali đến cửa xe khách ở bến" },
-] as const;
-
-const dailyTips = [
-  { title: "Chọn giờ đi và giờ đến", englishTitle: "Choosing a departure and arrival time",
-    body: "So sánh giờ đến của các chuyến trước khi đặt, nhất là khi cần nối chuyến. Nếu xe đến sau nửa đêm, kiểm tra ngày đến và lên kế hoạch di chuyển tiếp từ bến.",
-    englishBody: "Compare arrival times before booking, especially for a connection. If your coach arrives after midnight, check the arrival date and plan how to get from the terminal." },
-  { title: "Kiểm tra bến và điểm đón", englishTitle: "Checking your terminal and pickup point",
-    body: "Mở chi tiết chuyến để xem điểm đón và điểm trả. Kiểm tra địa chỉ trước khi gọi xe ra bến và dành thêm thời gian nếu di chuyển vào giờ đông.",
-    englishBody: "Open the trip details for the pickup and drop-off points. Check the exact address before arranging transport, and allow extra time in busy periods." },
-  { title: "Chọn chỗ cho nhóm đi cùng", englishTitle: "Choosing seats for a group",
-    body: "Mở sơ đồ xe để xem vị trí ghế hoặc giường. Nếu muốn ngồi gần nhau, kiểm tra cùng một tầng và đặt các chỗ còn trống trong cùng đơn.",
-    englishBody: "Open the coach layout to see seats or berths. If you want to travel together, look for places on the same deck and add them to one order." },
-  { title: "Chuẩn bị hành lý để lên xe", englishTitle: "Packing for the coach",
-    body: "Để giấy tờ và đồ cần dùng trong túi nhỏ. Với hành lý cồng kềnh, liên hệ hỗ trợ trước khi khởi hành để hỏi mức hành lý và cách gửi của chuyến đã chọn.",
-    englishBody: "Keep your ID and items you need on board in a small bag. For bulky items, contact support before departure to check the allowance and the luggage process for your trip." },
-  { title: "Kiểm tra vé trước ngày khởi hành", englishTitle: "Checking your ticket before departure",
-    body: "Mở Vé của tôi hoặc Tra cứu vé để kiểm tra ngày đi, giờ đi, số chỗ và tình trạng thanh toán. Lưu mã đơn để dễ đối chiếu khi đến quầy.",
-    englishBody: "Open My tickets or Find tickets to check the date, departure time, seat and payment status. Save your order reference so you can find it at the counter." },
-] as const;
-
-function dailyPost(day: string): NewsArticle {
-  const index = Math.round((Date.parse(day) - Date.parse(firstDailyPost)) / 86_400_000);
-  const destination = destinations[index % destinations.length];
-  const tip = dailyTips[index % dailyTips.length];
-  return {
-    slug: "cam-nang-" + day, topic: "cam-nang", publishedAt: day, image: destination.photo, imageAlt: destination.alt,
-    title: `Đi ${destination.name} · ${tip.title}`, englishTitle: `Travel to ${destination.name} · ${tip.englishTitle}`,
-    summary: `Gợi ý chuẩn bị khi đi xe khách đến ${destination.name}, kèm đường dẫn xem lịch chuyến.`,
-    englishSummary: `Prepare for your coach trip to ${destination.name} and check the current timetable.`,
-    sections: [{ ...tip }, {
-      title: "Mở lịch trình theo ngày đi", englishTitle: "Check the timetable for your travel date",
-      body: `Vào Lịch trình để xem các chuyến đến ${destination.name}. Chọn ngày đi để kiểm tra giờ khởi hành, dòng xe và chỗ còn trống. Vé online đóng trước giờ xe chạy ${BOOKING_CUTOFF_MINUTES} phút.`,
-      englishBody: `Open the timetable for ${destination.name}. Choose your travel date to see departures, coach types and available seats. Online sales close ${BOOKING_CUTOFF_MINUTES} minutes before departure.`,
-    }],
-    action: { label: "Xem lịch trình", englishLabel: "View the timetable", href: `/lich-trinh?tuyen=${destination.route}` },
-  };
-}
-
-export function recentNews(today = operatingDate()): [NewsArticle, ...NewsArticle[]] {
-  if (today < firstDailyPost) return newsArticles;
-  const dates = Array.from({ length: 7 }, (_, index) => addOperatingDays(today, -index)).filter((day) => day >= firstDailyPost);
-  return [dailyPost(today), ...dates.slice(1).map(dailyPost), ...newsArticles];
-}
-
-export function findNews(slug: string, today = operatingDate()) {
-  const date = /^cam-nang-(\d{4}-\d{2}-\d{2})$/u.exec(slug)?.[1];
-  if (date && date >= firstDailyPost && date <= today && Number.isFinite(Date.parse(date)) && addOperatingDays(date, 0) === date) {
-    return dailyPost(date);
-  }
-  return newsArticles.find((article) => article.slug === slug);
-}
 
 export function localizeNews(article: NewsArticle, language: PublicLanguage) {
   if (language === "vi") return article;

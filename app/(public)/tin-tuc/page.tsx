@@ -4,7 +4,8 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import shared from "../public.module.css";
-import { localizeNews, recentNews, newsTopics } from "./articles";
+import { localizeNews, newsTopics } from "./articles";
+import { publishedNews } from "../../../lib/server/db/passenger-news";
 import styles from "./news.module.css";
 
 const metadata: Metadata = {
@@ -22,7 +23,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
   const [t, { language }] = await Promise.all([publicTranslator(), publicPreferences()]);
   const requestedTopic = (await searchParams)["chu-de"];
   const topic = typeof requestedTopic === "string" && Object.hasOwn(newsTopics, requestedTopic) ? requestedTopic as NewsTopic : null;
-  const latest = recentNews();
+  const latest = await publishedNews();
   const lead = localizeNews(latest[0], language);
   const articles = (topic ? latest.filter((article) => article.topic === topic) : latest.slice(1)).map((article) => localizeNews(article, language));
 

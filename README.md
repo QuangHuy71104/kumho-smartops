@@ -16,7 +16,8 @@ KSOps bao quát đội xe, tài xế, đơn vận chuyển hàng hóa, điều p
 - Danh bạ dùng số điện thoại để tìm hồ sơ. Manager được sửa hồ sơ do quầy tạo và cập nhật số điện thoại với lịch sử số cũ. Khách Google cập nhật các thông tin hồ sơ còn lại từ tài khoản của mình.
 - Khách có thể chọn địa chỉ trên bản đồ khi hoàn thiện hồ sơ hoặc yêu cầu trung chuyển. Phí trung chuyển là 30.000 đồng.
 - Lịch chạy theo giờ Việt Nam, có các loại xe ghế ngồi, giường nằm và giường phòng tùy tuyến. Chuyến đóng đặt chỗ 30 phút trước giờ khởi hành.
-- Đơn đặt tự động đi qua sổ đặt vé và kho ghế chung. Các đơn này chờ trả tiền mặt, hết hạn sau 30 phút và trả lại ghế. Không phát sinh giao dịch thanh toán từ tác vụ này.
+- Manager nhập từng chuyến hoặc nhập CSV tại **Bán vé → Quản lý lịch chạy**. Website mở bán các chuyến đã công bố. Hệ thống đã dừng tạo đơn tự động, còn lịch sử được giữ lại và các chỗ tự động chưa thanh toán vẫn được giải phóng khi hết hạn.
+- Khách có thể đổi sang chuyến khác trên cùng tuyến và xem chênh lệch giá trước khi xác nhận. Khách theo dõi yêu cầu hỗ trợ bằng mã riêng hoặc tài khoản đã gửi.
 
 ## Chạy cục bộ
 
