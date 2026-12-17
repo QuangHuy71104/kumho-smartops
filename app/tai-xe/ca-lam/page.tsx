@@ -1,9 +1,8 @@
 import { bookingPath } from "../../../lib/booking-demo-path";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { listDrivers, listDriverShifts } from "../../../lib/server/db/driver-workforce";
-import { getCurrentAppUser } from "../../../lib/supabase/server";
+import { requireStaffPage } from "../../../lib/supabase/server";
 import PortalRecordPage from "../../_components/PortalRecordPage";
 import PortalPageLink from "../../_components/PortalPageLink";
 import panel from "../../_components/PortalRecords.module.css";
@@ -26,7 +25,7 @@ function ShiftList({ shifts }: { shifts: WorkShift[] }) {
 }
 
 export default async function DriverShiftsPage({ searchParams }: { searchParams: Promise<{ thang?: string; ngay?: string; "tai-xe"?: string }> }) {
-  if ((await getCurrentAppUser())?.role !== "manager") redirect("/quan-tri/dang-nhap");
+  await requireStaffPage("driver:read");
   const query = await searchParams;
   const month = monthWindow(typeof query.thang === "string" ? query.thang : undefined);
   const driverId = typeof query["tai-xe"] === "string" && DRIVER_ID.test(query["tai-xe"]) ? query["tai-xe"] : undefined;

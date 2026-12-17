@@ -2,6 +2,8 @@ import "server-only";
 
 import { createServerClient } from "@supabase/ssr";
 import type { User } from "@supabase/supabase-js";
+import { redirect } from "next/navigation";
+import { isStaffRole, staffCan, storedAppRole, type AppUserRole, type StaffPermission } from "../staff-access.ts";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { bookingBasePath } from "../booking-demo-path.ts";
@@ -10,7 +12,7 @@ import { isOnlineGoogleEmail, ONLINE_GOOGLE_SESSION_COOKIE } from "../server/pay
 import { ApplicationError } from "../../modules/shared/application/errors.ts";
 import { getSupabasePublicConfig } from "./config.ts";
 
-export type AppUserRole = "customer" | "manager";
+export type { AppUserRole } from "../staff-access.ts";
 
 export type AppUser = {
   id: string;
@@ -48,8 +50,7 @@ export async function profileRole(user: Pick<User, "id">): Promise<AppUserRole> 
     "SELECT role FROM public.app_user_profiles WHERE auth_user_id = $1",
     [user.id],
   );
-  const storedRole = result.rows[0]?.role;
-  return storedRole === "manager" || storedRole === "admin" ? "manager" : "customer";
+  return storedAppRole(result.rows[0]?.role);
 }
 
 export const getCurrentAppUser = cache(async (): Promise<AppUser | null> => {
@@ -77,9 +78,19 @@ export const getCurrentAppUser = cache(async (): Promise<AppUser | null> => {
   };
 });
 
-export async function requireManager() {
+export async function requireStaffPage(permission: StaffPermission) {
+  const user = await getCurrentAppUser();
+  if (!user || !isStaffRole(user.role)) redirect("/quan-tri/dang-nhap");
+  if (!staffCan(user.role, permission)) redirect("/quan-tri?loi=phan-quyen");
+  return { ...user, role: user.role };
+}
+
+// Without an explicit permission the caller is restricted to the general manager.
+export async function requireManager(permission?: StaffPermission) {
   const user = await getCurrentAppUser();
   if (!user) throw new ApplicationError("AUTHENTICATION_REQUIRED", "Vui lòng đăng nhập tài khoản quản lý.");
-  if (user.role !== "manager") throw new ApplicationError("FORBIDDEN", "Tài khoản chưa được cấp quyền quản lý.");
+  if (permission === undefined ? user.role !== "manager" : !staffCan(user.role, permission)) {
+    throw new ApplicationError("FORBIDDEN", "Tài khoản không có quyền thực hiện thao tác này.");
+  }
   return user;
 }

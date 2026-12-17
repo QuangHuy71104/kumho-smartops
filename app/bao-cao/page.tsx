@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import PortalShell from "../_components/PortalShell";
 import LivePassengerReport from "./LivePassengerReport";
-import { getCurrentAppUser } from "../../lib/supabase/server";
-import { redirect } from "next/navigation";
+import { requireStaffPage } from "../../lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Báo cáo vận tải",
@@ -10,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ ky?: string }> }) {
-  if ((await getCurrentAppUser())?.role !== "manager") redirect("/quan-tri/dang-nhap");
+  await requireStaffPage("report:read");
   const { ky } = await searchParams;
   return (
     <PortalShell activePath="/bao-cao" eyebrow="Kiểm soát vận hành" title="Báo cáo" subtitle="Doanh thu hành khách và tỷ lệ lấp đầy.">

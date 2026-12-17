@@ -10,6 +10,7 @@ import { bookingIdInput, customerEmailInput, customerPhoneInput, editPassengerBo
 import { errorProblemResponse } from "../../../../lib/server/http/problem.ts";
 import { primaryVNPayCheckoutEnabled } from "../../../../lib/server/payments/vnpay-google-session.ts";
 import { requestVNPayBookings } from "../../../../lib/server/payments/vnpay-manager-bookings.ts";
+import { bookingCommandPermission, bookingForStaff } from "../../../../lib/staff-access.ts";
 import { requireManager } from "../../../../lib/supabase/server.ts";
 import { requireSameHostMutation } from "../../../../lib/work-center.ts";
 import { ApplicationError } from "../../../../modules/shared/application/errors.ts";
@@ -31,7 +32,7 @@ const counterBooking = z.strictObject({
 
 export async function GET() {
   try {
-    await requireManager();
+    const { role } = await requireManager("booking:read");
     const [catalog, mainBookings, onlineBookings] = await Promise.all([
       readTicketCatalog(), readBookings(),
       primaryVNPayCheckoutEnabled() ? requestVNPayBookings({ action: "list" }).catch(() => null) : [],
@@ -42,7 +43,7 @@ export async function GET() {
       const customerContact = googleOwnerId ? currentContacts.get(googleOwnerId) : undefined;
       return { ...booking, customerContact, customerProfileId: customerContact?.id };
     });
-    const bookings = [...mainBookings, ...linkedBookings].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const bookings = [...mainBookings, ...linkedBookings].map((booking) => bookingForStaff(role, booking)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     const now = Date.now();
     const trips = catalog.trips.filter((trip) => tripSaleState(trip, now) === "open");
     return Response.json({ ...catalog, trips, bookings, onlineBookingsUnavailable: onlineBookings === null }, { headers: { "cache-control": "no-store" } });
@@ -53,7 +54,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    await requireManager();
+    await requireManager("booking:create");
     requireSameHostMutation(request);
     const result = counterBooking.safeParse(await readBoundedJson(request));
     if (!result.success) {
@@ -77,7 +78,7 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const manager = await requireManager();
+    await requireManager("booking:read");
     requireSameHostMutation(request);
     const result = z.discriminatedUnion("action", [
       z.strictObject({ id: bookingIdInput, action: z.literal("cancel") }),
@@ -87,6 +88,7 @@ export async function PATCH(request: Request) {
     ]).safeParse(await readBoundedJson(request));
     if (!result.success) throw new ApplicationError("VALIDATION_FAILED", "Kiểm tra lại thông tin vé và hành khách.");
     const command = result.data;
+    const manager = await requireManager(bookingCommandPermission[command.action]);
     if (command.action === "edit-customer" && command.source === "vnpay") {
       await requestVNPayBookings(command);
       return new Response(null, { status: 204 });

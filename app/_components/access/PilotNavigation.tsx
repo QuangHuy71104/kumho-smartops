@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef } from "react";
+import { canOpenPortal, staffCan, type StaffRole } from "../../../lib/staff-access";
 import Link from "next/link";
 import {
   PORTAL_ROUTES,
@@ -9,11 +10,7 @@ import {
 } from "../../../lib/access-control";
 import styles from "../PortalShell.module.css";
 
-/**
- * This navigation is intentionally not permission-filtered. It describes which
- * slice is connected to the pilot backend; API authorization remains decisive.
- */
-export default function PilotNavigation({ activePath }: { activePath: PortalPath }) {
+export default function PilotNavigation({ activePath, role }: { activePath: PortalPath; role: StaffRole }) {
   const navigationRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -24,25 +21,25 @@ export default function PilotNavigation({ activePath }: { activePath: PortalPath
 
   return (
     <nav ref={navigationRef} className={styles.navigation} aria-label="Điều hướng môi trường kết nối">
-      {PORTAL_SECTIONS.map((section, sectionIndex) => (
+      {PORTAL_SECTIONS.filter((section) => PORTAL_ROUTES.some((route) => route.section === section.id && canOpenPortal(role, route.path))).map((section, sectionIndex) => (
         <Fragment key={section.id}>
           <p className={`${styles.navLabel} ${sectionIndex > 0 ? styles.projectLabel : ""}`}>
             {section.label}
           </p>
           <div className={styles.navScroller}>
-            {PORTAL_ROUTES.filter((route) => route.section === section.id).map((route) => {
+            {PORTAL_ROUTES.filter((route) => route.section === section.id && canOpenPortal(role, route.path)).map((route) => {
               const isActive = route.path === activePath;
               const isCargoPilot = route.path === "/don-hang";
               return (
                 <Link
                   className={isActive ? styles.navItemActive : styles.navItem}
-                  href={route.path}
+                  href={route.path === "/ve-xe" && !staffCan(role, "booking:create") ? "/ve-xe/danh-sach" : route.path}
                   key={route.path}
                   aria-current={isActive ? "page" : undefined}
                 >
                   <span className={styles.navIcon} aria-hidden="true">{route.short}</span>
                   <span className={styles.pilotNavCopy}>
-                    <span>{route.label}</span>
+                    <span>{route.path === "/ve-xe" && !staffCan(role, "booking:create") ? "Vé đã đặt" : route.label}</span>
                     <small className={isCargoPilot ? styles.pilotNavLive : styles.pilotNavMock}>
                       {isCargoPilot ? "Đã kết nối" : "Tác nghiệp"}
                     </small>

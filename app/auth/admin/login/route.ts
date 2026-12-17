@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { bookingPath } from "../../../../lib/booking-demo-path.ts";
 import { createSupabaseRouteClient } from "../../../../lib/supabase/route-client.ts";
+import { isStaffRole } from "../../../../lib/staff-access.ts";
 import { profileRole } from "../../../../lib/supabase/server.ts";
 import { requireSameHostMutation } from "../../../../lib/work-center.ts";
 import { errorProblemResponse } from "../../../../lib/server/http/problem.ts";
@@ -28,7 +29,7 @@ export async function POST(request: NextRequest) {
   if (error || !data.user) {
     return loginError("credentials");
   }
-  if (await profileRole(data.user) !== "manager") {
+  if (!isStaffRole(await profileRole(data.user))) {
     await routeClient.client.auth.signOut();
     return routeClient.applyCookies(loginError("forbidden"));
   }

@@ -2,9 +2,19 @@
 
 ## 1. Trạng thái và mục tiêu
 
-KumhoGo và KSOps hiện có hai vai trò ứng dụng. `customer` đăng nhập Google để quản lý hồ sơ và vé của mình. `manager` dùng tài khoản đã cấp qua Supabase Auth cho cổng KSOps. Route quản lý kiểm tra vai trò tại server. Manager có thể cập nhật hồ sơ do quầy tạo và ghi nhận đổi số điện thoại của khách Google, còn các thông tin hồ sơ Google khác do khách quản lý.
+KumhoGo và KSOps dùng năm vai trò. Mỗi tài khoản có một vai trò trong `public.app_user_profiles`. KSOps đọc quyền từ hồ sơ phía máy chủ theo mã người dùng do Supabase Auth xác thực. Chính sách hiện hành nằm trong [staff-access.ts](../lib/staff-access.ts).
 
-Các ma trận nhiều vai trò dưới đây mô tả mô hình phân quyền của cargo pilot và các mở rộng doanh nghiệp.
+| Vai trò | Phạm vi |
+|---|---|
+| Khách hàng · `customer` | Sử dụng KumhoGo, quản lý hồ sơ và vé của mình. Không vào KSOps. |
+| Bán vé và CSKH · `ticket_agent` | Tạo, sửa, hủy vé, ghi nhận thu tiền, xử lý hồ sơ khách, hỗ trợ, đơn hàng và hợp đồng. Khách Google tự cập nhật hồ sơ, nhân viên có thể đổi số điện thoại có lưu lịch sử. |
+| Điều hành · `dispatcher` | Lịch chạy, điều phối, xe, tài xế, chấm công, bảo dưỡng, quét vé. Được xem số liên hệ, điểm đón và đồ gửi trên vé. |
+| Kế toán · `accountant` | Tra cứu giao dịch, ghi nhận tiền đã hoàn, hóa đơn, công nợ và xuất báo cáo. Chi tiết vé ẩn điện thoại, địa chỉ và ghi chú gửi đồ. |
+| Quản lý tổng · `manager` | Toàn bộ phân hệ KSOps, gồm quản lý quyền, tin tức và công việc. Tài khoản quản lý cũ giữ nguyên quyền. |
+
+Sau migration 0029, tạo tài khoản email/mật khẩu trong Supabase Auth. Quản lý tổng vào **Tổng quan → Phân quyền nhân viên** để chọn vai trò và xác nhận. Chọn **Không có quyền nội bộ** để thu hồi quyền KSOps. Hệ thống kiểm tra lại quyền ở yêu cầu tiếp theo. Người thao tác không thể tự thay đổi quyền của mình. Trang hiển thị 20 thay đổi gần nhất từ `public.staff_role_changes`. Tài khoản Google không nằm trong danh sách cấp quyền này.
+
+Phạm vi hiện hành áp dụng trên toàn hệ thống. Các ma trận sau mô tả mô hình riêng của Cargo pilot và các mở rộng doanh nghiệp. Khi bật Cargo pilot, quyền trên API Cargo còn phụ thuộc phiên Auth0 và danh bạ nội bộ.
 
 Mục tiêu authorization:
 

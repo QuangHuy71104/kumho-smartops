@@ -24,7 +24,7 @@ function version(form: FormData, id: string) {
 export async function saveDriverAction(id: string, _previous: string | null, form: FormData) {
   let target: string;
   try {
-    await requireManager();
+    await requireManager("driver:manage");
     const profile = fields(form, ["name", "phone", "email", "birthDate", "address", "licenseNumber",
       "licenseClass", "licenseDate", "homeBase", "availability", "shift", "shiftWindow"]);
     const documents = Object.fromEntries(COMPLIANCE_DOCUMENTS.map(({ field }) => [field, form.get(field) ?? undefined]));
@@ -38,7 +38,7 @@ export async function saveDriverAction(id: string, _previous: string | null, for
 export async function saveShiftAction(id: string, _previous: string | null, form: FormData) {
   let target: string;
   try {
-    await requireManager();
+    await requireManager("driver:manage");
     const revision = id ? version(form, id) : undefined;
     if (id && !revision) return "Ca làm đã thay đổi. Vui lòng tải lại trang.";
     target = await saveDriverShift(fields(form, ["driverId", "shift", "startsAt", "endsAt", "location", "duties", "note"]), id || undefined, revision ?? undefined);
@@ -51,7 +51,7 @@ export async function saveShiftAction(id: string, _previous: string | null, form
 
 export async function saveAttendanceAction(id: string, _previous: string | null, form: FormData) {
   try {
-    const manager = await requireManager();
+    const manager = await requireManager("driver:manage");
     const revision = version(form, id);
     if (!revision) return "Ca làm đã thay đổi. Vui lòng tải lại trang.";
     await recordDriverAttendance(id, revision, manager.id, fields(form, ["attendance", "checkedInAt", "checkedOutAt", "attendanceNote"]));

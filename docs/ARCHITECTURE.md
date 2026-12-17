@@ -2,7 +2,7 @@
 
 ## 1. Trạng thái kiến trúc
 
-KumhoGo và KSOps dùng chung ứng dụng Next.js. KumhoGo phục vụ khách đặt vé, xem vé, chỉnh sửa hồ sơ và gửi hỗ trợ. KSOps phục vụ manager tại `/quan-tri`. Hai khu vực dùng Supabase Auth và các bảng PostgreSQL nghiệp vụ qua server. Các phân hệ bán vé, điều phối, tài xế, khách hàng, bảo dưỡng, hợp đồng và đơn hàng đọc hoặc ghi qua API và dịch vụ server tương ứng.
+KumhoGo và KSOps dùng chung ứng dụng Next.js. KumhoGo phục vụ khách đặt vé, xem vé, chỉnh sửa hồ sơ và gửi hỗ trợ. KSOps phục vụ nhân viên và quản lý tổng tại `/quan-tri`. Hai khu vực dùng Supabase Auth và các bảng PostgreSQL nghiệp vụ qua server. Các phân hệ bán vé, điều phối, tài xế, khách hàng, bảo dưỡng, hợp đồng và đơn hàng đọc hoặc ghi qua API và dịch vụ server tương ứng.
 
 Luồng VNPay tại `/dat-ve-online` được chuyển tiếp tới deployment riêng với database Sandbox. Cổng thanh toán trả kết quả qua IPN có xác thực chữ ký. Tác vụ đặt vé tự động ghi đơn, vé và giữ chỗ trong các bảng quan hệ dùng chung, sau đó giải phóng ghế khi hết hạn.
 
@@ -12,7 +12,7 @@ Nền tảng cargo pilot bổ sung Auth0, phân quyền theo tenant và scope, o
 
 | Mode | Hành vi |
 |---|---|
-| `demo` | mặc định, dùng Supabase Auth cho hai vai trò ứng dụng và PostgreSQL cho các chức năng KumhoGo/KSOps trên Vercel |
+| `demo` | mặc định, dùng Supabase Auth cho năm vai trò ứng dụng và PostgreSQL cho các chức năng KumhoGo/KSOps trên Vercel |
 | `pilot` | yêu cầu đủ cấu hình; Auth0 middleware bảo vệ request; principal được ánh xạ qua PostgreSQL; cargo API dùng repository bền vững |
 
 Mode được xác định server-side. Thiếu cấu hình ở `pilot` trả `PILOT_NOT_CONFIGURED`; không tự dùng mock repository. Endpoint capabilities hiện cố ý giữ các cờ enterprise ở `false` cho đến khi một môi trường được provision và xác minh; không dùng nó để tự động mở traffic pilot.
@@ -49,7 +49,7 @@ Server quyết định quyền theo phiên xác thực. Route công khai giới 
 
 ## 4. Luồng xác thực và phân quyền
 
-Khách đăng nhập Google qua Supabase, hoàn thiện hồ sơ và chỉ được cập nhật hồ sơ, vé thuộc quyền của mình. Manager đăng nhập bằng email/mật khẩu đã được cấp quyền trong Supabase. Các route quản lý xác minh vai trò phía server. Sơ đồ sau mô tả lớp Auth0 của cargo pilot.
+Khách đăng nhập Google qua Supabase, hoàn thiện hồ sơ và chỉ được cập nhật hồ sơ, vé thuộc quyền của mình. Nhân viên dùng tài khoản email/mật khẩu do nhà xe cấp. KSOps kiểm tra [quyền của từng vai trò](RBAC_MATRIX.md) ở trang, API và Server Action. Quản lý tổng có toàn quyền KSOps và cấp quyền cho nhân viên. Sơ đồ sau mô tả lớp Auth0 của cargo pilot.
 
 ```mermaid
 sequenceDiagram

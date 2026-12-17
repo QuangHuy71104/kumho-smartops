@@ -9,7 +9,7 @@ import { ApplicationError } from "../../../../modules/shared/application/errors.
 export async function POST(request: Request) {
   try {
     requireSameHostMutation(request);
-    await requireManager();
+    await requireManager("customer:manage");
     const fields = customerProfileInput.safeParse(await readBoundedJson(request));
     if (!fields.success) throw new ApplicationError("VALIDATION_FAILED", "Kiểm tra lại tên khách hàng, email, số điện thoại và độ dài các trường.");
     return Response.json({ id: await saveCustomerProfile(fields.data) }, { status: 201 });

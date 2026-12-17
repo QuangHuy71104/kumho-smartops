@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { getDriverProfile, listDriverShifts } from "../../../lib/server/db/driver-workforce";
-import { getCurrentAppUser } from "../../../lib/supabase/server";
+import { requireStaffPage } from "../../../lib/supabase/server";
 import { formatContactPhone, phoneLink } from "../../../lib/passenger-contact";
 import PortalRecordPage from "../../_components/PortalRecordPage";
 import PortalPageLink from "../../_components/PortalPageLink";
@@ -29,7 +29,7 @@ const documentClass: Record<DocumentState, string> = {
 };
 
 export default async function DriverPage({ params }: { params: Promise<{ id: string }> }) {
-  if ((await getCurrentAppUser())?.role !== "manager") redirect("/quan-tri/dang-nhap");
+  await requireStaffPage("driver:read");
   const { id } = await params;
   const selectedDriver = await getDriverProfile(id);
   if (!selectedDriver) notFound();

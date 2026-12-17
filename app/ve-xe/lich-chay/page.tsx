@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { ApplicationError } from "../../../modules/shared/application/errors";
-import { requireManager, getCurrentAppUser } from "../../../lib/supabase/server";
+import { requireManager, requireStaffPage } from "../../../lib/supabase/server";
 import { phoneLink } from "../../../lib/passenger-contact";
 import { MANAGED_TRIP_ID, changeTripAvailability, createManagedRoute, importManagedTimetable, managedTimetable, saveManagedTrip,
   timetableAction } from "../../../lib/server/db/managed-timetable";
@@ -29,7 +29,7 @@ function errorMessage(error: unknown) {
 export default async function TimetablePage({ searchParams }: {
   searchParams: Promise<{ chuyen?: string; tao?: string; loi?: string; thanhcong?: string }>;
 }) {
-  if ((await getCurrentAppUser())?.role !== "manager") redirect("/quan-tri/dang-nhap");
+  await requireStaffPage("timetable:manage");
   const { chuyen, tao, loi, thanhcong } = await searchParams;
   if (chuyen && !MANAGED_TRIP_ID.test(chuyen)) notFound();
   const { routes, trips, affected } = await managedTimetable(chuyen);
@@ -44,7 +44,7 @@ export default async function TimetablePage({ searchParams }: {
 
   async function createRoute(fields: FormData) {
     "use server";
-    await requireManager();
+    await requireManager("timetable:manage");
     try { await createManagedRoute(Object.fromEntries(fields)); }
     catch (error) { redirect(destination({ tao: "tuyen", loi: errorMessage(error) })); }
     redirect(destination({ tao: "chuyen", thanhcong: "Đã lưu tuyến." }));
@@ -52,7 +52,7 @@ export default async function TimetablePage({ searchParams }: {
 
   async function saveTrip(fields: FormData) {
     "use server";
-    await requireManager();
+    await requireManager("timetable:manage");
     let id: string;
     try { id = await saveManagedTrip(Object.fromEntries(fields), currentTrip?.id, currentTrip?.version); }
     catch (error) { redirect(destination({ ...formKey, loi: errorMessage(error) })); }
@@ -61,7 +61,7 @@ export default async function TimetablePage({ searchParams }: {
 
   async function changeAvailability(fields: FormData) {
     "use server";
-    await requireManager();
+    await requireManager("timetable:manage");
     if (!currentTrip) notFound();
     const action = timetableAction.safeParse(fields.get("action"));
     const note = String(fields.get("note") ?? "").trim();
@@ -75,7 +75,7 @@ export default async function TimetablePage({ searchParams }: {
 
   async function importSchedule(fields: FormData) {
     "use server";
-    await requireManager();
+    await requireManager("timetable:manage");
     const file = fields.get("schedule");
     if (!(file instanceof File) || file.size === 0 || file.size > MAX_TIMETABLE_CSV_BYTES) {
       redirect(destination({ tao: "csv", loi: "Chọn tệp CSV có dung lượng tối đa 128 KB." }));
@@ -86,7 +86,7 @@ export default async function TimetablePage({ searchParams }: {
     redirect(destination({ thanhcong: `Đã công bố ${count} chuyến từ tệp lịch.` }));
   }
 
-  return <PortalRecordPage activePath="/ve-xe" title={newRoute ? "Thêm tuyến" : newTrip ? "Mở chuyến mới" : importing ? "Nhập lịch chạy" : "Quản lý lịch chạy"}
+  return <PortalRecordPage activePath="/ve-xe" backHref="/ve-xe/danh-sach" title={newRoute ? "Thêm tuyến" : newTrip ? "Mở chuyến mới" : importing ? "Nhập lịch chạy" : "Quản lý lịch chạy"}
     subtitle={trip ? `${trip.route} · ${formatTravelDate(trip.date)} · ${trip.departure}` : undefined}
     actions={<><PortalPageLink href={path}>Danh sách chuyến</PortalPageLink>
       <PortalPageLink href={destination({ tao: "tuyen" })}>Thêm tuyến</PortalPageLink>

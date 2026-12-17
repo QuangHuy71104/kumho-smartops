@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import PortalPageLink from "../_components/PortalPageLink";
 import recordStyles from "../_components/PortalRecords.module.css";
-import { useDemoAccess } from "../_components/access/DemoAccessProvider";
+import { useStaffAccess } from "../_components/access/StaffAccessProvider";
 import { useWorkspaceState } from "../_hooks/useWorkspaceState";
 import {
   cashFlow,
@@ -19,7 +19,7 @@ type Filter = "Tất cả" | InvoiceStatus;
 const EMPTY_PAID_INVOICE_IDS: string[] = [];
 
 export default function FinanceDashboard({ invoiceId, showAnalysis = false }: { invoiceId?: string; showAnalysis?: boolean }) {
-  const { can } = useDemoAccess();
+  const { can } = useStaffAccess();
   const canRecordPayment = can("invoice:record-payment");
   const [filter, setFilter] = useState<Filter>("Tất cả");
   const [message, setMessage] = useState("");

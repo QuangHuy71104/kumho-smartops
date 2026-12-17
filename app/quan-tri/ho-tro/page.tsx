@@ -1,17 +1,15 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import PortalShell from "../../_components/PortalShell";
 import PortalPageLink from "../../_components/PortalPageLink";
 import { getWorkspacePool } from "../../../lib/server/db/workspace-pool.ts";
-import { getCurrentAppUser } from "../../../lib/supabase/server.ts";
+import { requireStaffPage } from "../../../lib/supabase/server.ts";
 import { supportStatus, supportTopicLabel } from "../../../lib/support-request";
 import styles from "../../_components/PortalRecords.module.css";
 
 export const metadata: Metadata = { title: "Hỗ trợ khách hàng" };
 
 export default async function CustomerSupportPage() {
-  const user = await getCurrentAppUser();
-  if (user?.role !== "manager") redirect("/quan-tri/dang-nhap");
+  await requireStaffPage("customer:read");
   const result = await getWorkspacePool().query(
     `SELECT request.id, request.subject, request.topic, request.started_at, request.resolved_at, request.contact_mode,
             CASE WHEN request.contact_mode <> 'anonymous'

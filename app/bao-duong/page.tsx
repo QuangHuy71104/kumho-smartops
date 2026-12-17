@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { readMaintenance } from "../../lib/server/db/relational-workspace-state";
-import { getCurrentAppUser } from "../../lib/supabase/server";
+import { requireStaffPage } from "../../lib/supabase/server";
 import PortalShell from "../_components/PortalShell";
 import PortalPageLink from "../_components/PortalPageLink";
 import MaintenanceDashboard from "./_components/MaintenanceDashboard";
@@ -12,8 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default async function MaintenancePage() {
-  const user = await getCurrentAppUser();
-  if (user?.role !== "manager") redirect("/quan-tri/dang-nhap");
+  await requireStaffPage("maintenance:read");
   const snapshot = await readMaintenance().catch(() => null);
 
   return (

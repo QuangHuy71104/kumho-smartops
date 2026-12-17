@@ -9,8 +9,9 @@ const noStore = { "cache-control": "private, no-store" };
 
 export async function GET(_request: Request, context: Context) {
   try {
-    await requireManager();
-    const data = await listOperationalRecords(operationsKind((await context.params).kind));
+    const kind = operationsKind((await context.params).kind);
+    await requireManager(kind === "orders" ? "cargo-order:read" : "contract:read");
+    const data = await listOperationalRecords(kind);
     return Response.json({ data }, { headers: noStore });
   } catch (error) { return errorProblemResponse(error); }
 }
@@ -18,8 +19,9 @@ export async function GET(_request: Request, context: Context) {
 export async function POST(request: Request, context: Context) {
   try {
     requireSameHostMutation(request);
-    await requireManager();
-    const id = await createOperationalRecord(operationsKind((await context.params).kind), await readBoundedJson(request));
+    const kind = operationsKind((await context.params).kind);
+    await requireManager(kind === "orders" ? "cargo-order:create" : "contract:create");
+    const id = await createOperationalRecord(kind, await readBoundedJson(request));
     return Response.json({ id }, { status: 201, headers: noStore });
   } catch (error) { return errorProblemResponse(error); }
 }

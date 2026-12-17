@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { canOpenPortal, isStaffRole, roleLabels } from "../../lib/staff-access";
+import StaffAccessProvider from "./access/StaffAccessProvider";
 import { type PortalPath } from "../../lib/access-control";
 import { getCurrentAppUser } from "../../lib/supabase/server.ts";
 import DemoNavigation from "./access/DemoNavigation";
@@ -28,11 +30,15 @@ export default async function PortalShell({
 }: PortalShellProps) {
   const pilotMode = process.env.KSOPS_MODE === "pilot";
   const appUser = await getCurrentAppUser();
-  if (appUser?.role !== "manager") {
+  if (!appUser || !isStaffRole(appUser.role)) {
     redirect("/quan-tri/dang-nhap");
   }
 
+  const role = appUser.role;
+  if (!canOpenPortal(role, activePath)) redirect("/quan-tri?loi=phan-quyen");
+
   return (
+    <StaffAccessProvider role={role}>
     <div className={styles.shell}>
       <a className={styles.skipLink} href="#noi-dung-chinh">
         Bỏ qua điều hướng
@@ -55,8 +61,8 @@ export default async function PortalShell({
         ) : null}
 
         {pilotMode
-          ? <PilotNavigation activePath={activePath} />
-          : <DemoNavigation activePath={activePath} />}
+          ? <PilotNavigation role={role} activePath={activePath} />
+          : <DemoNavigation role={role} activePath={activePath} />}
 
         {pilotMode ? (
           <div className={styles.safetyNote}>
@@ -85,7 +91,7 @@ export default async function PortalShell({
                 <a href={`/auth/login?returnTo=${encodeURIComponent(activePath)}`}>Kết nối Cargo</a>
               </nav>
             ) : null}
-            <ManagerAccountMenu name={appUser.displayName} />
+            <ManagerAccountMenu roleLabel={roleLabels[role]} name={appUser.displayName} />
           </div>
         </header>
 
@@ -116,5 +122,6 @@ export default async function PortalShell({
         </footer>
       </div>
     </div>
+    </StaffAccessProvider>
   );
 }

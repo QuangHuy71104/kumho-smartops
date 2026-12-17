@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { listDriversWithCompliance } from "../../lib/server/db/driver-workforce";
-import { getCurrentAppUser } from "../../lib/supabase/server";
+import { requireStaffPage } from "../../lib/supabase/server";
 import PortalPageLink from "../_components/PortalPageLink";
 import PortalShell from "../_components/PortalShell";
 import DriversDashboard from "./_components/DriversDashboard";
@@ -12,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default async function DriversPage() {
-  if ((await getCurrentAppUser())?.role !== "manager") redirect("/quan-tri/dang-nhap");
+  await requireStaffPage("driver:read");
   const drivers = await listDriversWithCompliance();
   return (
     <PortalShell

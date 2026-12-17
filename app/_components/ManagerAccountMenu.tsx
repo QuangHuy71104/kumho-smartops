@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { profileInitials } from "../(public)/_lib/account-profile";
 import styles from "./PortalShell.module.css";
 
-export default function ManagerAccountMenu({ name }: { name: string }) {
+export default function ManagerAccountMenu({ name, roleLabel }: { name: string; roleLabel: string }) {
   const menu = useRef<HTMLDetailsElement>(null);
   const trigger = useRef<HTMLElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -37,10 +37,11 @@ export default function ManagerAccountMenu({ name }: { name: string }) {
     <div className={styles.operatorProfile}>
       <details className={styles.operatorMenu} ref={menu}>
         <summary className={styles.operatorTrigger} ref={trigger} aria-label="Tài khoản quản lý">
-          <span className={styles.operatorIdentity}><strong>{name}</strong><small>Quản lý · KSOps</small></span>
+          <span className={styles.operatorIdentity}><strong>{name}</strong><small>{roleLabel} · KSOps</small></span>
           <span className={styles.operatorAvatar} aria-hidden="true">{profileInitials(name)}</span>
         </summary>
         <div className={styles.operatorDropdown}>
+          <small>{roleLabel}</small>
           <button type="button" aria-haspopup="dialog" onClick={() => {
             if (menu.current) menu.current.open = false;
             dialog.current?.showModal();

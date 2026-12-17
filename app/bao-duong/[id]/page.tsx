@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { redirect, notFound } from "next/navigation";
+import { notFound } from "next/navigation";
 import { readMaintenance } from "../../../lib/server/db/relational-workspace-state";
-import { getCurrentAppUser } from "../../../lib/supabase/server";
+import { requireStaffPage } from "../../../lib/supabase/server";
 import PortalRecordPage from "../../_components/PortalRecordPage";
 import { operatingDate } from "../../_lib/operating-time";
 import { MaintenanceDetails } from "../_components/MaintenanceDashboard";
@@ -9,7 +9,7 @@ import { MaintenanceDetails } from "../_components/MaintenanceDashboard";
 export const metadata: Metadata = { title: "Chi tiết lệnh bảo dưỡng" };
 
 export default async function MaintenanceOrderPage({ params }: { params: Promise<{ id: string }> }) {
-  if ((await getCurrentAppUser())?.role !== "manager") redirect("/quan-tri/dang-nhap");
+  await requireStaffPage("maintenance:read");
   const snapshot = await readMaintenance().catch(() => null);
   const { id } = await params;
   const order = snapshot?.workOrders.find((item) => item.id === id);

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { readTicketCatalog } from "../../../lib/server/db/relational-workspace-state";
-import { getCurrentAppUser } from "../../../lib/supabase/server";
+import { requireStaffPage } from "../../../lib/supabase/server";
 import { operatingDate } from "../../_lib/operating-time";
 import PortalRecordPage from "../../_components/PortalRecordPage";
 import PortalPageLink from "../../_components/PortalPageLink";
@@ -10,7 +9,7 @@ import records from "../../_components/PortalRecords.module.css";
 export const metadata: Metadata = { title: "Chi tiết trong ca" };
 
 export default async function ShiftOverviewPage() {
-  if ((await getCurrentAppUser())?.role !== "manager") redirect("/quan-tri/dang-nhap");
+  await requireStaffPage("timetable:manage");
   const { trips, routes } = await readTicketCatalog();
   const today = operatingDate();
   const todaysTrips = trips.filter((trip) => trip.date === today);

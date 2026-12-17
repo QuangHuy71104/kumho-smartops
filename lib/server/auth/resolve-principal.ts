@@ -51,7 +51,7 @@ export async function resolvePrincipal(
  */
 export async function requireServerPrincipal(request: Request): Promise<ServerPrincipal> {
   requirePilotConfig();
-  const manager = await requireManager();
+  const manager = await requireManager("cargo-order:read");
   const principal = await resolvePrincipal(request, {
     verifier: getAuth0SessionVerifier(),
     directory: getInternalPrincipalDirectory(),

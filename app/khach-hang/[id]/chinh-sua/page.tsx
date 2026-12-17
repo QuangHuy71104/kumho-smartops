@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getCustomerProfile } from "../../../../lib/server/db/customer-crm";
-import { getCurrentAppUser } from "../../../../lib/supabase/server";
+import { requireStaffPage } from "../../../../lib/supabase/server";
 import PortalShell from "../../../_components/PortalShell";
 import CustomerProfileForm from "../../_components/CustomerProfileForm";
 
 export const metadata: Metadata = { title: "Chỉnh sửa khách hàng" };
 
 export default async function EditCustomerPage({ params }: { params: Promise<{ id: string }> }) {
-  if ((await getCurrentAppUser())?.role !== "manager") redirect("/quan-tri/dang-nhap");
+  await requireStaffPage("customer:read");
   const { id } = await params;
   const customer = await getCustomerProfile(id);
   if (!customer) notFound();

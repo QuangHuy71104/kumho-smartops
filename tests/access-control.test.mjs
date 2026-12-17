@@ -139,7 +139,7 @@ test("every portal route is visible to at least one role", () => {
   }
 });
 
-test("business mutation clients enforce demo permissions in handlers and controls", async () => {
+test("business mutation clients enforce staff permissions in handlers and controls", async () => {
   const clients = [
     ["app/don-hang/_components/OrderWorkspace.tsx", ["cargo-order:create", "cargo-order:transition", "cargo-order:resolve-exception"]],
     ["app/dieu-phoi/_components/DispatchBoard.tsx", ["dispatch:assign", "dispatch:auto-assign"]],
@@ -151,7 +151,7 @@ test("business mutation clients enforce demo permissions in handlers and control
 
   for (const [path, permissions] of clients) {
     const source = await readFile(join(root, path), "utf8");
-    assert.match(source, /useDemoAccess\(\)/, `${path} must consume the access context`);
+    assert.match(source, /useStaffAccess\(\)/, `${path} must consume the access context`);
     assert.match(source, /if\s*\(!can/, `${path} must guard its mutation handler`);
     assert.match(source, /disabled=\{[^}]*!can/, `${path} must disable unauthorized mutation controls`);
     for (const permission of permissions) {

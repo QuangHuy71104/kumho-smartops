@@ -10,7 +10,7 @@ import { ApplicationError } from "../../../../../modules/shared/application/erro
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     requireSameHostMutation(request);
-    await requireManager();
+    await requireManager("customer:manage");
     const { id } = await params;
     if (!CRM_PROFILE_ID.test(id)) throw new ApplicationError("NOT_FOUND", "Không tìm thấy hồ sơ khách hàng.");
     const fields = customerProfileInput.safeParse(await readBoundedJson(request));

@@ -12,7 +12,7 @@ const phoneLookup = z.strictObject({ phone: customerPhoneInput });
 export async function POST(request: Request) {
   try {
     requireSameHostMutation(request);
-    await requireManager();
+    await requireManager("customer:read");
     const input = phoneLookup.safeParse(await readBoundedJson(request));
     if (!input.success) throw new ApplicationError("VALIDATION_FAILED", "Nhập số điện thoại hợp lệ từ 7 đến 15 chữ số.");
     const contact = await findCustomerContactByPhone(input.data.phone);

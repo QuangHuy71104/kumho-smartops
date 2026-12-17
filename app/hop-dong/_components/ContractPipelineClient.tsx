@@ -4,7 +4,7 @@ import { type FormEvent, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import PortalPageLink from "../../_components/PortalPageLink";
 import recordStyles from "../../_components/PortalRecords.module.css";
-import { useDemoAccess } from "../../_components/access/DemoAccessProvider";
+import { useStaffAccess } from "../../_components/access/StaffAccessProvider";
 import { operationRequest, useOperationalRecords } from "../../_hooks/useOperationalRecords";
 import OperationsContactFields from "../../_components/OperationsContactFields";
 import OperationsContactCard from "../../_components/OperationsContactCard";
@@ -32,7 +32,7 @@ const contractsPath = "/api/manager/operations/contracts";
 
 export default function ContractPipelineClient({ requestId, create = false }: { requestId?: string; create?: boolean }) {
   const router = useRouter();
-  const { can } = useDemoAccess();
+  const { can } = useStaffAccess();
   const canCreateContract = can("contract:create");
   const canTransitionContract = can("contract:transition");
   const { records: requests, setRecords, loaded, loadError, reload } = useOperationalRecords<ContractRequest>(contractsPath, !create);

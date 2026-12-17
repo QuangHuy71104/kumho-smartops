@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { readTicketCatalog } from "../../lib/server/db/relational-workspace-state";
 import { readPassengerReport } from "../../lib/server/db/passenger-report";
 import { getWorkspacePool } from "../../lib/server/db/workspace-pool";
-import { getCurrentAppUser } from "../../lib/supabase/server";
+import { roleLabels, staffCan } from "../../lib/staff-access";
+import { requireStaffPage } from "../../lib/supabase/server";
 import { operatingDate } from "../_lib/operating-time";
 import PortalShell from "../_components/PortalShell";
 import PortalPageLink from "../_components/PortalPageLink";
@@ -13,31 +13,41 @@ import records from "../_components/PortalRecords.module.css";
 
 export const metadata: Metadata = { title: "Bàn điều hành quản lý" };
 
-export default async function ManagerDashboardPage() {
-  if ((await getCurrentAppUser())?.role !== "manager") redirect("/quan-tri/dang-nhap");
-  const [catalog, revenue, { rows: [support] }] = await Promise.all([
+export default async function ManagerDashboardPage({ searchParams }: { searchParams: Promise<{ loi?: string }> }) {
+  const { role } = await requireStaffPage("dashboard:read");
+  const { loi } = await searchParams;
+  const [catalog, revenue, support] = await Promise.all([
     readTicketCatalog(),
-    readPassengerReport(7),
-    getWorkspacePool().query<{ count: number }>("SELECT count(*)::int AS count FROM public.customer_support_requests WHERE resolved_at IS NULL"),
+    staffCan(role, "report:read") ? readPassengerReport(7) : null,
+    staffCan(role, "customer:read") ? getWorkspacePool().query<{ count: number }>("SELECT count(*)::int AS count FROM public.customer_support_requests WHERE resolved_at IS NULL") : null,
   ]);
   const today = operatingDate();
   const tripsToday = catalog.trips.filter((trip) => trip.date === today);
   const seatsHeld = tripsToday.reduce((total, trip) => total + trip.reservedSeats.length, 0);
-  const net = revenue.reduce((total, row) => total + Number(row.gross) - Number(row.refunded), 0);
+  const net = revenue?.reduce((total, row) => total + Number(row.gross) - Number(row.refunded), 0);
   return (
-    <PortalShell activePath="/quan-tri" eyebrow="Quản lý vận hành" title="Tổng quan" subtitle="Theo dõi bán vé, điều phối và công việc trong ca."
-      headerActions={<PortalPageLink href="/quan-tri/tin-tuc">Quản lý tin tức</PortalPageLink>}>
+    <PortalShell activePath="/quan-tri" eyebrow={roleLabels[role]} title="Tổng quan"
+      subtitle={role === "manager" ? "Theo dõi bán vé, điều phối và công việc trong ca." : "Theo dõi chuyến xe và công việc trong ca."}
+      headerActions={<div className={records.actions}>
+        {staffCan(role, "news:manage") && <PortalPageLink href="/quan-tri/tin-tuc">Quản lý tin tức</PortalPageLink>}
+        {staffCan(role, "staff:manage") && <PortalPageLink href="/quan-tri/phan-quyen" primary>Phân quyền nhân viên</PortalPageLink>}
+      </div>}>
+      {loi === "phan-quyen" && <p role="alert">Bạn chưa được cấp quyền vào mục này. Hãy liên hệ quản lý tổng nếu cần truy cập.</p>}
       <section className={reports.metricGrid} aria-label="Tổng quan từ dữ liệu vận hành">
         <article><span>Chuyến còn mở lịch hôm nay</span><strong>{tripsToday.length}</strong></article>
         <article><span>Chỗ đã giữ trên các chuyến này</span><strong>{seatsHeld}</strong></article>
-        <article><span>Thu sau hoàn theo ngày chạy · 7 ngày</span><strong>{formatDemoPrice(net)}</strong></article>
-        <article><span>Yêu cầu hỗ trợ chưa hoàn tất</span><strong>{support.count}</strong></article>
+        {net !== undefined && <article><span>Thu sau hoàn theo ngày chạy · 7 ngày</span><strong>{formatDemoPrice(net)}</strong></article>}
+        {support && <article><span>Yêu cầu hỗ trợ chưa hoàn tất</span><strong>{support.rows[0].count}</strong></article>}
       </section>
       <nav className={records.actions} aria-label="Đi tới phân hệ">
-        <PortalPageLink href="/ve-xe/lich-chay" primary>Quản lý lịch chạy</PortalPageLink>
-        <PortalPageLink href="/quan-tri/trong-ca">Lịch chạy trong ngày</PortalPageLink>
-        <PortalPageLink href="/quan-tri/ho-tro">Xử lý hỗ trợ</PortalPageLink>
-        <PortalPageLink href="/bao-cao">Báo cáo vé</PortalPageLink>
+        {staffCan(role, "booking:create") && <PortalPageLink href="/ve-xe" primary>Bán vé mới</PortalPageLink>}
+        {staffCan(role, "timetable:manage") && <>
+          <PortalPageLink href="/ve-xe/lich-chay" primary>Quản lý lịch chạy</PortalPageLink>
+          <PortalPageLink href="/quan-tri/trong-ca">Lịch chạy trong ngày</PortalPageLink>
+        </>}
+        {staffCan(role, "customer:read") && <PortalPageLink href="/quan-tri/ho-tro">Xử lý hỗ trợ</PortalPageLink>}
+        {staffCan(role, "report:read") && <PortalPageLink href="/bao-cao" primary>Báo cáo vé</PortalPageLink>}
+        <PortalPageLink href="/ve-xe/danh-sach">Vé đã đặt</PortalPageLink>
       </nav>
     </PortalShell>
   );

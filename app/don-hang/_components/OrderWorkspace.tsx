@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import PortalPageLink from "../../_components/PortalPageLink";
 import listStyles from "../../_components/PortalRecords.module.css";
-import { useDemoAccess } from "../../_components/access/DemoAccessProvider";
+import { useStaffAccess } from "../../_components/access/StaffAccessProvider";
 import { operationRequest, useOperationalRecords } from "../../_hooks/useOperationalRecords";
 import OperationsContactCard from "../../_components/OperationsContactCard";
 import type { OperationsContact } from "../../../lib/operations-contact";
@@ -153,7 +153,7 @@ function OrderDetail({
 
 export default function OrderWorkspace({ orderId, create = false }: { orderId?: string; create?: boolean }) {
   const router = useRouter();
-  const { can } = useDemoAccess();
+  const { can } = useStaffAccess();
   const canCreateOrder = can("cargo-order:create");
   const { records: orders, setRecords, loaded, loadError, reload } = useOperationalRecords<TransportOrder>(ordersPath, !create);
   const [filters, setFilters] = useState(initialFilters);

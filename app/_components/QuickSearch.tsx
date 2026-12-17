@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { useDemoAccess } from "./access/DemoAccessProvider";
+import { useStaffAccess } from "./access/StaffAccessProvider";
 import styles from "./PortalShell.module.css";
 
 const orderSearchHref = "/don-hang#order-search";
 
 export default function QuickSearch() {
   const router = useRouter();
-  const { can } = useDemoAccess();
+  const { can } = useStaffAccess();
   const mayReadOrders = can("cargo-order:read");
 
   useEffect(() => {

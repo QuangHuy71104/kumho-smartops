@@ -487,6 +487,7 @@
   text-align: left;
 }
 
+.operatorDropdown small { display: block; padding: 8px 14px; color: #526071; }
 .operatorDropdown button:hover { background: #fff2f3; }
 
 .operatorDialog {

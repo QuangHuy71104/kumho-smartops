@@ -190,7 +190,9 @@ test("customer checkout authenticates server-side and revalidates seats in one t
   assert.match(storage, /DELETE FROM public\.trip_reserved_seats WHERE booking_id = \$1/);
   assert.match(storage, /ticket_price/);
   assert.match(storage, /ROLLBACK/);
-  assert.equal(counter.match(/await requireManager\(\)/g)?.length, 3);
+  assert.match(counter, /await requireManager\("booking:read"\)/);
+  assert.match(counter, /await requireManager\("booking:create"\)/);
+  assert.match(counter, /await requireManager\(bookingCommandPermission\[command.action\]\)/);
   assert.doesNotMatch(route, /totalAmount:\s*z\./);
 });
 
@@ -203,11 +205,11 @@ test("Google customers and issued manager credentials use separate sign-in route
   ]);
   assert.match(google, /provider: "google"/);
   assert.match(admin, /signInWithPassword/);
-  assert.match(admin, /profileRole\(data\.user\) !== "manager"/);
+  assert.match(admin, /!isStaffRole\(await profileRole\(data\.user\)\)/);
   assert.match(admin, /location: bookingPath\(`\/quan-tri\/dang-nhap\?error=\$\{reason\}`\)/);
   assert.match(admin, /location: bookingPath\("\/quan-tri"\)/);
   assert.match(signout, /location: bookingPath\("\/"\)/);
-  assert.match(shell, /appUser\?\.role !== "manager"/);
+  assert.match(shell, /!isStaffRole\(appUser\.role\)/);
   assert.match(shell, /quan-tri\/dang-nhap/);
   assert.equal(customerReturn("/#gio-ve"), "/dat-ve#gio-ve");
   assert.equal(customerReturn("/#ho-tro"), "/ho-tro");

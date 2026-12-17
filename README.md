@@ -10,10 +10,13 @@ KSOps bao quát đội xe, tài xế, đơn vận chuyển hàng hóa, điều p
 |---|---|
 | Khách | Tìm tuyến, xem lịch chạy, chọn loại xe và ghế, chỉnh giỏ vé, chọn trung chuyển, tra cứu bằng mã vé và số điện thoại, xem tin tức, hóa đơn, liên hệ và trò chuyện với Bíp. |
 | Khách đăng nhập Google | Hoàn thiện hồ sơ trước khi đặt vé, theo dõi **Vé của tôi** và **Lịch sử mua vé**, hủy hoặc đặt lại, tải hoặc chia sẻ QR theo ghế. Có thể chọn tiền mặt hoặc VNPay Sandbox khi môi trường đã được cấu hình. |
-| Manager | Xem tổng quan, bán và quét vé, quản lý thanh toán tại quầy, thông tin trung chuyển và gửi đồ, đơn hàng, hợp đồng, khách hàng, hỗ trợ, điều phối, đội xe, tài xế, lịch ca và bảo dưỡng. |
+| Bán vé và CSKH | Bán, sửa, hủy vé, thu tiền, xử lý thông tin khách hàng, hỗ trợ, đơn hàng và hợp đồng. |
+| Điều hành | Quản lý lịch chạy, quét vé, trung chuyển, điều phối, đội xe, tài xế, ca làm và bảo dưỡng. |
+| Kế toán | Xem vé, đối soát thanh toán, ghi nhận hoàn tiền, quản lý hóa đơn, công nợ và báo cáo. |
+| Quản lý tổng | Xem và xử lý toàn bộ phân hệ KSOps, quản lý công việc, tin tức và phân quyền nhân viên. |
 
 - Trang khách có tiếng Việt, tiếng Anh, giao diện sáng và tối. Bíp dùng Gemini với kiến thức dịch vụ của KumhoGo.
-- Danh bạ dùng số điện thoại để tìm hồ sơ. Manager được sửa hồ sơ do quầy tạo và cập nhật số điện thoại với lịch sử số cũ. Khách Google cập nhật các thông tin hồ sơ còn lại từ tài khoản của mình.
+- Danh bạ dùng số điện thoại để tìm hồ sơ. Quản lý tổng và nhân viên bán vé được sửa hồ sơ do quầy tạo và cập nhật số điện thoại với lịch sử số cũ. Khách Google cập nhật các thông tin hồ sơ còn lại từ tài khoản của mình.
 - Khách có thể chọn địa chỉ trên bản đồ khi hoàn thiện hồ sơ hoặc yêu cầu trung chuyển. Phí trung chuyển là 30.000 đồng.
 - Lịch chạy theo giờ Việt Nam, có các loại xe ghế ngồi, giường nằm và giường phòng tùy tuyến. Chuyến đóng đặt chỗ 30 phút trước giờ khởi hành.
 - Manager nhập từng chuyến hoặc nhập CSV tại **Bán vé → Quản lý lịch chạy**. Website mở bán các chuyến đã công bố. Hệ thống đã dừng tạo đơn tự động, còn lịch sử được giữ lại và các chỗ tự động chưa thanh toán vẫn được giải phóng khi hết hạn.
@@ -35,7 +38,7 @@ Mở `http://localhost:3000`. Kiểm tra bằng `npm run check` và `npm run bui
 1. Tạo project Supabase dành cho môi trường phát triển. Bật Google trong Supabase Auth và cấu hình callback theo môi trường.
 2. Điền các biến bên dưới vào `.env.local`. Dùng tài khoản migration riêng để chuẩn bị cơ sở dữ liệu.
 3. Chạy `npm run db:setup:supabase` để áp dụng migration và seed dữ liệu trình diễn trên database được chỉ định bởi `MIGRATION_DATABASE_URL`. Khi cập nhật schema riêng, chạy `npm run db:migrate` với biến đó trong môi trường shell.
-4. Tạo người dùng email/mật khẩu trong Supabase Auth rồi chạy `SELECT public.promote_user_to_manager('manager@example.com');` bằng tài khoản migration để cấp quyền quản lý. Khách Google được cấp vai trò `customer` khi hồ sơ được tạo.
+4. Tạo người dùng email/mật khẩu trong Supabase Auth rồi chạy `SELECT public.promote_user_to_manager('manager@example.com');` bằng tài khoản migration để cấp quyền quản lý tổng ban đầu. Với các tài khoản email tiếp theo, vào **Tổng quan → Phân quyền nhân viên** để cấp, đổi hoặc thu hồi quyền KSOps. Khách Google được cấp vai trò `customer` khi hồ sơ được tạo.
 
 Trong Google Cloud, dùng URL callback Supabase dạng `https://<project-ref>.supabase.co/auth/v1/callback`. Trong Supabase **Authentication → URL Configuration**, đặt **Site URL** theo tên miền triển khai và thêm `/auth/customer/callback` cho từng origin dùng đăng nhập, chẳng hạn `http://localhost:3000/auth/customer/callback` khi chạy cục bộ.
 

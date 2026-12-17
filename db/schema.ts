@@ -659,6 +659,15 @@ export const appUserProfiles = pgTable("app_user_profiles", {
   ...mutableTimestamps(),
 });
 
+export const staffRoleChanges = pgTable("staff_role_changes", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  actorId: uuid("actor_id").notNull(),
+  targetId: uuid("target_id").notNull(),
+  oldRole: varchar("old_role", { length: 16 }).notNull(),
+  newRole: varchar("new_role", { length: 16 }).notNull(),
+  changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const driverShifts = pgTable("driver_shifts", {
   id: varchar("id", { length: 32 }).primaryKey(),
   driverId: varchar("driver_id", { length: 24 }).notNull().references(() => relationalDrivers.id),

@@ -7,6 +7,7 @@ import { readBoundedJson } from "../../../../../lib/server/http/json-body.ts";
 import { errorProblemResponse } from "../../../../../lib/server/http/problem.ts";
 import { requestIdFromHeaders, REQUEST_ID_HEADER } from "../../../../../lib/server/http/request-id.ts";
 import { decodeWorkspaceStateKey, isJsonValue } from "../../../../../lib/workspace-state.ts";
+import { workspaceRead, workspaceWrite } from "../../../../../lib/staff-access.ts";
 import { requireManager } from "../../../../../lib/supabase/server.ts";
 
 export const dynamic = "force-dynamic";
@@ -45,8 +46,8 @@ async function stateKey(context: RouteContext) {
 export async function GET(request: Request, context: RouteContext) {
   const requestId = requestIdFromHeaders(request.headers);
   try {
-    await requireManager();
     const key = await stateKey(context);
+    await requireManager(workspaceRead[key]);
     const data = await readRelationalWorkspaceState(key);
     return Response.json(
       { data, meta: { key, source: "relational", requestId } },
@@ -60,9 +61,9 @@ export async function GET(request: Request, context: RouteContext) {
 export async function PUT(request: Request, context: RouteContext) {
   const requestId = requestIdFromHeaders(request.headers);
   try {
-    await requireManager();
     requireSameHost(request);
     const key = await stateKey(context);
+    await requireManager(workspaceWrite[key]);
     const body = await readBoundedJson(request);
     if (typeof body !== "object" || body === null || Array.isArray(body) || !("data" in body)) {
       throw new ApplicationError("BAD_REQUEST", "Payload phải có trường data.");

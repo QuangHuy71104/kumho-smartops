@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { listCustomerProfiles } from "../../lib/server/db/customer-crm";
-import { getCurrentAppUser } from "../../lib/supabase/server";
+import { requireStaffPage } from "../../lib/supabase/server";
 import PortalShell from "../_components/PortalShell";
 import CustomerList from "./_components/CustomerList";
 import styles from "./Customers.module.css";
@@ -13,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function CustomersPage() {
-  if ((await getCurrentAppUser())?.role !== "manager") redirect("/quan-tri/dang-nhap");
+  await requireStaffPage("customer:read");
   const customers = await listCustomerProfiles();
   return (
     <PortalShell

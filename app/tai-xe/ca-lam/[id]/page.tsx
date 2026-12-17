@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { getDriverShift, listDrivers } from "../../../../lib/server/db/driver-workforce";
-import { getCurrentAppUser } from "../../../../lib/supabase/server";
+import { requireStaffPage } from "../../../../lib/supabase/server";
 import PortalRecordPage from "../../../_components/PortalRecordPage";
 import styles from "../../../_components/PortalRecords.module.css";
 import { operatingDate } from "../../../_lib/operating-time";
@@ -12,7 +12,7 @@ import { attendanceLabel, formatShiftTime, workedMinutes } from "../../_lib/work
 export const metadata: Metadata = { title: "Chi tiết ca và chấm công" };
 
 export default async function DriverShiftPage({ params }: { params: Promise<{ id: string }> }) {
-  if ((await getCurrentAppUser())?.role !== "manager") redirect("/quan-tri/dang-nhap");
+  await requireStaffPage("driver:read");
   const { id } = await params;
   const [shift, drivers] = await Promise.all([getDriverShift(id), listDrivers()]);
   if (!shift) notFound();

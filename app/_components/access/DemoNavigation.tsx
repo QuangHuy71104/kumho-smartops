@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { canOpenPortal, staffCan, type StaffRole } from "../../../lib/staff-access";
 import Link from "next/link";
 import {
   PORTAL_ROUTES,
@@ -19,7 +20,7 @@ const OPERATOR_SECTIONS = [
   },
 ] as const satisfies readonly { label: string; paths: readonly PortalPath[] }[];
 
-export default function DemoNavigation({ activePath }: { activePath: PortalPath }) {
+export default function DemoNavigation({ activePath, role }: { activePath: PortalPath; role: StaffRole }) {
   const navigationRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -31,7 +32,8 @@ export default function DemoNavigation({ activePath }: { activePath: PortalPath 
   return (
     <nav ref={navigationRef} className={styles.navigation} aria-label="Điều hướng nghiệp vụ">
       {OPERATOR_SECTIONS.map((section, sectionIndex) => {
-        const routes = section.paths.map((path) => PORTAL_ROUTES.find((route) => route.path === path)).filter((route) => route !== undefined);
+        const routes = section.paths.map((path) => PORTAL_ROUTES.find((route) => route.path === path)).filter((route) => route !== undefined).filter((route) => canOpenPortal(role, route.path));
+        if (!routes.length) return null;
         return (
         <div className={styles.navGroup} key={section.label}>
           <p className={`${styles.navLabel} ${sectionIndex > 0 ? styles.projectLabel : ""}`}>
@@ -43,12 +45,12 @@ export default function DemoNavigation({ activePath }: { activePath: PortalPath 
               return (
                 <Link
                   className={isActive ? styles.navItemActive : styles.navItem}
-                  href={route.path}
+                  href={route.path === "/ve-xe" && !staffCan(role, "booking:create") ? "/ve-xe/danh-sach" : route.path}
                   key={route.path}
                   aria-current={isActive ? "page" : undefined}
                 >
                   <span className={styles.navIcon} aria-hidden="true">{route.short}</span>
-                  <span>{route.label}</span>
+                  <span>{route.path === "/ve-xe" && !staffCan(role, "booking:create") ? "Vé đã đặt" : route.label}</span>
                 </Link>
               );
             })}

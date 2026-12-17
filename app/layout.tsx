@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Be_Vietnam_Pro, IBM_Plex_Mono } from "next/font/google";
-import DemoAccessProvider from "./_components/access/DemoAccessProvider";
 import "./globals.css";
 
 const sans = Be_Vietnam_Pro({
@@ -59,7 +58,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="vi" data-scroll-behavior="smooth">
       <body className={`${sans.variable} ${mono.variable}`}>
-        <DemoAccessProvider>{children}</DemoAccessProvider>
+        {children}
       </body>
     </html>
   );

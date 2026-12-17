@@ -2,6 +2,7 @@ import { bookingPath } from "../../../lib/booking-demo-path";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { isCustomerAuthConfigured } from "../../../lib/supabase/config.ts";
+import { isStaffRole } from "../../../lib/staff-access";
 import { getCurrentAppUser } from "../../../lib/supabase/server.ts";
 import styles from "./login.module.css";
 
@@ -10,13 +11,13 @@ export const metadata: Metadata = { title: "Đăng nhập quản lý", robots: {
 
 const errorMessages: Record<string, string> = {
   "auth-config": "Supabase Auth chưa được cấu hình cho môi trường này.",
-  credentials: "Email hoặc mật khẩu quản trị không chính xác.",
-  forbidden: "Tài khoản này chưa được cấp quyền quản trị.",
+  credentials: "Email hoặc mật khẩu không chính xác.",
+  forbidden: "Tài khoản này chưa được cấp quyền truy cập KSOps.",
 };
 
 export default async function AdminLoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const user = await getCurrentAppUser();
-  if (user?.role === "manager") redirect("/quan-tri");
+  if (isStaffRole(user?.role)) redirect("/quan-tri");
   const query = await searchParams;
   const configured = isCustomerAuthConfigured();
   const error = query.error ? errorMessages[query.error] : null;
@@ -29,7 +30,7 @@ export default async function AdminLoginPage({ searchParams }: { searchParams: P
         <div className={styles.intro}><h1>Đăng nhập quản lý</h1><p>Dùng tài khoản được nhà xe cấp để quản lý vé và vận hành chuyến xe.</p></div>
         {error ? <p className={styles.alert}>{error}</p> : null}
         <form className={styles.form} action={bookingPath("/auth/admin/login")} method="post">
-          <label>Email quản lý<input type="email" name="email" autoComplete="username" placeholder="Email được nhà xe cấp" required /></label>
+          <label>Email nhân viên<input type="email" name="email" autoComplete="username" placeholder="Email được nhà xe cấp" required /></label>
           <label>Mật khẩu<input type="password" name="password" autoComplete="current-password" minLength={8} placeholder="Nhập mật khẩu" required /></label>
           <button type="submit" disabled={!configured}>Đăng nhập trang quản lý</button>
         </form>

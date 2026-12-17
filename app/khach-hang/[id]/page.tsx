@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { getCustomerProfile } from "../../../lib/server/db/customer-crm";
-import { getCurrentAppUser } from "../../../lib/supabase/server";
+import { requireStaffPage } from "../../../lib/supabase/server";
 import PortalShell from "../../_components/PortalShell";
 import CustomerSurveyInvite from "../_components/CustomerSurveyInvite";
 import ChangeCustomerPhone from "../_components/ChangeCustomerPhone";
@@ -17,7 +17,7 @@ const percent = new Intl.NumberFormat("vi-VN", { style: "percent", maximumFracti
 const dateLabel = (date: string) => date.split("-").reverse().join("/");
 
 export default async function CustomerDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  if ((await getCurrentAppUser())?.role !== "manager") redirect("/quan-tri/dang-nhap");
+  await requireStaffPage("customer:read");
   const { id } = await params;
   const customer = await getCustomerProfile(id);
   if (!customer) notFound();

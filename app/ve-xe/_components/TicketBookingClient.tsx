@@ -10,7 +10,7 @@ import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { PARCEL_NOTE_MAX, PARCEL_QUANTITY_MAX, TRANSFER_ADDRESS_MAX, TRANSFER_ADDRESS_MIN, TRANSFER_FEE } from "../../../lib/passenger-services";
 import { PHONE_PATTERN, mapPointHref, phoneLink, validPassengerName, validPassengerPhone, validStreetAddress } from "../../../lib/passenger-contact";
 import { isCustomerContactLocked } from "../../../lib/customer-identity";
-import { useDemoAccess } from "../../_components/access/DemoAccessProvider";
+import { useStaffAccess } from "../../_components/access/StaffAccessProvider";
 import { OPERATING_TIME_ZONE } from "../../_lib/operating-time";
 import { SEAT_LAYOUTS, seatLayout } from "../_lib/seat-layout";
 import SeatDeckPicker from "./SeatDeckPicker";
@@ -137,10 +137,12 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
   initialSearch?: { routeId: string; date: string };
 }) {
   const router = useRouter();
-  const { can } = useDemoAccess();
+  const { can } = useStaffAccess();
   const canCreateBooking = can("booking:create");
   const canCancelBooking = can("booking:cancel");
-  const canRecordPayment = can("invoice:record-payment");
+  const canRecordPayment = can("booking:collect");
+  const canRefund = can("booking:refund");
+  const showLogistics = can("customer:read") || can("boarding:scan");
   const [workspace, setWorkspace] = useState(EMPTY_WORKSPACE);
   const { bookings: visibleBookings, routes: ticketRoutes, trips: ticketTrips } = workspace;
   const [busy, setBusy] = useState(false);
@@ -275,7 +277,7 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
   async function updateBooking(id: string, action: "cancel" | "record-payment" | "record-refund", details?: {
     cashAmount?: number; amount?: number; reference?: string;
   }) {
-    if (!(action === "cancel" ? canCancelBooking : canRecordPayment)) {
+    if (!(action === "cancel" ? canCancelBooking : action === "record-refund" ? canRefund : canRecordPayment)) {
       setAnnouncement("Tài khoản chưa được cấp quyền thực hiện thao tác này.");
       return;
     }
@@ -485,7 +487,7 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
         <div className={styles.historyHeading}>
           <div><h2 id="booking-history-title">Hành khách đã đặt vé</h2><p>{visibleBookings.length} đặt chỗ · {unpaidCount} chưa thanh toán</p></div>
           <div className={styles.historyControls}>
-            <label><span className="sr-only">Tìm hành khách</span><input placeholder="Tìm tên, SĐT, mã vé..." type="search" value={bookingSearch} onChange={(event) => setBookingSearch(event.target.value)} /></label>
+            <label><span className="sr-only">Tìm hành khách</span><input placeholder={showLogistics ? "Tìm tên, SĐT, mã vé..." : "Tìm tên, mã vé, tuyến..."} type="search" value={bookingSearch} onChange={(event) => setBookingSearch(event.target.value)} /></label>
             <button type="button" aria-pressed={onlineOnly} onClick={() => setOnlineOnly((active) => !active)}>Đặt online ({onlineCount})</button>
             <button type="button" aria-pressed={pendingRefundsOnly} onClick={() => setPendingRefundsOnly((active) => !active)}>Đang hoàn tiền ({pendingRefunds})</button>
             <button type="button" disabled={busy} onClick={reloadBookings}>Làm mới</button>
@@ -515,7 +517,7 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
               </div>
             </div>
             <dl className={styles.bookingDetailGrid}>
-              <div><dt>Số điện thoại khi đặt</dt><dd>{selectedBooking.customerPhone}</dd></div>
+              {selectedBooking.customerPhone && <div><dt>{can("customer:read") ? "Số điện thoại khi đặt" : "Điện thoại liên hệ"}</dt><dd>{selectedBooking.customerPhone}</dd></div>}
               {selectedBooking.customerContact && <>
                 <div><dt>Tên trong hồ sơ hiện tại</dt><dd>{selectedBooking.customerContact.name}</dd></div>
                 <div><dt>Điện thoại hiện tại</dt><dd>{selectedBooking.customerContact.phone || "Chưa cập nhật"}</dd></div>
@@ -533,12 +535,14 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
               <div><dt>Tổng tiền</dt><dd>{formatDemoPrice(selectedBooking.total)}</dd></div>
               {cashOrder ? <div className={styles.bookingDetailWide}><dt>Còn phải thu cho đơn {cashOrder}</dt><dd>{formatDemoPrice(cashDue ?? 0)}</dd></div> : null}
               <div><dt>Thời điểm tạo</dt><dd>{selectedBooking.createdAt}</dd></div>
+              {!showLogistics ? <div><dt>Phí trung chuyển</dt><dd>{formatDemoPrice(selectedBooking.transferFee ?? 0)}</dd></div> : <>
               {selectedBooking.transferAddress ? <div className={styles.bookingDetailWide}><dt>Địa chỉ trung chuyển · {formatDemoPrice(selectedBooking.transferFee ?? 0)}</dt><dd>
                 {selectedBooking.transferPoint ? <a href={mapPointHref(selectedBooking.transferPoint)} target="_blank" rel="noreferrer">{selectedBooking.transferAddress}</a>
                   : selectedBooking.transferAddress}
               </dd></div> : <div><dt>Trung chuyển</dt><dd>Không đăng ký</dd></div>}
               <div><dt>Số lượng đồ gửi</dt><dd>{selectedBooking.parcelQuantity ?? 0}</dd></div>
               {selectedBooking.parcelNote ? <div className={styles.bookingDetailWide}><dt>Ghi chú đồ gửi</dt><dd>{selectedBooking.parcelNote}</dd></div> : null}
+              </>}
               {selectedBooking.providerTransaction ? <div><dt>Mã giao dịch thanh toán</dt><dd>{selectedBooking.providerTransaction}</dd></div> : null}
               {selectedBooking.refundAmount !== undefined ? <div><dt>Số tiền đã hoàn</dt><dd>{formatDemoPrice(selectedBooking.refundAmount)}</dd></div> : null}
               {selectedBooking.refundReference ? <div><dt>Mã hoàn tiền</dt><dd>{selectedBooking.refundReference}</dd></div> : null}
@@ -562,7 +566,7 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
                 <button type="submit" disabled={busy || !passengerInputsReady(editingBooking, isCustomerContactLocked(editingBooking))}>Lưu thông tin</button>
               </div>
             </form> : null}
-            {!editingBooking && selectedBooking.source !== "vnpay" && selectedBooking.refundStatus === "pending" && canRecordPayment ? <form className={styles.refundForm} onSubmit={(event) => {
+            {!editingBooking && selectedBooking.source !== "vnpay" && selectedBooking.refundStatus === "pending" && canRefund ? <form className={styles.refundForm} onSubmit={(event) => {
               event.preventDefault();
               const fields = new FormData(event.currentTarget);
               void updateBooking(selectedBooking.id, "record-refund", { amount: Number(fields.get("amount")), reference: String(fields.get("reference")) });
@@ -574,14 +578,14 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
             </form> : null}
             <div className={styles.bookingDialogActions}>
               {phoneLink(selectedBooking.customerContact?.phone || selectedBooking.customerPhone) ? <a href={phoneLink(selectedBooking.customerContact?.phone || selectedBooking.customerPhone)}>Gọi khách hàng</a> : null}
-              {selectedBooking.customerProfileId && <PortalPageLink href={`/khach-hang/${selectedBooking.customerProfileId}`} label="Mở hồ sơ khách hàng">Mở hồ sơ khách hàng</PortalPageLink>}
+              {can("customer:read") && selectedBooking.customerProfileId && <PortalPageLink href={`/khach-hang/${selectedBooking.customerProfileId}`} label="Mở hồ sơ khách hàng">Mở hồ sơ khách hàng</PortalPageLink>}
               {!editingBooking && canCreateBooking && selectedBooking.status === "Đã giữ chỗ"
                 ? <button disabled={busy} type="button" onClick={() => { setError(""); setEditingBooking(selectedBooking); }}>Sửa thông tin</button> : null}
-              {!editingBooking && selectedBooking.source !== "vnpay" && selectedBooking.status === "Đã giữ chỗ" && selectedBooking.paymentStatus === "Chưa thanh toán"
+              {!editingBooking && canRecordPayment && selectedBooking.source !== "vnpay" && selectedBooking.status === "Đã giữ chỗ" && selectedBooking.paymentStatus === "Chưa thanh toán"
                 && selectedBooking.onlineStatus !== "pending" && selectedBooking.onlineStatus !== "review"
                 ? <button disabled={!canRecordPayment || busy} onClick={() => updateBooking(selectedBooking.id, "record-payment", { cashAmount: cashDue })} type="button">{cashOrder ? "Xác nhận đã thu tiền mặt cả đơn" : "Ghi nhận đã thanh toán"}</button>
                 : null}
-              {!editingBooking && selectedBooking.status === "Đã giữ chỗ" && selectedBooking.source !== "vnpay"
+              {!editingBooking && canCancelBooking && selectedBooking.status === "Đã giữ chỗ" && selectedBooking.source !== "vnpay"
                 ? <button disabled={!canCancelBooking || busy} onClick={() => {
                   if (window.confirm(`Hủy vé ${selectedBooking.id}?`)) void updateBooking(selectedBooking.id, "cancel");
                 }} type="button">Hủy vé</button> : null}

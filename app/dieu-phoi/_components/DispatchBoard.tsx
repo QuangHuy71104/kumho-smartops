@@ -3,7 +3,7 @@
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import PortalPageLink from "../../_components/PortalPageLink";
 import listStyles from "../../_components/PortalRecords.module.css";
-import { useDemoAccess } from "../../_components/access/DemoAccessProvider";
+import { useStaffAccess } from "../../_components/access/StaffAccessProvider";
 import { useWorkspaceState } from "../../_hooks/useWorkspaceState";
 import {
   DISPATCH_DATES,
@@ -178,7 +178,7 @@ function AssignmentPanel({
 }
 
 export default function DispatchBoard({ taskId }: { taskId?: string }) {
-  const { can } = useDemoAccess();
+  const { can } = useStaffAccess();
   const canAssign = can("dispatch:assign");
   const canAutoAssign = can("dispatch:auto-assign");
   const [tasks, setTasks, resetTasks, loaded] = useWorkspaceState({

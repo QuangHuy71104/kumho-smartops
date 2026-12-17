@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import PortalRecordPage from "../../../_components/PortalRecordPage";
 import styles from "../../../_components/PortalRecords.module.css";
 import { getWorkspacePool } from "../../../../lib/server/db/workspace-pool.ts";
-import { getCurrentAppUser, requireManager } from "../../../../lib/supabase/server.ts";
+import { requireStaffPage, requireManager } from "../../../../lib/supabase/server.ts";
 import { phoneLink } from "../../../../lib/passenger-contact";
 import { supportStatus, supportTopicLabel } from "../../../../lib/support-request";
 
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Chi tiết yêu cầu hỗ trợ" };
 export default async function SupportRequestPage({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ loi?: string }>;
 }) {
-  if ((await getCurrentAppUser())?.role !== "manager") redirect("/quan-tri/dang-nhap");
+  await requireStaffPage("customer:read");
   const { id } = await params;
   const { loi } = await searchParams;
   if (!/^\d{1,18}$/u.test(id)) notFound();
@@ -36,7 +36,7 @@ export default async function SupportRequestPage({ params, searchParams }: {
 
   async function updateRequest(fields: FormData) {
     "use server";
-    const manager = await requireManager();
+    const manager = await requireManager("support:reply");
     const reply = String(fields.get("reply") ?? "").trim();
     const resolve = fields.get("action") === "resolve";
     if (reply.length > 2000 || (resolve && !reply)) {

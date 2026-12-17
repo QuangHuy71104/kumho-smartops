@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { MANAGED_NEWS_SLUG, newsFields, publishedNews, publishNews } from "../../../lib/server/db/passenger-news";
 import { getWorkspacePool } from "../../../lib/server/db/workspace-pool";
-import { getCurrentAppUser, requireManager } from "../../../lib/supabase/server";
+import { requireStaffPage, requireManager } from "../../../lib/supabase/server";
 import { newsTopics } from "../../(public)/tin-tuc/articles";
 import PortalRecordPage from "../../_components/PortalRecordPage";
 import PortalPageLink from "../../_components/PortalPageLink";
@@ -13,13 +13,13 @@ export const metadata: Metadata = { title: "Quản lý tin tức" };
 const path = "/quan-tri/tin-tuc";
 
 export default async function ManageNews({ searchParams }: { searchParams: Promise<{ loi?: string }> }) {
-  if ((await getCurrentAppUser())?.role !== "manager") redirect("/quan-tri/dang-nhap");
+  await requireStaffPage("news:manage");
   const [{ loi }, lastPosts] = await Promise.all([searchParams, publishedNews()]);
   const items = lastPosts.filter(({ slug }) => MANAGED_NEWS_SLUG.test(slug));
 
   async function publish(fields: FormData) {
     "use server";
-    const manager = await requireManager();
+    const manager = await requireManager("news:manage");
     const article = newsFields.safeParse(Object.fromEntries(fields));
     if (!article.success) redirect(path + "?loi=noi-dung");
     await publishNews(article.data, manager.id);
@@ -28,7 +28,7 @@ export default async function ManageNews({ searchParams }: { searchParams: Promi
 
   async function withdraw(fields: FormData) {
     "use server";
-    await requireManager();
+    await requireManager("news:manage");
     const slug = String(fields.get("baiViet") ?? "");
     if (MANAGED_NEWS_SLUG.test(slug)) {
       await getWorkspacePool().query("UPDATE public.passenger_news_posts SET withdrawn_at = now() WHERE slug = $1 AND withdrawn_at IS NULL", [slug]);

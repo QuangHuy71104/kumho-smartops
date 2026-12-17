@@ -1,3 +1,5 @@
+import { requireStaffPage } from "../../lib/supabase/server";
+import { staffCan } from "../../lib/staff-access";
 import { bookingPath } from "../../lib/booking-demo-path";
 import type { Metadata } from "next";
 import PortalPageLink from "../_components/PortalPageLink";
@@ -11,6 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function PassengerTicketsPage({ searchParams }: { searchParams: Promise<{ tuyen?: string; ngay?: string }> }) {
+  const { role } = await requireStaffPage("booking:create");
   const { tuyen, ngay } = await searchParams;
   const initialSearch = typeof tuyen === "string" && typeof ngay === "string" && /^\d{4}-\d{2}-\d{2}$/u.test(ngay)
     ? { routeId: tuyen, date: ngay }
@@ -23,9 +26,9 @@ export default async function PassengerTicketsPage({ searchParams }: { searchPar
       subtitle="Chọn tuyến và ngày khởi hành để tìm chuyến bán vé."
       headerActions={<>
         {/* Full navigation applies the camera Permissions-Policy for the scanner. */}
-        <a className={styles.scanLink} href={bookingPath("/ve-xe/quet-ve")}>Quét vé lên xe</a>
+        {staffCan(role, "boarding:scan") && <a className={styles.scanLink} href={bookingPath("/ve-xe/quet-ve")}>Quét vé lên xe</a>}
         <PortalPageLink href="/ve-xe/danh-sach" primary>Danh sách vé đã đặt</PortalPageLink>
-        <PortalPageLink href="/ve-xe/lich-chay">Quản lý lịch chạy</PortalPageLink>
+        {staffCan(role, "timetable:manage") && <PortalPageLink href="/ve-xe/lich-chay">Quản lý lịch chạy</PortalPageLink>}
       </>}
     >
       <TicketBookingClient initialSearch={initialSearch} />

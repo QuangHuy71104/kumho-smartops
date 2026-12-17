@@ -4,7 +4,7 @@ import { useMemo, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import PortalPageLink from "../../_components/PortalPageLink";
 import recordStyles from "../../_components/PortalRecords.module.css";
-import { useDemoAccess } from "../../_components/access/DemoAccessProvider";
+import { useStaffAccess } from "../../_components/access/StaffAccessProvider";
 import { useWorkspaceState } from "../../_hooks/useWorkspaceState";
 import { CHECKLIST_STORAGE_KEY, decodeChecklistStore, EMPTY_CHECKLIST_STORE, filterWorkOrders, priorityOptions, statusOptions, summarizeMaintenance } from "../_lib/maintenance";
 import type { ChecklistStore, MaintenanceSnapshot, WorkOrder, WorkOrderPriority, WorkOrderStatus } from "../_lib/maintenance";
@@ -72,7 +72,7 @@ export function MaintenanceDetails({ selectedOrder, workOrders, today }: {
   today: string;
 }) {
   const router = useRouter();
-  const { can } = useDemoAccess();
+  const { can } = useStaffAccess();
   const canUpdateChecklist = can("maintenance:update-checklist");
   const [checklistStore, setChecklistStore] = useWorkspaceState({
     stateKey: "maintenance-checklists",

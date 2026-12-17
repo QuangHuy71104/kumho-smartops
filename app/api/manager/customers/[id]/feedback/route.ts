@@ -10,7 +10,7 @@ import { ApplicationError } from "../../../../../../modules/shared/application/e
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     requireSameHostMutation(request);
-    const manager = await requireManager();
+    const manager = await requireManager("customer:manage");
     const { id } = await params;
     if (!CRM_PROFILE_ID.test(id)) throw new ApplicationError("NOT_FOUND", "Không tìm thấy hồ sơ khách hàng.");
     const input = z.strictObject({ transaction: z.string().regex(/^(?:crm|cargo|ticket):[\p{L}\p{N}-]{1,32}$/u) })

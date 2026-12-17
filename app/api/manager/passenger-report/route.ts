@@ -5,7 +5,7 @@ import { protectCsvCell } from "../../../bao-cao/_lib/reports";
 
 export async function GET(request: Request) {
   try {
-    await requireManager();
+    await requireManager("report:export");
     const days = reportDays(new URL(request.url).searchParams.get("ky"));
     const rows = await readPassengerReport(days);
     const header = ["Ngày chạy", "Tuyến", "Chuyến", "Sức chứa", "Chỗ đã thanh toán", "Chỗ đã lên xe", "Đã thu", "Đã hoàn", "Thu sau hoàn"];
