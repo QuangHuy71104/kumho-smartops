@@ -12,6 +12,7 @@ import RoleForm from "./RoleForm";
 export const metadata: Metadata = { title: "Phân quyền nhân viên" };
 const path = "/quan-tri/phan-quyen";
 const scope: Record<StaffRole, string> = {
+  driver: "Chỉ xem chuyến được phân công, quét vé, chia sẻ vị trí và ghi nhận sự cố.",
   manager: "Xem và xử lý toàn bộ nghiệp vụ, quản lý tin tức, công việc và quyền truy cập.",
   ticket_agent: "Bán, sửa, hủy vé, thu tiền tại quầy, chăm sóc khách hàng, xử lý đơn hàng và hợp đồng.",
   dispatcher: "Quản lý lịch chạy, điều phối xe, tài xế, ca làm, bảo dưỡng và quét vé lên xe.",

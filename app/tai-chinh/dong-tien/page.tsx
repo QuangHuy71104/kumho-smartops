@@ -1,11 +1,15 @@
+import { readFinance } from "../../../lib/server/db/relational-workspace-state";
+import { requireStaffPage } from "../../../lib/supabase/server";
 import type { Metadata } from "next";
 import PortalRecordPage from "../../_components/PortalRecordPage";
 import FinanceDashboard from "../FinanceDashboard";
 
 export const metadata: Metadata = { title: "Dòng tiền và chi phí" };
 
-export default function CashFlowPage() {
+export default async function CashFlowPage() {
+  await requireStaffPage("invoice:read");
+  const data = await readFinance();
   return <PortalRecordPage activePath="/tai-chinh" title="Dòng tiền và chi phí">
-    <FinanceDashboard showAnalysis />
+    <FinanceDashboard data={data} showAnalysis />
   </PortalRecordPage>;
 }

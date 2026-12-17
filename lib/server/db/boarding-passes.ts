@@ -29,8 +29,17 @@ export async function readBoardingPasses(userId: string, bookingIds?: string[]) 
   return rows;
 }
 
-export async function scanBoardingPass(token: string, managerId: string, activate: boolean): Promise<BoardingScan> {
+export async function scanBoardingPass(token: string, managerId: string, activate: boolean, ownTripsOnly = false): Promise<BoardingScan> {
   return bookingTransaction(async (client) => {
+    await client.query("SELECT set_config('ksops.actor',$1,true)", [managerId]);
+    if (ownTripsOnly) {
+      const assigned = await client.query(`SELECT 1 FROM public.booking_seats seat JOIN public.ticket_bookings b ON b.id=seat.booking_id
+        JOIN public.ticket_trips t ON t.id=b.trip_id JOIN public.driver_shifts s ON s.id=t.crew_shift_id
+        JOIN public.staff_members m ON m.driver_id=s.driver_id AND m.enabled
+        WHERE m.user_id=$1 AND seat.boarding_token=$2 AND t.accepted_at IS NOT NULL AND t.status='boarding'
+        FOR SHARE OF t,s,m`, [managerId,token]);
+      if (!assigned.rowCount) throw new ApplicationError("FORBIDDEN","Vé không thuộc chuyến bạn đang đón khách.");
+    }
     const { rows: [reference] } = await client.query<{ orderId: string }>(
       `SELECT booking.customer_order_id AS "orderId"
          FROM public.booking_seats AS seat

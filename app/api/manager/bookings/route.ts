@@ -54,7 +54,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    await requireManager("booking:create");
+    const actor = await requireManager("booking:create");
     requireSameHostMutation(request);
     const result = counterBooking.safeParse(await readBoundedJson(request));
     if (!result.success) {
@@ -63,6 +63,7 @@ export async function POST(request: Request) {
     }
     const { tripId, seats, ...details } = result.data;
     const id = await bookingTransaction(async (client) => {
+      await client.query("SELECT set_config('ksops.actor',$1,true)", [actor.id]);
       await lockCustomerRegistry(client);
       const customer = await getOrCreateCounterContact(client, details);
       const trips = await lockBookableTrips(client, [tripId]);
@@ -93,7 +94,8 @@ export async function PATCH(request: Request) {
       await requestVNPayBookings(command);
       return new Response(null, { status: 204 });
     }
-    await bookingTransaction((client) => {
+    await bookingTransaction(async (client) => {
+      await client.query("SELECT set_config('ksops.actor',$1,true)", [manager.id]);
       if (command.action === "edit-customer") return updateBookingCustomer(client, command);
       if (command.action === "record-refund") return recordTicketRefund(client, command.id, manager.id, command.amount, command.reference);
       if (command.action === "record-payment") return recordBookingPayment(client, command.id, command.cashAmount);

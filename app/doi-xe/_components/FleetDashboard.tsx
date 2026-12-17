@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import PortalPageLink from "../../_components/PortalPageLink";
 import recordStyles from "../../_components/PortalRecords.module.css";
-import { filterVehicles, getFleetSummary, getLiveVehicles, vehicleStatuses, vehicleTypes } from "../_lib/fleet";
+import { filterVehicles, getFleetSummary, type Vehicle, vehicleStatuses, vehicleTypes } from "../_lib/fleet";
 import type { VehicleStatus } from "../_lib/fleet";
 import styles from "../page.module.css";
 
@@ -15,24 +15,17 @@ const statusClass: Record<VehicleStatus, string> = {
   "Bảo dưỡng": styles.statusMaintenance,
 };
 
-export default function FleetDashboard() {
+export default function FleetDashboard({ liveVehicles }: { liveVehicles: Vehicle[] }) {
   const [search, setSearch] = useState("");
   const [type, setType] = useState("Tất cả");
   const [status, setStatus] = useState("Tất cả");
   const [view, setView] = useState<"table" | "cards">("table");
-  const [now, setNow] = useState(() => new Date());
-  const liveVehicles = useMemo(() => getLiveVehicles(now), [now]);
   const fleetSummary = useMemo(() => getFleetSummary(liveVehicles), [liveVehicles]);
 
   const filteredVehicles = useMemo(
     () => filterVehicles(liveVehicles, search, type, status),
     [liveVehicles, search, status, type],
   );
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   function resetFilters() {
     setSearch("");
@@ -43,8 +36,8 @@ export default function FleetDashboard() {
   return (
     <div className={styles.page}>
       <section className={styles.metrics} aria-label="Chỉ số đội xe vận hành">
-        <article><span className={styles.metricGlyph}>DX</span><div><p>Tổng phương tiện</p><strong>{fleetSummary.total}</strong><small>5 nhóm phương tiện</small></div></article>
-        <article><span className={`${styles.metricGlyph} ${styles.green}`}>✓</span><div><p>Sẵn sàng</p><strong>{fleetSummary.ready}</strong><small>{Math.round(fleetSummary.ready / fleetSummary.total * 100)}% quy mô đội xe</small></div></article>
+        <article><span className={styles.metricGlyph}>DX</span><div><p>Tổng phương tiện</p><strong>{fleetSummary.total}</strong><small>{new Set(liveVehicles.map((item) => item.type)).size} nhóm phương tiện</small></div></article>
+        <article><span className={`${styles.metricGlyph} ${styles.green}`}>✓</span><div><p>Sẵn sàng</p><strong>{fleetSummary.ready}</strong><small>{Math.round(fleetSummary.ready / Math.max(1, fleetSummary.total) * 100)}% quy mô đội xe</small></div></article>
         <article><span className={`${styles.metricGlyph} ${styles.blue}`}>→</span><div><p>Đang chạy</p><strong>{fleetSummary.running}</strong><small>{fleetSummary.running} hành trình đang khai thác</small></div></article>
         <article><span className={`${styles.metricGlyph} ${styles.amber}`}>BD</span><div><p>Trong xưởng</p><strong>{fleetSummary.maintenance}</strong><small>Sẵn sàng trung bình {fleetSummary.averageReadiness}%</small></div></article>
       </section>

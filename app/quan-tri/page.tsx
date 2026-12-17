@@ -1,3 +1,5 @@
+import Signals from "./Signals";
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { readTicketCatalog } from "../../lib/server/db/relational-workspace-state";
 import { readPassengerReport } from "../../lib/server/db/passenger-report";
@@ -15,6 +17,7 @@ export const metadata: Metadata = { title: "Bàn điều hành quản lý" };
 
 export default async function ManagerDashboardPage({ searchParams }: { searchParams: Promise<{ loi?: string }> }) {
   const { role } = await requireStaffPage("dashboard:read");
+  if (role === "driver") redirect("/quan-tri/van-hanh");
   const { loi } = await searchParams;
   const [catalog, revenue, support] = await Promise.all([
     readTicketCatalog(),
@@ -39,6 +42,7 @@ export default async function ManagerDashboardPage({ searchParams }: { searchPar
         {net !== undefined && <article><span>Thu sau hoàn theo ngày chạy · 7 ngày</span><strong>{formatDemoPrice(net)}</strong></article>}
         {support && <article><span>Yêu cầu hỗ trợ chưa hoàn tất</span><strong>{support.rows[0].count}</strong></article>}
       </section>
+      {role==="manager"&&<Signals/>}
       <nav className={records.actions} aria-label="Đi tới phân hệ">
         {staffCan(role, "booking:create") && <PortalPageLink href="/ve-xe" primary>Bán vé mới</PortalPageLink>}
         {staffCan(role, "timetable:manage") && <>
@@ -47,6 +51,13 @@ export default async function ManagerDashboardPage({ searchParams }: { searchPar
         </>}
         {staffCan(role, "customer:read") && <PortalPageLink href="/quan-tri/ho-tro">Xử lý hỗ trợ</PortalPageLink>}
         {staffCan(role, "report:read") && <PortalPageLink href="/bao-cao" primary>Báo cáo vé</PortalPageLink>}
+        {staffCan(role, "staff:manage") && <PortalPageLink href="/quan-tri/nhan-su">Chi nhánh và nhân viên</PortalPageLink>}
+        {staffCan(role, "staff:manage") && <PortalPageLink href="/quan-tri/nhat-ky">Nhật ký hoạt động</PortalPageLink>}
+        {role==="manager"&&<PortalPageLink href="/quan-tri/uu-dai">Ưu đãi thành viên</PortalPageLink>}
+        {staffCan(role, "trip:operate") && <PortalPageLink href="/quan-tri/van-hanh">Vận hành chuyến</PortalPageLink>}
+        {staffCan(role, "cash:operate") && <PortalPageLink href="/quan-tri/so-quy">Sổ quỹ và bàn giao ca</PortalPageLink>}
+        {staffCan(role, "report:read") && <PortalPageLink href="/quan-tri/doi-soat">Đối soát và chi phí</PortalPageLink>}
+        {staffCan(role, "cargo-order:read") && <PortalPageLink href="/quan-tri/van-don">Gửi hàng và COD</PortalPageLink>}
         <PortalPageLink href="/ve-xe/danh-sach">Vé đã đặt</PortalPageLink>
       </nav>
     </PortalShell>

@@ -1,3 +1,4 @@
+import { bookingBasePath } from "../../booking-demo-path.ts";
 import "server-only";
 
 import type { PoolClient, QueryResult } from "pg";
@@ -109,8 +110,8 @@ async function readDispatch(queryable: Queryable) {
   }));
 }
 
-async function readFleet(queryable: Queryable) {
-  return (await rows(queryable, "SELECT * FROM public.vehicles ORDER BY id")).map((row) => ({
+export async function readFleet(queryable: Queryable = getWorkspacePool()): Promise<import("../../../app/doi-xe/_lib/fleet.ts").Vehicle[]> {
+  return (await rows(queryable, "SELECT * FROM public.vehicles WHERE retired_at IS NULL ORDER BY id")).map((row) => ({
     id: row.id,
     name: row.name,
     type: row.vehicle_type,
@@ -167,6 +168,7 @@ export async function readTicketCatalog(queryable: Queryable = getWorkspacePool(
       WHERE status IN ('scheduled', 'boarding')
         AND published_at IS NOT NULL AND sales_suspended_at IS NULL
         AND public.ticket_trip_crew_available(trip)
+        ${bookingBasePath ? "" : "AND trip.crew_shift_id IS NOT NULL"}
         AND service_date + departure_time > clock_timestamp() AT TIME ZONE $1
       ORDER BY service_date, departure_time, id`, [OPERATING_TIME_ZONE]),
     rows(queryable, `SELECT seat.trip_id, seat.seat_code FROM public.trip_reserved_seats seat
@@ -363,11 +365,20 @@ async function readChecklistStore(queryable: Queryable) {
   return store;
 }
 
-async function readFinance(queryable: Queryable) {
+export async function readFinance(queryable: Queryable = getWorkspacePool()) {
   const [invoiceRows, cashRows, expenseRows] = await Promise.all([
-    rows(queryable, "SELECT * FROM public.invoices ORDER BY id DESC"),
-    rows(queryable, "SELECT * FROM public.cash_flow_daily ORDER BY business_date"),
-    rows(queryable, "SELECT * FROM public.expense_categories ORDER BY sort_order"),
+    rows(queryable, `SELECT *, due_date < (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS overdue FROM public.invoices ORDER BY id DESC`),
+    rows(queryable, `WITH dates AS (SELECT (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - n AS business_date FROM generate_series(0,6) n),
+      movements AS (
+        SELECT collected_at AS at, total_amount AS income, 0 AS expense FROM public.ticket_bookings WHERE collected_at IS NOT NULL
+        UNION ALL SELECT refunded_at,0,refund_amount FROM public.ticket_bookings WHERE refund_status='refunded'
+        UNION ALL SELECT created_at,0,amount FROM public.trip_costs
+        UNION ALL SELECT paid_at,amount,0 FROM public.invoices WHERE manually_paid AND service_type <> 'Vé hành khách'
+      ) SELECT business_date, coalesce(sum(income),0) AS income, coalesce(sum(expense),0) AS expense
+        FROM dates LEFT JOIN movements ON (at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date=business_date GROUP BY business_date ORDER BY business_date`),
+    rows(queryable, `SELECT category AS label,sum(amount) AS amount,round(sum(amount)*100/sum(sum(amount)) over(),1) AS percentage
+      FROM public.trip_costs WHERE created_at >= date_trunc('month',now() AT TIME ZONE 'Asia/Ho_Chi_Minh') AT TIME ZONE 'Asia/Ho_Chi_Minh'
+      GROUP BY category ORDER BY sum(amount) DESC`),
   ]);
   return {
     invoices: invoiceRows.map((row) => ({
@@ -377,17 +388,17 @@ async function readFinance(queryable: Queryable) {
       service: row.service_type,
       amount: Number(row.amount),
       dueDate: dateLabel(row.due_date),
-      status: row.manually_paid ? "Đã thanh toán" : row.original_status,
+      status: row.manually_paid || row.original_status === "Đã thanh toán" ? "Đã thanh toán" : row.overdue ? "Quá hạn" : "Chờ thanh toán",
     })),
     cashFlow: cashRows.map((row) => ({
       day: `${isoDate(row.business_date).slice(8, 10)}/${isoDate(row.business_date).slice(5, 7)}`,
-      income: Number(row.income_million),
-      expense: Number(row.expense_million),
+      income: Number(row.income),
+      expense: Number(row.expense),
     })),
     expenseBreakdown: expenseRows.map((row) => ({
       label: row.label,
       value: Number(row.percentage),
-      amount: row.amount_label,
+      amount: Number(row.amount),
     })),
   };
 }
@@ -551,10 +562,9 @@ async function writeChecklists(client: PoolClient, data: unknown) {
 async function writePaidInvoices(client: PoolClient, data: unknown) {
   const ids = decodePaidInvoiceIds(data);
   if (!ids) throw new ApplicationError("BAD_REQUEST", "Danh sách hóa đơn không hợp lệ.");
-  await client.query("UPDATE public.invoices SET manually_paid = false, paid_at = NULL, updated_at = now()");
   if (ids.length) {
     await client.query(
-      "UPDATE public.invoices SET manually_paid = true, paid_at = now(), updated_at = now() WHERE id = ANY($1::varchar[])",
+      "UPDATE public.invoices SET manually_paid = true, paid_at = now(), updated_at = now() WHERE id = ANY($1::varchar[]) AND NOT manually_paid AND original_status <> 'Đã thanh toán'",
       [ids],
     );
   }

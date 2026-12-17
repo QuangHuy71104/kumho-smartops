@@ -104,7 +104,7 @@ export function getFleetSummary(list: readonly Vehicle[]) {
     ready: list.filter((vehicle) => vehicle.status === "Sẵn sàng").length,
     running: list.filter((vehicle) => vehicle.status === "Đang chạy").length,
     maintenance: list.filter((vehicle) => vehicle.status === "Bảo dưỡng").length,
-    averageReadiness: Math.round(list.reduce((sum, vehicle) => sum + vehicle.readiness, 0) / list.length),
+    averageReadiness: Math.round(list.reduce((sum, vehicle) => sum + vehicle.readiness, 0) / Math.max(list.length, 1)),
   };
 }
 

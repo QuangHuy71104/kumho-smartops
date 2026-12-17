@@ -1,3 +1,6 @@
+import { eligibleOffers } from "../../../../lib/server/db/loyalty.ts";
+import { bookingBasePath } from "../../../../lib/booking-demo-path.ts";
+import { saving } from "../../../../lib/transport-rules.ts";
 import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -20,9 +23,11 @@ const checkoutSchema = z.object({
   customerName: customerNameInput,
   customerPhone: customerPhoneInput,
   paymentMethod: z.enum(["Tiền mặt", "Chuyển khoản", "Thẻ ngân hàng", "Ví điện tử", "Chưa chọn"]),
+  offer: z.strictObject({code:z.string().regex(/^[A-Z0-9]{4,20}$/),total:z.number().int().positive()}).optional(),
   items: z.array(z.strictObject({
     tripId: z.string().regex(/^TRP-[A-Z0-9-]{5,22}$/),
     seats: z.array(z.string().regex(SEAT_CODE)).min(1).max(10),
+    passenger:z.strictObject({name:customerNameInput,phone:customerPhoneInput}).optional(),
     ...transferLocationFields,
   }).refine(validTransferLocation, "Điểm trung chuyển cần có địa chỉ.")).min(1).max(5),
 }).strict();
@@ -69,6 +74,19 @@ export async function POST(request: NextRequest) {
       const trips = await lockBookableTrips(client, uniqueTripIds);
       const items = parsed.data.items.map(({ tripId, seats, transferAddress, transferPoint }) =>
         priceBooking(trips.get(tripId), seats, transferAddress, transferPoint));
+      const offer=parsed.data.offer;
+      let saved=0;
+      if(offer){
+        if(bookingBasePath || user.isGuest || items.length!==1 || parsed.data.paymentMethod!=="Tiền mặt")
+          throw new ApplicationError("VALIDATION_FAILED","Ưu đãi chỉ áp dụng cho một chuyến trả tại quầy.");
+        const {offers:[active]}=await eligibleOffers(client,user.id,offer.code);
+        if(!active) throw new ApplicationError("INVALID_TRANSITION","Ưu đãi đã hết lượt hoặc không còn hiệu lực.");
+        const item=items[0];
+        saved=saving(item.lineTotal-item.transferFee,item.seats.length,active);
+        if(!saved||offer.total!==item.lineTotal-saved)throw new ApplicationError("INVALID_TRANSITION","Giá đã thay đổi. Vui lòng tải lại giỏ vé.");
+        item.lineTotal-=saved;
+        item.unitPrice-=saved/item.seats.length;
+      }
       const totalAmount = items.reduce((total, item) => total + item.lineTotal, 0);
 
       const id = orderId();
@@ -80,7 +98,9 @@ export async function POST(request: NextRequest) {
           parsed.data.paymentMethod, totalAmount],
       );
 
+      if(offer)await client.query("INSERT INTO public.fare_redemptions(code,user_id,order_id,saved) VALUES($1,$2,$3,$4)",[offer.code,user.id,id,saved]);
       for (const [index, item] of items.entries()) {
+        const passenger=parsed.data.items[index].passenger;
         await client.query(
           `INSERT INTO public.passenger_booking_order_items
              (order_id, trip_id, route_label, service_date, departure_time, seat_codes, unit_price, line_total)
@@ -89,13 +109,13 @@ export async function POST(request: NextRequest) {
             item.seats, item.unitPrice, item.lineTotal],
         );
         await insertBooking(client, item, {
-          customerName: parsed.data.customerName,
-          customerPhone: parsed.data.customerPhone,
+          customerName: passenger?.name ?? parsed.data.customerName,
+          customerPhone: passenger?.phone ?? parsed.data.customerPhone,
           customerEmail: user.email,
           paymentMethod: parsed.data.paymentMethod,
           bookingChannel: "Website",
           paymentStatus: "Chưa thanh toán",
-        }, { userId: user.id, orderId: id, bookingId: `BK-${id.slice(4)}-${index + 1}` }, customerProfileId);
+        }, { userId: user.id, orderId: id, bookingId: `BK-${id.slice(4)}-${index + 1}` }, passenger ? null : customerProfileId);
       }
       return { id, totalAmount, status: "Chờ thanh toán" };
     });

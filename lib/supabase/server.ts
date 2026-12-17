@@ -46,8 +46,10 @@ export async function createSupabaseServerClient() {
 }
 
 export async function profileRole(user: Pick<User, "id">): Promise<AppUserRole> {
+  if (bookingBasePath) return "customer";
   const result = await getWorkspacePool().query(
-    "SELECT role FROM public.app_user_profiles WHERE auth_user_id = $1",
+    `SELECT p.role FROM public.app_user_profiles p LEFT JOIN public.staff_members m ON p.auth_user_id=m.user_id
+       WHERE p.auth_user_id=$1 AND (p.role='manager' OR m.enabled IS DISTINCT FROM false)`,
     [user.id],
   );
   return storedAppRole(result.rows[0]?.role);

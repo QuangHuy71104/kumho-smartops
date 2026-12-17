@@ -52,6 +52,10 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: "/quan-tri/van-hanh",
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=(), usb=()" }],
+      },
+      {
         source: "/ve-xe/quet-ve",
         headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=(), usb=()" }],
       },

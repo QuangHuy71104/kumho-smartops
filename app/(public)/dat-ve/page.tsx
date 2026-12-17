@@ -1,7 +1,7 @@
 import { localizedMetadata } from "../_lib/preferences";
 import type { Metadata } from "next";
 import CustomerBookingSite from "../../dat-ve/CustomerBookingSite";
-import { publicBookingProps } from "../../dat-ve/_lib/public-booking";
+import { publicTimetableProps } from "../../dat-ve/_lib/public-booking";
 import { resolveBookingSearch } from "../../dat-ve/_lib/booking-search";
 import { operatingDate } from "../../_lib/operating-time";
 
@@ -15,7 +15,7 @@ export function generateMetadata() {
 }
 
 export default async function CustomerBookingPage({ searchParams }: { searchParams: Promise<{ tuyen?: string | string[]; ngay?: string | string[] }> }) {
-  const [bookingData, query] = await Promise.all([publicBookingProps(), searchParams]);
+  const [bookingData, query] = await Promise.all([publicTimetableProps(), searchParams]);
   const today = operatingDate(new Date(bookingData.serverTime));
   const search = resolveBookingSearch(bookingData.catalog, query.tuyen, query.ngay, today);
   return <CustomerBookingSite {...bookingData} search={search} today={today} />;

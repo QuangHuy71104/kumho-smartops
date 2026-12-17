@@ -56,7 +56,7 @@ export default async function TimetablePage({ searchParams }: {
     let id: string;
     try { id = await saveManagedTrip(Object.fromEntries(fields), currentTrip?.id, currentTrip?.version); }
     catch (error) { redirect(destination({ ...formKey, loi: errorMessage(error) })); }
-    redirect(destination({ chuyen: id, thanhcong: "Đã lưu lịch chạy." }));
+    redirect(destination({ chuyen: id, thanhcong: "Đã lưu lịch chạy. Xác nhận lại phân công để mở bán." }));
   }
 
   async function changeAvailability(fields: FormData) {
@@ -83,12 +83,12 @@ export default async function TimetablePage({ searchParams }: {
     let count: number;
     try { count = await importManagedTimetable(await file.text()); }
     catch (error) { redirect(destination({ tao: "csv", loi: errorMessage(error) })); }
-    redirect(destination({ thanhcong: `Đã công bố ${count} chuyến từ tệp lịch.` }));
+    redirect(destination({ thanhcong: `Đã nhập ${count} chuyến. Phân công xe và tài xế để mở bán.` }));
   }
 
   return <PortalRecordPage activePath="/ve-xe" backHref="/ve-xe/danh-sach" title={newRoute ? "Thêm tuyến" : newTrip ? "Mở chuyến mới" : importing ? "Nhập lịch chạy" : "Quản lý lịch chạy"}
     subtitle={trip ? `${trip.route} · ${formatTravelDate(trip.date)} · ${trip.departure}` : undefined}
-    actions={<><PortalPageLink href={path}>Danh sách chuyến</PortalPageLink>
+    actions={<><PortalPageLink href="/quan-tri/van-hanh">Phân công và vận hành</PortalPageLink><PortalPageLink href={path}>Danh sách chuyến</PortalPageLink>
       <PortalPageLink href={destination({ tao: "tuyen" })}>Thêm tuyến</PortalPageLink>
       <PortalPageLink href={destination({ tao: "csv" })}>Nhập lịch từ CSV</PortalPageLink>
       <PortalPageLink href={destination({ tao: "chuyen" })} primary>Mở chuyến mới</PortalPageLink></>}>
@@ -103,7 +103,7 @@ export default async function TimetablePage({ searchParams }: {
       </ul></details>
       <form className={styles.form} action={importSchedule}>
         <label>Tệp CSV<input name="schedule" type="file" accept=".csv,text/csv" required /></label>
-        <div><button type="submit">Kiểm tra và mở bán</button></div>
+        <div><button type="submit">Kiểm tra và nhập lịch</button></div>
       </form>
     </section>}
     {newRoute && <section className={`${records.panel} ${records.detail}`}>
@@ -133,12 +133,13 @@ export default async function TimetablePage({ searchParams }: {
         </select></label>
         <label>Số chỗ<input name="capacity" type="number" required min={1} max={60} defaultValue={trip?.seat_capacity} /></label>
         <label>Giá vé mỗi chỗ (đ)<input name="price" type="number" required min={1} max={10000000} defaultValue={trip?.ticket_price} /></label>
-        <div><button type="submit" disabled={!routes.length}>{trip?.published_at ? "Lưu thay đổi" : "Lưu và mở bán"}</button></div>
+        <div><button type="submit" disabled={!routes.length}>{trip?.published_at ? "Lưu thay đổi" : "Lưu lịch chờ phân công"}</button></div>
       </form>
     </section>}
     {trip && <section className={`${records.panel} ${records.detail}`}>
       <h2>Trạng thái và vé liên quan</h2>
-      <p>{trip.status === "cancelled" ? "Đã hủy chuyến" : trip.sales_suspended_at || !trip.published_at ? "Ngừng bán" : "Đã công bố"} · {trip.held} chỗ đã giữ</p>
+      <PortalPageLink href={"/quan-tri/van-hanh?chuyen="+trip.id}>Phân công và vận hành</PortalPageLink>
+      <p>{trip.status === "cancelled" ? "Đã hủy chuyến" : trip.sales_suspended_at || !trip.published_at ? "Ngừng bán" : !trip.crew_shift_id?"Chờ phân công":"Đã công bố"} · {trip.held} chỗ đã giữ</p>
       {trip.change_note && <p>{trip.change_note}</p>}
       {changeable && !!trip.held && <p>Ngừng bán để khóa lượt đặt mới. Xử lý đổi hoặc hủy các vé đã đặt trước khi chỉnh lịch hoặc hủy chuyến.</p>}
       {changeable && <form className={styles.form} action={changeAvailability}>

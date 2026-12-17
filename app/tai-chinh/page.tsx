@@ -1,3 +1,5 @@
+import { readFinance } from "../../lib/server/db/relational-workspace-state";
+import { requireStaffPage } from "../../lib/supabase/server";
 import type { Metadata } from "next";
 import PortalPageLink from "../_components/PortalPageLink";
 import PortalShell from "../_components/PortalShell";
@@ -8,10 +10,12 @@ export const metadata: Metadata = {
   description: "Theo dõi doanh thu, công nợ và chi phí khai thác bằng dữ liệu vận hành.",
 };
 
-export default function FinancePage() {
+export default async function FinancePage() {
+  await requireStaffPage("invoice:read");
+  const data = await readFinance();
   return (
     <PortalShell activePath="/tai-chinh" eyebrow="Kiểm soát vận hành" title="Tài chính" subtitle="Tra cứu hóa đơn và công nợ." headerActions={<PortalPageLink href="/tai-chinh/dong-tien">Dòng tiền và chi phí</PortalPageLink>}>
-      <FinanceDashboard />
+      <FinanceDashboard data={data} />
     </PortalShell>
   );
 }

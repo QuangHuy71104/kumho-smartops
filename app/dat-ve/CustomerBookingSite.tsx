@@ -9,7 +9,9 @@ import { useRouter } from "next/navigation";
 import { kumhoSamco } from "../../content/kumho-samco";
 import type { AppUser } from "../../lib/supabase/server.ts";
 import { customerLoginHref, profileSetupHref } from "../../lib/supabase/customer-return.ts";
-import { BOOKING_DEMO_PATH, BOOKING_SITE_ORIGIN, VNPAY_SESSION_PATH, bookingPath } from "../../lib/booking-demo-path";
+import type { PlannedDeparture } from "./_lib/public-booking";
+import { saving } from "../../lib/transport-rules";
+import { bookingBasePath, BOOKING_DEMO_PATH, BOOKING_SITE_ORIGIN, VNPAY_SESSION_PATH, bookingPath } from "../../lib/booking-demo-path";
 import { PHONE_PATTERN, PROFILE_REQUIRED, validPassengerName, validPassengerPhone, validStreetAddress } from "../../lib/passenger-contact";
 import { TRANSFER_ADDRESS_MIN, TRANSFER_ADDRESS_MAX, TRANSFER_FEE } from "../../lib/passenger-services";
 import { addOperatingDays } from "../_lib/operating-time";
@@ -92,7 +94,7 @@ function BookingGuide() {
   </section>;
 }
 
-export default function CustomerBookingSite({ user, authConfigured, catalog, catalogState, search, today, serverTime, cartPage = false, qrEnabled = false, demoPayments = false, vnPayCheckout = false, checkoutProfile }: {
+export default function CustomerBookingSite({ offers=[], planned=[], user, authConfigured, catalog, catalogState, search, today, serverTime, cartPage = false, qrEnabled = false, demoPayments = false, vnPayCheckout = false, checkoutProfile }: {
   user: AppUser | null;
   authConfigured: boolean;
   catalog: BookingCatalog;
@@ -100,6 +102,8 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
   search: BookingSearch;
   today: string;
   serverTime: number;
+  planned?: PlannedDeparture[];
+  offers?:{code:string;percent:number;cap:number;expiry:string}[];
   cartPage?: boolean;
   qrEnabled?: boolean;
   demoPayments?: boolean;
@@ -111,6 +115,8 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const { cart, count: cartCount, hydrated, updateCart } = useTicketCart();
+  const [payment,setPayment]=useState(qrEnabled||demoPayments?"Ví điện tử":"Tiền mặt");
+  const [offerCode,setOfferCode]=useState("");
   const [sort, setSort] = useState<Sort>("departure");
   const [departureWindow, setDepartureWindow] = useState<DepartureWindow>("all");
   const [vehicleFilter, setVehicleFilter] = useState<SeatLayout | "all">("all");
@@ -129,6 +135,7 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
   const needsProfile = !!user && !user.isGuest && !checkoutProfile?.confirmed;
   const scheduleOnly = catalogState === "schedule-only";
   const activeSort = scheduleOnly && sort === "available" ? "departure" : sort;
+  const tentative = planned.filter(p=>p.routeId===search.routeId && p.date===search.date && p.departureAt>now);
   const route = catalog.routes.find((item) => item.id === search.routeId);
   const selectedTrip = catalog.trips.find((trip) => trip.id === selectedTripId);
   const selectedLayout = seatLayout(selectedTrip?.seatLayout);
@@ -198,7 +205,14 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
   });
   const hasUnavailable = cartDetails.some((item) => !item.available);
   const cartPlaces = language === "en" && cartCount === 1 ? "1 place" : t("{count} chỗ", { count: cartCount });
+  const allowExtra=!bookingBasePath&&!demoPayments&&payment!=="vnpay";
+  const canDiscount=allowExtra&&payment==="Tiền mặt"&&cart.length===1&&!hasUnavailable&&offers.length>0;
+  const offer=canDiscount?offers.find(o=>o.code===offerCode):undefined;
   const cartTotal = cartDetails.reduce((sum, item) => sum + item.total, 0);
+  const saved=offer?saving(cartTotal,cart[0].seats.length,offer):0;
+  const reverse=cartDetails.length===1&&cartDetails[0].trip?catalog.routes.find(r=>r.origin===cartDetails[0].route?.destination&&r.destination===cartDetails[0].route?.origin):undefined;
+  const outward=cartDetails[0]?.trip;
+  const inbound=reverse&&outward?catalog.trips.find(t=>t.routeId===reverse.id && (t.departureAt??0)>new Date(outward.date+"T"+outward.arrival+":00+07:00").getTime()+(outward.arrival<outward.departure?86400000:0)&&tripSaleState(t,now)==="open"):undefined;
   const transferTotal = cartDetails.reduce((sum, item) => sum + (item.available && transfers.has(item.tripId) ? TRANSFER_FEE : 0), 0);
   const seatInventory = selectedTrip ? seatsFor(selectedTrip) : [];
   const validSelection = selectedSeats.filter((code) => seatInventory.some((seat) => seat.code === code && !seat.reserved));
@@ -262,8 +276,13 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
     }
     const itemsWithTransfer = cart.map((item) => {
       const transfer = transfers.get(item.tripId);
-      return { ...item, transferAddress: transfer?.address.trim() ?? null, transferPoint: transfer?.point ?? null };
+      const name=String(fields.get("name-"+item.tripId)??"").trim();
+      const phone=String(fields.get("phone-"+item.tripId)??"").trim();
+      return { ...item, ...(allowExtra&&(name||phone)?{passenger:{name,phone}}:{}), transferAddress: transfer?.address.trim() ?? null, transferPoint: transfer?.point ?? null };
     });
+    if(itemsWithTransfer.some(({passenger:p})=>p&&(!validPassengerName(p.name)||!validPassengerPhone(p.phone)))){
+      setCheckoutError("Vui lòng điền họ tên và số điện thoại hợp lệ của người đi.");return;
+    }
     if (itemsWithTransfer.some(({ transferAddress }) => transferAddress !== null && !validStreetAddress(transferAddress, TRANSFER_ADDRESS_MIN))) {
       setCheckoutError("Vui lòng nhập địa chỉ cho chuyến có trung chuyển.");
       return;
@@ -300,7 +319,7 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ customerName, customerPhone, paymentMethod: useVNPay ? "Ví điện tử" : fields.get("paymentMethod"), items }),
+        body: JSON.stringify({ customerName, customerPhone, ...(offer?{offer:{code:offer.code,total:cartTotal+transferTotal-saved}}:{}), paymentMethod: useVNPay ? "Ví điện tử" : fields.get("paymentMethod"), items }),
       });
       const payload = await response.json().catch(() => null) as { order?: { id: string }; detail?: string } | null;
       if (!response.ok || !payload?.order) throw new Error(payload?.detail ?? "Không thể giữ chỗ lúc này.");
@@ -337,8 +356,10 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
         }} aria-label={t("Bỏ chuyến {time} khỏi giỏ", { time: item.trip?.departure ?? item.tripId })}>×</button>
       </li>
     ))}</ul> : <p className={styles.cartEmpty}>{t("Chọn chỗ từ danh sách chuyến để thêm vé vào giỏ.")}</p>}
+    {inbound && <Link className={styles.outline} href={bookingSearchHref({routeId:inbound.routeId,date:inbound.date})}>{t("Chọn chuyến về")}</Link>}
+    {saved>0&&<div className={styles.cartTotal}><span>{offer?.code}</span><strong>−{formatDemoPrice(saved)}</strong></div>}
     {transferTotal > 0 ? <div className={styles.cartTotal}><span>{t("Phí trung chuyển")}</span><strong>{formatDemoPrice(transferTotal)}</strong></div> : null}
-    {cartCount > 0 ? <div className={styles.cartTotal}><span>{t("Tạm tính")}</span><strong>{formatDemoPrice(cartTotal + transferTotal)}</strong></div> : null}
+    {cartCount > 0 ? <div className={styles.cartTotal}><span>{t("Tạm tính")}</span><strong>{formatDemoPrice(cartTotal + transferTotal - saved)}</strong></div> : null}
     <div className={styles.checkout}>
       {!cartPage ? cartCount > 0 && <Link className={styles.action} href="/gio-ve">{t("Xem giỏ vé")}</Link>
         : !cartCount ? <Link className={styles.outline} href="/dat-ve">{t("Tìm chuyến xe")}</Link>
@@ -363,6 +384,10 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
               {user.email && <label>Email<input type="email" value={user.email} autoComplete="email" readOnly /></label>}
               {cartDetails.map(({ tripId, trip, route: itinerary }) => <fieldset className={styles.cartTransfer} disabled={submitting} key={tripId}>
                 <legend>{t("Trung chuyển")}{itinerary && trip ? ` · ${t(itinerary.origin)} → ${t(itinerary.destination)} · ${trip.departure} ${formatTravelDate(trip.date)}` : ""}</legend>
+                {allowExtra&&<details><summary>{t("Đặt hộ người khác")}</summary>
+                <label>{t("Họ tên người đi")}<input name={"name-"+tripId} maxLength={100}/></label>
+                <label>{t("Số điện thoại người đi")}<input type="tel" name={"phone-"+tripId} maxLength={20}/></label>
+                </details>}
                 <label>{t("Bạn có cần trung chuyển không?")}<select value={transfers.has(tripId) ? "yes" : "no"}
                   onChange={(event) => updateTransfer(tripId, event.target.value === "yes" ? { address: "", point: null } : null)}>
                   <option value="no">{t("Không trung chuyển")}</option>
@@ -374,12 +399,16 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
                   {t("Dùng địa chỉ trong hồ sơ")}
                 </button>}
               </fieldset>)}
-              <label>{t("Phương thức thanh toán")}<select name="paymentMethod" defaultValue={qrEnabled || demoPayments ? "Ví điện tử" : "Tiền mặt"}>
+              <label>{t("Phương thức thanh toán")}<select name="paymentMethod" value={payment} onChange={event=>setPayment(event.target.value)}>
                 {demoPayments ? <option value="Ví điện tử">{t("Thanh toán trực tuyến")}</option> : null}
                 {vnPayCheckout ? <option value="vnpay">{t("Thanh toán qua VNPay")} (Sandbox)</option> : null}
                 {qrEnabled ? <option value="Ví điện tử">{t("Quét QR qua OnePay")}</option> : null}
                 <option value="Tiền mặt">{t("Tiền mặt tại quầy")}</option>
               </select></label>
+              {canDiscount&&<label>{t("Ưu đãi")}<select value={offerCode} onChange={e=>setOfferCode(e.target.value)}>
+                <option value="">{t("Không áp dụng")}</option>
+                {offers.map(o=><option key={o.code} value={o.code}>{o.code} · −{o.percent}% · {formatDemoPrice(o.cap)} · {o.expiry}</option>)}
+              </select><small>{t("Dùng một lần khi đặt, không áp dụng phí trung chuyển. Vé ưu đãi không được đổi chuyến.")}</small></label>}
               {!vnPayCheckout && !demoPayments && !qrEnabled ? <p>{t("Thanh toán QR đang chưa khả dụng. Bạn có thể trả tiền mặt tại quầy.")}</p> : null}
               <button className={styles.action} type="submit" disabled={submitting}>{submitting ? t("Đang giữ ghế…") : t("Xác nhận đặt vé")}</button>
               <p>{t("Đơn mới ở trạng thái chờ thanh toán.")}</p>
@@ -420,7 +449,7 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
 
     <div className={`${publicStyles.frame} ${styles.bookingFrame}`}>
       {scheduleOnly ? <div className={styles.catalogNotice} role="status"><p>{t("Chưa tải được lịch chuyến")}</p><button className={styles.outline} type="button" disabled={pending} onClick={() => startTransition(() => router.refresh())}>{pending ? t("Đang tải…") : t("Thử tải lại")}</button></div> : null}
-      {catalogState === "connected" && !catalog.trips.length && <div className={styles.catalogNotice} role="status"><p>{t("Chưa có chuyến được công bố mở bán.")}</p></div>}
+      {catalogState === "connected" && !catalog.trips.length && !tentative.length && <div className={styles.catalogNotice} role="status"><p>{t("Chưa có chuyến được công bố mở bán.")}</p></div>}
       <div className={styles.workspace}>
         <section className={styles.results} aria-labelledby="trip-results" aria-busy={pending}>
           <div className={styles.resultsHeading}>
@@ -431,7 +460,7 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
             {nearbyTravelDates(search.date, today, language).map(({ date, weekday, shortDate }) => {
               const tripCount = routeTrips.filter(({ trip }) => trip.date === date).length;
               return <Link href={bookingSearchHref({ routeId: search.routeId, date })} scroll={false} key={date} aria-current={date === search.date ? "date" : undefined} aria-label={t("Chuyến ngày {date}, {count} chuyến", { date: formatTravelDate(date), count: tripCount })}>
-                <span>{weekday}</span><strong>{shortDate}</strong><small>{tripCount}{" " + t("chuyến")}</small>
+                <span>{weekday}</span><strong>{shortDate}</strong><small>{!tripCount&&planned.some(p=>p.routeId===search.routeId&&p.date===date&&p.departureAt>now)?t("Lịch dự kiến"):tripCount+" "+t("chuyến")}</small>
               </Link>;
             })}
           </nav> : null}
@@ -457,9 +486,15 @@ export default function CustomerBookingSite({ user, authConfigured, catalog, cat
             </select></label> : null}
           </div>
 
+          {tentative.length>0 && <section className={styles.empty}>
+            <h3>{t("Lịch dự kiến")}</h3>
+            <div className={styles.tentative}>{tentative.map(p=><time key={p.departureAt} dateTime={p.departure}>{p.departure}</time>)}</div>
+            <p>{t("Nhà xe đang xác nhận xe và tài xế. Các giờ này chưa mở bán.")}</p>
+          </section>}
           {route && matches.length ? <div className={styles.tripList}>{matches.map(({ trip, available, sale }) => (
             <TripCard key={trip.id} trip={trip} route={route} available={available} closed={sale === "closed"} scheduleOnly={scheduleOnly} locked={!hydrated || submitting} inCart={cart.find((item) => item.tripId === trip.id)?.seats.length ?? 0} onChoose={() => chooseTrip(trip)} />
-          ))}</div> : <div className={styles.empty}>
+          ))}</div> : tentative.length && !allTrips.length ? null : <div className={styles.empty}>
+            {!allTrips.length && <Link className={styles.outline} href={"/lich-trinh?ngay="+search.date}>{t("Xem lịch trình")}</Link>}
             <h3>{allTrips.length ? t("Không có chuyến theo bộ lọc") : search.date === today ? t("Hôm nay không còn chuyến cho tuyến này") : t("Chưa có chuyến trong ngày này")}</h3>
             {allTrips.length ? <button className={styles.outline} type="button" onClick={() => resetFilters(true)}>{t("Xem tất cả các chuyến")}</button>
               : nextDate ? <Link className={styles.outline} href={bookingSearchHref({ routeId: search.routeId, date: nextDate })}>{t("Xem chuyến ngày") + " "}{formatTravelDate(nextDate)}</Link>

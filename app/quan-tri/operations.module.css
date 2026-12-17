@@ -1,0 +1,53 @@
+.panel {
+  overflow-wrap: anywhere;
+}
+.panel h2 {
+  margin-bottom: 1rem;
+}
+.panel form + form,
+.panel details {
+  border-top: 1px solid #e2e7ee;
+  padding-top: 1rem;
+  margin-top: 1rem;
+}
+.panel summary {
+  cursor: pointer;
+  color: #941126;
+  font-weight: 650;
+}
+.panel small {
+  display: block;
+  color: #55657b;
+}
+.wrap {
+  overflow-x: auto;
+}
+.wrap table {
+  width: 100%;
+  font-size: 0.875rem;
+  border-collapse: collapse;
+  text-align: left;
+}
+.wrap td,
+.wrap th {
+  padding: 0.8rem;
+  border-bottom: 1px solid #e7ebf1;
+  min-width: 7rem;
+  max-width: 24rem;
+}
+.wrap th {
+  background: #f5f7fa;
+  color: #44536a;
+}
+.wrap td form {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.wrap td :is(a, button) {
+  white-space: nowrap;
+}
+.panel a:not([class]) {
+  color: #a31324;
+}

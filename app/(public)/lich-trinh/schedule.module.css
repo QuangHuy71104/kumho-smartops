@@ -68,3 +68,8 @@
   .journey { grid-column: 1 / -1; grid-row: auto; }
   .availability { grid-column: auto; }
 }
+
+.planned { display:grid; gap:1rem; padding:1.25rem; margin:1rem 0; border-radius:1rem; border:1px solid #a4817144; background:#bf94590e; }
+.planned h3, .planned p { margin:0; }
+.planned p { font-variant-numeric:tabular-nums; font-size:1.12rem; margin-top:.35rem; line-height:1.6; }
+.planned small { line-height:1.6; }

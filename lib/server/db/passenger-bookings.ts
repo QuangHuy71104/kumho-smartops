@@ -1,3 +1,4 @@
+import { bookingBasePath } from "../../booking-demo-path.ts";
 import "server-only";
 
 import { randomBytes } from "node:crypto";
@@ -35,6 +36,15 @@ export async function bookingTransaction<T>(run: (client: PoolClient) => Promise
     return result;
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
+    if ((error as { code?: string }).code === "P4102") {
+      throw new ApplicationError("INVALID_TRANSITION", "Chuyến này đã chốt đối soát.");
+    }
+    if ((error as { code?: string }).code === "P4103") {
+      throw new ApplicationError("INVALID_TRANSITION", "Đơn đã dùng ưu đãi không hỗ trợ đổi chuyến hoặc điều chỉnh giá.");
+    }
+    if ((error as { code?: string }).code === "P4101") {
+      throw new ApplicationError("INVALID_TRANSITION", "Vui lòng mở ca trong Sổ quỹ trước khi thu hoặc hoàn tiền mặt.");
+    }
     if ((error as { code?: string }).code === "23505") {
       throw new ApplicationError("IDEMPOTENCY_CONFLICT", "Một ghế vừa được đặt. Vui lòng chọn lại.");
     }
@@ -57,6 +67,7 @@ export async function lockBookableTrips(client: PoolClient, tripIds: string[]) {
         AND trips.status IN ('scheduled', 'boarding')
         AND trips.published_at IS NOT NULL AND trips.sales_suspended_at IS NULL
         AND public.ticket_trip_crew_available(trips)
+        ${bookingBasePath ? "" : "AND trips.crew_shift_id IS NOT NULL"}
       ORDER BY trips.id
       FOR UPDATE OF trips`,
     [tripIds, OPERATING_TIME_ZONE],
@@ -306,7 +317,7 @@ export async function cancelBooking(client: PoolClient, id: string, customerId?:
     }
   }
   await client.query(`UPDATE public.ticket_bookings SET status = 'Đã hủy', updated_at = now(),
-    refund_status = CASE WHEN customer_order_id IS NOT NULL AND payment_status = 'Đã thanh toán' AND total_amount > 0
+    refund_status = CASE WHEN payment_status = 'Đã thanh toán' AND total_amount > 0
                         THEN 'pending' ELSE NULL END
     WHERE id = $1 AND status <> 'Đã hủy'`, [id]);
   await client.query("DELETE FROM public.trip_reserved_seats WHERE booking_id = $1", [id]);

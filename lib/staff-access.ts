@@ -2,7 +2,7 @@ import type { DemoBooking } from "../app/ve-xe/_lib/ticket-data.ts";
 import { PERMISSIONS, portalRouteFor, type Permission, type PortalPath } from "./access-control.ts";
 import type { WorkspaceStateKey } from "./workspace-state.ts";
 
-export const STAFF_ROLES = ["manager", "ticket_agent", "dispatcher", "accountant"] as const;
+export const STAFF_ROLES = ["manager", "ticket_agent", "dispatcher", "accountant", "driver"] as const;
 export type StaffRole = typeof STAFF_ROLES[number];
 export type AppUserRole = "customer" | StaffRole;
 
@@ -11,29 +11,34 @@ export const roleLabels: Record<AppUserRole, string> = {
   ticket_agent: "Bán vé và CSKH",
   dispatcher: "Điều hành",
   accountant: "Kế toán",
+  driver: "Tài xế",
   customer: "Không có quyền nội bộ",
 };
 
 const staffActions = [
-  "staff:manage", "news:manage", "timetable:manage", "boarding:scan", "booking:collect",
+  "vehicle:manage", "trip:operate", "trip:scan", "cash:operate", "staff:manage", "news:manage", "timetable:manage", "boarding:scan", "booking:collect",
   "booking:refund", "customer:manage", "driver:manage", "support:reply",
 ] as const;
 export type StaffPermission = Permission | typeof staffActions[number];
 
 const grants: Record<StaffRole, readonly StaffPermission[]> = {
   manager: [...PERMISSIONS, ...staffActions],
+  driver: ["dashboard:read", "trip:operate", "trip:scan"],
   ticket_agent: [
+    "cash:operate",
     "dashboard:read", "booking:read", "booking:create", "booking:cancel", "booking:collect",
     "customer:read", "customer:manage", "support:reply",
     "cargo-order:read", "cargo-order:create", "cargo-order:transition", "cargo-order:resolve-exception",
     "contract:read", "contract:create", "contract:transition",
   ],
   dispatcher: [
+    "vehicle:manage", "trip:operate", "trip:scan",
     "dashboard:read", "booking:read", "boarding:scan", "timetable:manage",
     "dispatch:read", "dispatch:assign", "dispatch:auto-assign", "vehicle:read",
     "driver:read", "driver:manage", "maintenance:read", "maintenance:update-checklist",
   ],
   accountant: [
+    "cash:operate",
     "dashboard:read", "booking:read", "booking:refund", "invoice:read", "invoice:record-payment",
     "report:read", "report:export",
   ],

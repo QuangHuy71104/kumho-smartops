@@ -1,0 +1,91 @@
+.page {
+  width: min(100% - 2rem, 68rem);
+  margin: 2rem auto 5rem;
+  display: grid;
+  gap: 1rem;
+  line-height: 1.55;
+}
+.page article,
+.page section,
+.page > form {
+  background: var(--surface, Canvas);
+  color: inherit;
+  border: 1px solid #89777c50;
+  padding: clamp(1rem, 3vw, 1.6rem);
+  border-radius: 1.1rem;
+}
+.page h1,
+.page h2,
+.page p {
+  margin: 0.4rem 0;
+}
+.page h2 {
+  font-size: 1.12rem;
+}
+.page form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  align-items: end;
+  margin: 0.8rem 0;
+}
+.page label {
+  font-size: 0.93rem;
+  display: grid;
+  gap: 0.4rem;
+  flex: auto;
+}
+.page :is(input, select, button) {
+  padding: 0.7rem 0.9rem;
+  border-radius: 0.6rem;
+  min-height: 44px;
+  border: 1px solid #88777c77;
+  font: inherit;
+}
+.page button {
+  background: #95213b;
+  color: white;
+  cursor: pointer;
+  border: none;
+  font-weight: 650;
+}
+.page a {
+  text-decoration: underline;
+  color: inherit;
+}
+.page small {
+  display: block;
+  opacity: 0.8;
+}
+.page li {
+  margin: 0.8rem 0;
+}
+.page [data-new="true"] {
+  font-weight: 700;
+}
+.banner {
+  background: linear-gradient(115deg, #471629, #942543) !important;
+  color: #fff !important;
+}
+.bell {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  color: inherit;
+  min-height: 42px;
+  text-decoration: none;
+}
+.bell b {
+  background: #9b1734;
+  color: white;
+  padding: 0.1rem 0.35rem;
+  border-radius: 1rem;
+  font-size: 0.75rem;
+}
+.map {
+  width: 100%;
+  height: 300px;
+  border: 0;
+  border-radius: 12px;
+  margin-top: 1rem;
+}

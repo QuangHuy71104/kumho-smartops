@@ -1,8 +1,11 @@
+import { readFleet } from "../../../lib/server/db/relational-workspace-state";
+import { requireStaffPage } from "../../../lib/supabase/server";
+import PortalPageLink from "../../../app/_components/PortalPageLink";
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import { notFound } from "next/navigation";
 import PortalRecordPage from "../../_components/PortalRecordPage";
-import { getLiveVehicles, type VehicleStatus } from "../_lib/fleet";
+import { type VehicleStatus } from "../_lib/fleet";
 import styles from "../page.module.css";
 
 export const metadata: Metadata = { title: "Chi tiết phương tiện" };
@@ -15,10 +18,11 @@ const statusClass: Record<VehicleStatus, string> = {
 
 export default async function VehiclePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const selectedVehicle = getLiveVehicles().find((vehicle) => vehicle.id === id);
+  await requireStaffPage("vehicle:read");
+  const selectedVehicle = (await readFleet()).find((vehicle) => vehicle.id === id);
   if (!selectedVehicle) notFound();
 
-  return <PortalRecordPage activePath="/doi-xe" title="Chi tiết phương tiện">
+  return <PortalRecordPage activePath="/doi-xe" title="Chi tiết phương tiện" actions={<PortalPageLink href={`/doi-xe/cap-nhat?xe=${encodeURIComponent(id)}`}>Cập nhật xe</PortalPageLink>}>
         <section className={styles.detail} aria-labelledby="vehicle-detail-title">
           <div className={styles.detailTop}>
             <span className={styles.vehicleBadge} aria-hidden="true">{selectedVehicle.type === "Xe hàng" ? "HH" : "XE"}</span>

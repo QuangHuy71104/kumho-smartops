@@ -216,3 +216,6 @@
   .seatActions { flex-wrap: wrap; padding-inline: 12px; }
   .mapArea { padding: 12px; }
 }
+
+.tentative { display:flex; flex-wrap:wrap; gap:.55rem; margin:.8rem 0 1rem; }
+.tentative time { padding:.48rem .8rem; border-radius:.65rem; font-weight:650; font-variant-numeric:tabular-nums; border:1px solid var(--stroke); background:var(--warning-bg); color:var(--warning-fg); }

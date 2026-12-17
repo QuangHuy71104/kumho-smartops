@@ -9,7 +9,7 @@ import { operatingClock, operatingDate } from "../../_lib/operating-time";
 import { BOOKING_CUTOFF_MINUTES, tripSaleState } from "../../_lib/ticket-sale";
 import BookingRouteFields from "../../dat-ve/_components/BookingRouteFields";
 import { bookingSearchHref, resolveBookingSearch, type BookingSearch } from "../../dat-ve/_lib/booking-search";
-import { publicBookingProps } from "../../dat-ve/_lib/public-booking";
+import { publicTimetableProps } from "../../dat-ve/_lib/public-booking";
 import { availableSeatCount, formatTravelDate } from "../../ve-xe/_lib/ticket-data";
 import shared from "../public.module.css";
 import styles from "./schedule.module.css";
@@ -29,12 +29,14 @@ function scheduleHref({ routeId, date }: BookingSearch) {
 
 export default async function SchedulePage({ searchParams }: { searchParams: Promise<{ tuyen?: string | string[]; ngay?: string | string[] }> }) {
   const t = await publicTranslator();
-  const [{ catalog, catalogState, authConfigured, serverTime }, query] = await Promise.all([publicBookingProps(), searchParams]);
+  const [{ catalog, catalogState, authConfigured, serverTime, planned: calendar }, query] = await Promise.all([publicTimetableProps(), searchParams]);
   const timestamp = new Date(serverTime);
   const today = operatingDate(timestamp);
+  const routes = catalog.routes;
   const search = resolveBookingSearch(catalog, query.tuyen, query.ngay, today);
-  const selectedRoute = catalog.routes.find(({ id }) => id === search.routeId);
+  const selectedRoute = routes.find(({ id }) => id === search.routeId);
   const connected = catalogState === "connected";
+  const planned = calendar.filter(slot=>slot.routeId===search.routeId && slot.date===search.date);
   const onlineBooking = connected && authConfigured;
   const routeCounts = new Map<string, number>();
   const upcoming = catalog.trips.flatMap((trip) => {
@@ -64,9 +66,9 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
           </figure>
         </div>
         <Form key={scheduleHref(search)} action="/lich-trinh" scroll={false} className={styles.search}>
-          <BookingRouteFields routes={catalog.routes} initialRouteId={search.routeId} />
+          <BookingRouteFields routes={routes} initialRouteId={search.routeId} />
           <label><span>{t("Ngày đi")}</span><input type="date" name="ngay" min={today} defaultValue={search.date} required /></label>
-          <button type="submit" className={shared.primary} disabled={!catalog.routes.length}>{t("Xem lịch trình")}</button>
+          <button type="submit" className={shared.primary} disabled={!routes.length}>{t("Xem lịch trình")}</button>
         </Form>
       </div>
     </section>
@@ -76,14 +78,19 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         <div className={styles.resultHeading}>
           <div>
             <h2 id="departures-title">{selectedRoute ? <>{t(selectedRoute.origin)}<span aria-hidden="true"> → </span><span className={shared.srOnly}>{" " + t("đến") + " "}</span>{t(selectedRoute.destination)}</> : t("Giờ khởi hành")}</h2>
-            <p><time dateTime={search.date}>{formatTravelDate(search.date)}</time> · {departures.length}{" " + t("chuyến")}</p>
+            <p><time dateTime={search.date}>{formatTravelDate(search.date)}</time> · {departures.length}{" " + t("chuyến đã công bố")}{planned.length>0 && <> · {planned.length} {t("giờ dự kiến")}</>}</p>
           </div>
           {selectedRoute && departures.length ? <Link className={onlineBooking && hasOpenSeats ? shared.primary : shared.secondary} href={bookingSearchHref(search)}>
             {onlineBooking && hasOpenSeats ? t("Chọn chỗ và đặt vé") : t("Mở trang Đặt vé")}
           </Link> : null}
         </div>
 
-        {!connected ? <p className={styles.notice}>{t("Chưa tải được lịch chuyến")}</p> : !catalog.trips.length ?
+        {planned.length>0 && <div className={styles.planned}>
+          <h3>{t("Lịch dự kiến")} · {formatTravelDate(search.date)}</h3>
+          <p>{planned.map(p=>p.departure).join(" · ")}</p>
+          <small>{t("Nhà xe đang xác nhận xe và tài xế. Các giờ này chưa mở bán.")}</small>
+        </div>}
+        {!connected ? <p className={styles.notice}>{t("Chưa tải được lịch chuyến")}</p> : !catalog.trips.length && !planned.length ?
           <p className={styles.notice}>{t("Chưa có chuyến được công bố mở bán.")}</p> : null}
         {connected && !onlineBooking ? <p className={styles.notice}>{t("Đặt vé trực tuyến hiện chưa khả dụng.")}</p> : null}
         {departures.length ? <>
@@ -103,7 +110,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
               </li>
             ))}
           </ul>
-        </> : <div className={styles.empty}>
+        </> : planned.length ? null : <div className={styles.empty}>
           <h3>{!selectedRoute ? t("Chưa có lịch trình để hiển thị") : search.date === today ? t("Hôm nay không còn chuyến cho tuyến này") : t("Chưa có chuyến cho ngày đã chọn")}</h3>
           {nextDate ? <Link className={shared.textLink} href={scheduleHref({ ...search, date: nextDate })}>{t("Xem lịch ngày") + " "}{formatTravelDate(nextDate)}</Link>
             : <p>{t("Chọn ngày khác hoặc thử một tuyến trong danh sách.")}</p>}
@@ -111,13 +118,13 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
       </section>
 
       <aside className={styles.sidebar} aria-label={t("Thông tin lịch trình")}>
-        {catalog.routes.length ? <nav className={styles.routePanel} aria-labelledby="schedule-routes-title">
+        {routes.length ? <nav className={styles.routePanel} aria-labelledby="schedule-routes-title">
           <h2 id="schedule-routes-title">{t("Các tuyến trên KumhoGo")}</h2>
           <ul>
-            {catalog.routes.map((route) => <li key={route.id}>
+            {routes.map((route) => <li key={route.id}>
               <Link className={styles.routeLink} href={scheduleHref({ routeId: route.id, date: search.date })} aria-current={route.id === search.routeId ? "true" : undefined}>
                 <span><strong>{t(route.origin)}</strong><span>{t("Đến") + " "}{t(route.destination)}</span></span>
-                <small>{routeCounts.get(route.id) ?? 0}{" " + t("chuyến")}</small>
+                <small>{routeCounts.has(route.id)?routeCounts.get(route.id)+" "+t("chuyến"):t("Xem lịch trình")}</small>
               </Link>
             </li>)}
           </ul>

@@ -25,6 +25,7 @@ export default async function PassengerTicketsPage({ searchParams }: { searchPar
       title="Bán vé & đặt chỗ"
       subtitle="Chọn tuyến và ngày khởi hành để tìm chuyến bán vé."
       headerActions={<>
+        <PortalPageLink href="/quan-tri/so-quy">Sổ quỹ</PortalPageLink>
         {/* Full navigation applies the camera Permissions-Policy for the scanner. */}
         {staffCan(role, "boarding:scan") && <a className={styles.scanLink} href={bookingPath("/ve-xe/quet-ve")}>Quét vé lên xe</a>}
         <PortalPageLink href="/ve-xe/danh-sach" primary>Danh sách vé đã đặt</PortalPageLink>

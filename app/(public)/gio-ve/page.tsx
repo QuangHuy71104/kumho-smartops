@@ -1,3 +1,6 @@
+import { eligibleOffers } from "../../../lib/server/db/loyalty";
+import { getWorkspacePool } from "../../../lib/server/db/workspace-pool";
+import { bookingBasePath } from "../../../lib/booking-demo-path";
 import type { Metadata } from "next";
 import CustomerBookingSite from "../../dat-ve/CustomerBookingSite";
 import { publicBookingProps } from "../../dat-ve/_lib/public-booking";
@@ -26,6 +29,7 @@ export default async function TicketCartPage() {
   const user = bookingData.user;
   const profile = user && !user.isGuest ? await readPassengerProfile(user.id, user.displayName).catch(() => null) : null;
   const checkoutProfile = profile ? { name: profile.name, phone: profile.phone, confirmed: profile.checkoutConfirmed } : null;
-  return <CustomerBookingSite {...bookingData} search={search} today={today} cartPage demoPayments={demo} checkoutProfile={checkoutProfile}
+  const offers = user && !user.isGuest && !bookingBasePath && !demo ? (await eligibleOffers(getWorkspacePool(),user.id)).offers : [];
+  return <CustomerBookingSite offers={offers} {...bookingData} search={search} today={today} cartPage demoPayments={demo} checkoutProfile={checkoutProfile}
     qrEnabled={!demo && !!onePayConfig()} vnPayCheckout={primaryVNPayCheckoutEnabled()} />;
 }

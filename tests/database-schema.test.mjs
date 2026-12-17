@@ -69,6 +69,7 @@ const expectedMigrations = [
   "0027_support_tracking_and_managed_timetable.sql",
   "0028_published_departure_uniqueness.sql",
   "0029_staff_roles.sql",
+  "0030_transport_operations.sql",
 ];
 
 async function readMigration(name) {

@@ -15,10 +15,10 @@ const input = z.strictObject({
 export async function POST(request: Request) {
   try {
     requireSameHostMutation(request);
-    const manager = await requireManager("boarding:scan");
+    const manager = await requireManager("trip:scan");
     const result = input.safeParse(await readBoundedJson(request));
     if (!result.success) throw new ApplicationError("VALIDATION_FAILED", "Mã QR vé không hợp lệ.");
-    const ticket = await scanBoardingPass(result.data.code, manager.id, result.data.action === "activate");
+    const ticket = await scanBoardingPass(result.data.code, manager.id, result.data.action === "activate", manager.role === "driver");
     return Response.json({ ticket }, { headers: { "cache-control": "no-store" } });
   } catch (error) {
     return errorProblemResponse(error);

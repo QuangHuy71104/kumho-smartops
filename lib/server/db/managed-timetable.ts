@@ -9,6 +9,7 @@ import { SEAT_LAYOUTS } from "../../../app/ve-xe/_lib/seat-layout.ts";
 import { ApplicationError } from "../../../modules/shared/application/errors.ts";
 import { timetableCsv } from "../../timetable-csv.ts";
 import { bookingTransaction } from "./passenger-bookings.ts";
+import { requireManager } from "../../supabase/server.ts";
 import { getWorkspacePool } from "./workspace-pool.ts";
 
 const textField = (max: number) => z.string().trim().min(2).max(max);
@@ -39,11 +40,12 @@ type TimetableRow = {
   id: string; route_id: string; route: string; date: string; departure: string; arrival: string;
   vehicle_display: string; service_class: string; pickup_point: string; dropoff_point: string;
   seat_capacity: number; ticket_price: string; seat_layout: keyof typeof SEAT_LAYOUTS;
-  status: string; sales_suspended_at: Date | null; published_at: Date | null; change_note: string | null;
+  crew_shift_id:string|null; status: string; sales_suspended_at: Date | null; published_at: Date | null; change_note: string | null;
   version: string; held: number;
 };
 
 export async function managedTimetable(id?: string) {
+  const actor=await requireManager("timetable:manage");
   const pool = getWorkspacePool();
   const [routes, trips, affected] = await Promise.all([
     pool.query<{ id: string; origin: string; destination: string; duration_label: string }>(
@@ -53,16 +55,18 @@ export async function managedTimetable(id?: string) {
       trip.service_date::text AS date, to_char(trip.departure_time, 'HH24:MI') AS departure,
       to_char(trip.arrival_time, 'HH24:MI') AS arrival, trip.vehicle_display, trip.service_class,
       trip.pickup_point, trip.dropoff_point, trip.seat_capacity, trip.ticket_price, trip.seat_layout, trip.status,
-      trip.sales_suspended_at, trip.published_at, trip.change_note, coalesce(trip.changed_at::text, '') AS version,
+      trip.crew_shift_id,trip.sales_suspended_at, trip.published_at, trip.change_note, coalesce(trip.changed_at::text, '') AS version,
       (SELECT count(*)::int FROM public.trip_reserved_seats WHERE trip_id = trip.id) AS held
       FROM public.ticket_trips AS trip JOIN public.ticket_routes AS route ON route.id = trip.route_id
-      WHERE ($1::text IS NOT NULL AND trip.id = $1) OR ($1::text IS NULL
+      LEFT JOIN public.staff_members m ON m.user_id=$3
+      WHERE ($4 OR (m.enabled AND (trip.branch_id IS NULL OR m.branch_id=trip.branch_id)))
+      AND (($1::text IS NOT NULL AND trip.id = $1) OR ($1::text IS NULL
         AND (trip.published_at IS NOT NULL OR EXISTS (
           SELECT 1 FROM public.ticket_bookings ticket
           LEFT JOIN public.passenger_booking_orders orders ON orders.id = ticket.customer_order_id
           WHERE ticket.trip_id = trip.id AND ticket.status = 'Đã giữ chỗ' AND orders.automatic_slot IS NULL))
-        AND trip.service_date >= (clock_timestamp() AT TIME ZONE $2)::date)
-      ORDER BY trip.service_date, trip.departure_time, trip.id LIMIT 100`, [id ?? null, OPERATING_TIME_ZONE]),
+        AND trip.service_date >= (clock_timestamp() AT TIME ZONE $2)::date))
+      ORDER BY trip.service_date, trip.departure_time, trip.id LIMIT 100`, [id ?? null, OPERATING_TIME_ZONE, actor.id, actor.role==="manager"]),
     id ? pool.query<{ id: string; customer_name: string; customer_phone: string; payment_status: string }>(
       `SELECT id, customer_name, customer_phone, payment_status FROM public.ticket_bookings
         WHERE trip_id = $1 AND status = 'Đã giữ chỗ' ORDER BY created_at DESC`, [id],
@@ -84,7 +88,11 @@ export async function createManagedRoute(raw: unknown) {
 export async function saveManagedTrip(raw: unknown, id?: string, version?: string) {
   const parsed = tripInput.safeParse(raw);
   if (!parsed.success) throw new ApplicationError("VALIDATION_FAILED", "Kiểm tra ngày giờ, phương tiện, số chỗ và giá vé.");
-  return bookingTransaction((client) => writeManagedTrip(client, parsed.data, id, version));
+  const actor=await requireManager("timetable:manage");
+  return bookingTransaction(async(client) => {
+    await client.query("SELECT set_config('ksops.actor',$1,true)",[actor.id]);
+    return writeManagedTrip(client, parsed.data, id, version);
+  });
 }
 
 export async function importManagedTimetable(input: string) {
@@ -96,7 +104,9 @@ export async function importManagedTimetable(input: string) {
     if (!result.success) throw new ApplicationError("VALIDATION_FAILED", `Dòng ${index + 2} có thông tin chuyến không hợp lệ.`);
     return result.data;
   });
+  const actor=await requireManager("timetable:manage");
   await bookingTransaction(async (client) => {
+    await client.query("SELECT set_config('ksops.actor',$1,true)",[actor.id]);
     for (const [index, trip] of trips.entries()) {
       try { await writeManagedTrip(client, trip); }
       catch (error) {
@@ -112,7 +122,7 @@ async function writeManagedTrip(client: PoolClient, trip: z.infer<typeof tripInp
   const { routeId, date, departure, arrival, vehicle, service, pickup, dropoff, capacity, price, layout } = trip;
   const tripId = id ?? "TRP-" + randomBytes(10).toString("hex").toUpperCase();
     if (id) {
-      const locked = await client.query("SELECT 1 FROM public.ticket_trips WHERE id = $1 FOR UPDATE", [id]);
+      const locked = await client.query("SELECT 1 FROM public.ticket_trips WHERE id = $1 AND status='scheduled' AND EXISTS(SELECT FROM public.app_user_profiles p LEFT JOIN public.staff_members m ON m.user_id=p.auth_user_id WHERE p.auth_user_id=current_setting('ksops.actor')::uuid AND (p.role='manager' OR (m.enabled AND (ticket_trips.branch_id IS NULL OR m.branch_id=ticket_trips.branch_id)))) FOR UPDATE", [id]);
       if (!locked.rowCount) throw new ApplicationError("NOT_FOUND", "Không tìm thấy chuyến đã chọn.");
     }
     const result = await client.query(
@@ -128,7 +138,7 @@ async function writeManagedTrip(client: PoolClient, trip: z.infer<typeof tripInp
          pickup_point = excluded.pickup_point, dropoff_point = excluded.dropoff_point,
          seat_capacity = excluded.seat_capacity, ticket_price = excluded.ticket_price, seat_layout = excluded.seat_layout,
          published_at = coalesce(trip.published_at, now()), changed_at = now(), status = 'scheduled',
-         crew_shift_id = NULL, crew_vehicle_id = NULL, updated_at = now()
+         accepted_at=NULL, crew_shift_id = NULL, crew_vehicle_id = NULL, updated_at = now()
        WHERE $14 AND trip.status IN ('scheduled', 'boarding') AND coalesce(trip.changed_at::text, '') = $15
          AND (trip.service_date + trip.departure_time) AT TIME ZONE $13 > clock_timestamp()
          AND NOT EXISTS (SELECT 1 FROM public.trip_reserved_seats WHERE trip_id = trip.id)
@@ -144,16 +154,25 @@ async function writeManagedTrip(client: PoolClient, trip: z.infer<typeof tripInp
     if (result.rowCount !== 1) {
       throw new ApplicationError("INVALID_TRANSITION", "Chuyến đã có vé, vừa thay đổi hoặc giờ khởi hành chưa hợp lệ. Tải lại và kiểm tra.");
     }
+  await client.query("UPDATE public.service_calendar SET trip_id=NULL WHERE trip_id=$1",[tripId]);
+  await client.query("UPDATE public.service_calendar SET trip_id=$1 WHERE route_id=$2 AND service_date=$3 AND departure=$4 AND trip_id IS NULL",[tripId,routeId,date,departure]);
   return tripId;
 }
 
 export async function changeTripAvailability(id: string, version: string, action: z.infer<typeof timetableAction>, note: string) {
+  const actor=await requireManager("timetable:manage");
   await bookingTransaction(async (client) => {
+    await client.query("SELECT set_config('ksops.actor',$1,true)",[actor.id]);
     const { rowCount } = await client.query(`SELECT 1 FROM public.ticket_trips
       WHERE id = $1 AND coalesce(changed_at::text, '') = $2 AND status IN ('scheduled', 'boarding')
-        AND (service_date + departure_time) AT TIME ZONE $3 > clock_timestamp() FOR UPDATE`, [id, version, OPERATING_TIME_ZONE]);
+        AND ($4 OR EXISTS(SELECT FROM public.staff_members m WHERE m.user_id=$5 AND m.enabled AND (ticket_trips.branch_id IS NULL OR m.branch_id=ticket_trips.branch_id)))
+        AND (service_date + departure_time) AT TIME ZONE $3 > clock_timestamp() FOR UPDATE`, [id, version, OPERATING_TIME_ZONE, actor.role==="manager",actor.id]);
     if (!rowCount) throw new ApplicationError("INVALID_TRANSITION", "Chuyến vừa thay đổi hoặc đã khởi hành. Hãy tải lại.");
+    if (action !== "suspend" && (await client.query("SELECT 1 FROM public.trip_incidents WHERE trip_id=$1 AND closed_at IS NULL",[id])).rowCount)
+      throw new ApplicationError("INVALID_TRANSITION","Cần xử lý sự cố trong mục Vận hành chuyến.");
     if (action === "cancel") {
+      if((await client.query("SELECT FROM public.parcel_waybills WHERE trip_id=$1",[id])).rowCount)
+        throw new ApplicationError("INVALID_TRANSITION","Cần chuyển vận đơn trước khi hủy.");
       const held = await client.query("SELECT 1 FROM public.trip_reserved_seats WHERE trip_id = $1 LIMIT 1", [id]);
       if (held.rowCount) throw new ApplicationError("INVALID_TRANSITION", "Hãy xử lý các vé đã đặt trước khi hủy chuyến.");
     }
