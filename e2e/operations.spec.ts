@@ -7,13 +7,24 @@ test("parcel lookup requires both factors and does not reveal customer data", as
   await expect(page.getByText(/Không tìm thấy vận đơn phù hợp/)).toBeVisible();
 });
 test("staff screens require staff sessions", async ({ request }) => {
-  for (const route of ["van-hanh", "so-quy", "nhan-su", "doi-soat", "van-don", "nhat-ky", "uu-dai"]) {
+  for (const route of [
+    "van-hanh",
+    "so-quy",
+    "nhan-su",
+    "nhan-su/phan-bo",
+    "doi-soat",
+    "van-don",
+    "nhat-ky",
+    "uu-dai",
+  ]) {
     const response = await request.get("/quan-tri/" + route, { maxRedirects: 0 });
     expect([307, 308]).toContain(response.status());
     expect(response.headers().location).toContain("/quan-tri/dang-nhap");
   }
 });
 test("no anonymous notifications or position writes", async ({ page, request }) => {
+  for (const tep of ["xlsx", "pdf"])
+    expect([401, 403]).toContain((await request.get("/api/manager/export?loai=doanh-thu&tep=" + tep)).status());
   await page.goto("/hanh-trinh");
   await expect(page).toHaveURL(/dat-ve\/dang-nhap/);
   expect((await request.post("/api/internal/alerts")).status()).toBe(403);

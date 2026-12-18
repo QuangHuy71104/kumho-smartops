@@ -4,7 +4,7 @@ import Image from "next/image";
 import { z } from "zod";
 import { requireStaffPage } from "../../../lib/supabase/server";
 import { demand, money, runOperation, text } from "../../../lib/server/db/ops";
-import { getWorkspacePool } from "../../../lib/server/db/workspace-pool";
+import { getStaffPool } from "../../../lib/server/db/staff-pool";
 import { customerPhoneInput, customerNameInput } from "../../../lib/server/http/passenger-booking-input";
 import { parcelStages } from "../../../lib/transport-rules";
 import PortalRecordPage from "../../_components/PortalRecordPage";
@@ -98,7 +98,7 @@ async function advance(form: FormData) {
 export default async function Parcels({ searchParams }: { searchParams: Promise<Query & { ma?: string }> }) {
   await requireStaffPage("cargo-order:read");
   const query = await searchParams;
-  const db = getWorkspacePool();
+  const db = getStaffPool();
   const { rows } = await db.query(
     "SELECT * FROM public.parcel_waybills WHERE ($1::text IS NULL OR code=$1) ORDER BY created_at DESC LIMIT 100",
     [query.ma || null],

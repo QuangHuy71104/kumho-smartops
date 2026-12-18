@@ -64,8 +64,8 @@ export async function assignTrip(db: PoolClient, data: z.infer<typeof assignment
   demand(locked.rowCount);
   const driver = await db.query(
     `SELECT d.id FROM public.driver_shifts s JOIN public.drivers d ON d.id=s.driver_id
-    WHERE s.id=$1 FOR UPDATE OF s,d`,
-    [shift],
+    WHERE s.id=$1 AND (d.branch_id IS NULL OR d.branch_id=$2) FOR UPDATE OF s,d`,
+    [shift, branch],
   );
   demand(driver.rowCount);
   const bus = await db.query(
@@ -96,11 +96,23 @@ export async function assignTrip(db: PoolClient, data: z.infer<typeof assignment
 
 export const tripCommand = z.object({
   trip: text(24),
-  action: z.enum(["accept", "boarding", "departed", "completed", "incident", "resolve", "cancel", "shuttle"]),
+  action: z.enum([
+    "accept",
+    "boarding",
+    "departed",
+    "completed",
+    "incident",
+    "resolve",
+    "cancel",
+    "shuttle",
+    "presence",
+  ]),
   note: text(500).optional(),
   km: money.pipe(z.number().max(9999999)).optional(),
   incident: id.optional(),
   booking: text(32).optional(),
+  seat: text(12).optional(),
+  presence: z.enum(["absent", "present", "reset"]).optional(),
   state: z.enum(["Đã liên hệ", "Đang đến", "Đã đón", "Khách vắng mặt"]).optional(),
   vehicle: text(20).optional(),
   driver: text(24).optional(),
@@ -126,6 +138,21 @@ export async function transitionTrip(db: PoolClient, data: z.infer<typeof tripCo
     [actor.id, actor.role, trip],
   );
   demand(t, "Chuyến không còn hoạt động hoặc không thuộc phân công.");
+  if (action === "presence") {
+    demand(t.status === "boarding" && t.accepted_at && data.seat && data.booking && data.presence);
+    const result = await db.query(
+      `UPDATE public.booking_seats s SET
+      absent_at=CASE WHEN $4='absent' THEN now() END,absent_by=CASE WHEN $4='absent' THEN $5::uuid END,
+      checked_in_at=CASE WHEN $4='present' THEN now() END,checked_in_by=CASE WHEN $4='present' THEN $5::uuid END
+      FROM public.ticket_bookings b WHERE s.booking_id=b.id AND b.id=$1 AND b.trip_id=$2 AND s.seat_code=$3
+      AND b.status='Đã giữ chỗ' AND s.checked_in_at IS NULL
+      AND (($4='reset' AND s.absent_at IS NOT NULL) OR (s.absent_at IS NULL AND
+        ($4='absent' OR ($4='present' AND b.customer_order_id IS NULL AND b.payment_status='Đã thanh toán'))))`,
+      [data.booking, trip, data.seat, data.presence, actor.id],
+    );
+    demand(result.rowCount, "Ghế đã thay đổi hoặc chưa đủ điều kiện lên xe. Vui lòng kiểm tra lại.");
+    return;
+  }
   if (action === "incident") {
     demand(note);
     await db.query("INSERT INTO public.trip_incidents(trip_id,description) VALUES($1,$2)", [trip, note]);
@@ -209,6 +236,20 @@ export async function transitionTrip(db: PoolClient, data: z.infer<typeof tripCo
         .rowCount,
       "Cần xử lý sự cố trước.",
     );
+    if (action === "departed") {
+      const check = await db.query(
+        `SELECT
+        (SELECT count(*)::int FROM public.ticket_bookings b JOIN public.booking_seats s ON s.booking_id=b.id
+          WHERE b.trip_id=$1 AND b.status='Đã giữ chỗ' AND s.checked_in_at IS NULL AND s.absent_at IS NULL) AS seats,
+        (SELECT count(*)::int FROM public.parcel_waybills WHERE trip_id=$1 AND stage='received') AS parcels`,
+        [trip],
+      );
+      const { seats, parcels } = check.rows[0];
+      demand(
+        !seats && !parcels,
+        `Còn ${seats} ghế chưa kiểm tra và ${parcels} kiện chưa lên xe. Vui lòng xử lý trước khi xuất bến.`,
+      );
+    }
     if (action === "departed")
       demand(
         (

@@ -9,7 +9,7 @@ import { ApplicationError } from "../../../modules/shared/application/errors.ts"
 import { operationsContactInput } from "../http/operations-input.ts";
 import { customerOrganization } from "./customer-identity.ts";
 import { readRelationalWorkspaceState } from "./relational-workspace-state.ts";
-import { getWorkspacePool } from "./workspace-pool.ts";
+import { getStaffPool } from "./staff-pool.ts";
 
 export type OperationsKind = "orders" | "contracts";
 
@@ -52,7 +52,7 @@ export async function listOperationalRecords(kind: OperationsKind) {
 }
 
 export async function createOperationalRecord(kind: OperationsKind, body: unknown) {
-  const pool = getWorkspacePool();
+  const pool = getStaffPool();
   const now = new Date();
   const today = operatingDate(now);
   const sequence = randomBytes(6).toString("hex").toUpperCase();
@@ -97,7 +97,7 @@ export async function updateOperationalRecord(kind: OperationsKind, id: string, 
     throw new ApplicationError("NOT_FOUND", "Không tìm thấy hồ sơ vận hành.");
   }
   const input = createValues(updateInput, body);
-  const pool = getWorkspacePool();
+  const pool = getStaffPool();
   if (input.action === "contact") {
     const result = await pool.query(`UPDATE public.${table} SET contact = $2, updated_at = now() WHERE id = $1`, [id, input.contact]);
     if (!result.rowCount) throw new ApplicationError("NOT_FOUND", "Không tìm thấy hồ sơ vận hành.");

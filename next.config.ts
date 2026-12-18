@@ -18,6 +18,7 @@ const contentSecurityPolicy = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  serverExternalPackages: ["pdfmake","exceljs"],
   basePath: bookingBasePath,
   async rewrites() {
     if (bookingBasePath) return [];

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { requireManager } from "../../../../lib/supabase/server";
-import { getWorkspacePool } from "../../../../lib/server/db/workspace-pool";
+import { getStaffPool } from "../../../../lib/server/db/staff-pool";
 import { requireSameHostMutation } from "../../../../lib/work-center";
 import { readBoundedJson } from "../../../../lib/server/http/json-body";
 import { errorProblemResponse } from "../../../../lib/server/http/problem";
@@ -14,7 +14,7 @@ export async function POST(request: Request) {
       .safeParse(await readBoundedJson(request));
     if (!parsed.success) return new Response(null, { status: 400 });
     const { trip, lat, lng } = parsed.data;
-    const result = await getWorkspacePool().query(
+    const result = await getStaffPool().query(
       `INSERT INTO public.trip_positions(trip_id,latitude,longitude)
       SELECT t.id,$2,$3 FROM public.ticket_trips t JOIN public.driver_shifts s ON t.crew_shift_id=s.id
         JOIN public.staff_members m ON m.driver_id=s.driver_id

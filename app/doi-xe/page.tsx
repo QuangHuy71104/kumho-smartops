@@ -1,3 +1,4 @@
+import { getStaffPool } from "../../lib/server/db/staff-pool";
 import { readFleet } from "../../lib/server/db/relational-workspace-state";
 import { requireStaffPage } from "../../lib/supabase/server";
 import PortalPageLink from "../../app/_components/PortalPageLink";
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 
 export default async function FleetPage() {
   await requireStaffPage("vehicle:read");
-  const fleet = await readFleet();
+  const fleet = await readFleet(getStaffPool());
   return (
     <PortalShell
       activePath="/doi-xe" headerActions={<PortalPageLink href="/doi-xe/cap-nhat" primary>Thêm phương tiện</PortalPageLink>}

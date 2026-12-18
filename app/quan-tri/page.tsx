@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { readTicketCatalog } from "../../lib/server/db/relational-workspace-state";
 import { readPassengerReport } from "../../lib/server/db/passenger-report";
-import { getWorkspacePool } from "../../lib/server/db/workspace-pool";
+import { getStaffPool } from "../../lib/server/db/staff-pool";
 import { roleLabels, staffCan } from "../../lib/staff-access";
 import { requireStaffPage } from "../../lib/supabase/server";
 import { operatingDate } from "../_lib/operating-time";
@@ -20,9 +20,9 @@ export default async function ManagerDashboardPage({ searchParams }: { searchPar
   if (role === "driver") redirect("/quan-tri/van-hanh");
   const { loi } = await searchParams;
   const [catalog, revenue, support] = await Promise.all([
-    readTicketCatalog(),
+    readTicketCatalog(getStaffPool()),
     staffCan(role, "report:read") ? readPassengerReport(7) : null,
-    staffCan(role, "customer:read") ? getWorkspacePool().query<{ count: number }>("SELECT count(*)::int AS count FROM public.customer_support_requests WHERE resolved_at IS NULL") : null,
+    staffCan(role, "customer:read") ? getStaffPool().query<{ count: number }>("SELECT count(*)::int AS count FROM public.customer_support_requests WHERE resolved_at IS NULL") : null,
   ]);
   const today = operatingDate();
   const tripsToday = catalog.trips.filter((trip) => trip.date === today);

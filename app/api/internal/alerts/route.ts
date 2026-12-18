@@ -1,3 +1,4 @@
+import { deliverTickets } from "../../../../lib/server/db/ticket-mail";
 import { timingSafeEqual } from "node:crypto";
 import { getWorkspacePool } from "../../../../lib/server/db/workspace-pool";
 import { bookingBasePath } from "../../../../lib/booking-demo-path";
@@ -12,10 +13,11 @@ export async function POST(request: Request) {
   const from = process.env.ALERT_FROM;
   if (!apiKey || !from) return new Response(null, { status: 503 });
   const db = getWorkspacePool();
+  const tickets = await deliverTickets(db, from, apiKey);
   const { rows } = await db.query(`SELECT a.id,p.email,a.message FROM public.passenger_alerts a
  JOIN public.app_user_profiles p ON a.user_id=p.auth_user_id
  WHERE a.mailed_at IS NULL AND a.created_at>=now()-interval '23 hours' AND p.identity_provider='google'
- AND p.email IS NOT NULL AND p.email<>'' ORDER BY a.id LIMIT 10`);
+ AND a.message !~ '^(Đã ghi nhận thanh toán|Đã ghi nhận hoàn tiền|Đã hủy|Đã đổi chuyến) · ' AND p.email IS NOT NULL AND p.email<>'' ORDER BY a.id LIMIT 10`);
   let sent = 0;
   for (const row of rows) {
     const response = await fetch("https://api.resend.com/emails", {
@@ -39,5 +41,8 @@ export async function POST(request: Request) {
     ]);
     sent++;
   }
-  return Response.json({ sent, queued: rows.length - sent }, { status: sent === rows.length ? 200 : 502 });
+  return Response.json(
+    { tickets, sent, queued: rows.length - sent },
+    { status: !tickets.failed && sent === rows.length ? 200 : 502 },
+  );
 }

@@ -57,6 +57,10 @@ async function member(form: FormData) {
     form,
     async (db, d, actor) => {
       demand(d.person !== actor.id);
+      if(d.driver){
+        const linked=await db.query("UPDATE public.drivers SET branch_id=$1 WHERE id=$2 AND (branch_id IS NULL OR branch_id=$1)",[d.branch,d.driver]);
+        demand(linked.rowCount,"Hồ sơ tài xế đã thuộc chi nhánh khác.");
+      }
       demand(
         (
           await db.query(
@@ -90,7 +94,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
     <PortalRecordPage
       activePath="/quan-tri"
       title="Chi nhánh và nhân viên"
-      actions={<PortalPageLink href="/quan-tri/phan-quyen">Phân quyền nhân viên</PortalPageLink>}
+      actions={<><PortalPageLink href="/quan-tri/nhan-su/phan-bo">Hồ sơ chưa phân bổ</PortalPageLink><PortalPageLink href="/quan-tri/phan-quyen">Phân quyền nhân viên</PortalPageLink></>}
     >
       <Result query={await searchParams} />
       <Panel title="Hồ sơ nhân viên">

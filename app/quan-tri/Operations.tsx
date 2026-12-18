@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import GridView, { SaveButton } from "./GridView";
+import { isValidElement, type ReactNode } from "react";
 import records from "../_components/PortalRecords.module.css";
 import form from "../ve-xe/lich-chay/timetable.module.css";
 import styles from "./operations.module.css";
@@ -24,28 +25,14 @@ export function Panel({ title, children }: { title: string; children: ReactNode 
     </section>
   );
 }
+function visibleText(v: ReactNode): string {
+  if (typeof v === "string" || typeof v === "number") return String(v);
+  if (Array.isArray(v)) return v.map(visibleText).join(" ");
+  return isValidElement<{ children?: ReactNode }>(v) ? visibleText(v.props.children) : "";
+}
 export function Grid({ names, rows }: { names: string[]; rows: ReactNode[][] }) {
   return rows.length ? (
-    <div className={styles.wrap}>
-      <table>
-        <thead>
-          <tr>
-            {names.map((n) => (
-              <th key={n}>{n}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, i) => (
-            <tr key={i}>
-              {row.map((v, j) => (
-                <td key={j}>{v}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <GridView names={names} rows={rows} searchable={rows.map(visibleText)} />
   ) : (
     <p className={records.empty}>Chưa có dữ liệu.</p>
   );
@@ -99,7 +86,7 @@ export function Fields({
       ))}
       {children}
       <div>
-        <button type="submit">{button}</button>
+        <SaveButton label={button} />
       </div>
     </form>
   );

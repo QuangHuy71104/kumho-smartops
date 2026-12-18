@@ -1,3 +1,4 @@
+import { scopeStaff, getStaffPool } from "../../../../lib/server/db/staff-pool.ts";
 import { z } from "zod";
 import { tripSaleState } from "../../../_lib/ticket-sale.ts";
 import { SEAT_CODE } from "../../../ve-xe/_lib/seat-layout.ts";
@@ -34,8 +35,8 @@ export async function GET() {
   try {
     const { role } = await requireManager("booking:read");
     const [catalog, mainBookings, onlineBookings] = await Promise.all([
-      readTicketCatalog(), readBookings(),
-      primaryVNPayCheckoutEnabled() ? requestVNPayBookings({ action: "list" }).catch(() => null) : [],
+      readTicketCatalog(getStaffPool()), readBookings(getStaffPool()),
+      role==="manager" && primaryVNPayCheckoutEnabled() ? requestVNPayBookings({ action: "list" }).catch(() => null) : [],
     ]);
     const owners = [...new Set((onlineBookings ?? []).flatMap(({ googleOwnerId }) => googleOwnerId ? [googleOwnerId] : []))];
     const currentContacts = await readGoogleCustomerContacts(owners);
@@ -63,7 +64,7 @@ export async function POST(request: Request) {
     }
     const { tripId, seats, ...details } = result.data;
     const id = await bookingTransaction(async (client) => {
-      await client.query("SELECT set_config('ksops.actor',$1,true)", [actor.id]);
+      await scopeStaff(client,actor);
       await lockCustomerRegistry(client);
       const customer = await getOrCreateCounterContact(client, details);
       const trips = await lockBookableTrips(client, [tripId]);
@@ -91,11 +92,12 @@ export async function PATCH(request: Request) {
     const command = result.data;
     const manager = await requireManager(bookingCommandPermission[command.action]);
     if (command.action === "edit-customer" && command.source === "vnpay") {
+      if(manager.role!=="manager")throw new ApplicationError("FORBIDDEN","Chỉ quản lý tổng xử lý vé VNPay Sandbox.");
       await requestVNPayBookings(command);
       return new Response(null, { status: 204 });
     }
     await bookingTransaction(async (client) => {
-      await client.query("SELECT set_config('ksops.actor',$1,true)", [manager.id]);
+      await scopeStaff(client,manager);
       if (command.action === "edit-customer") return updateBookingCustomer(client, command);
       if (command.action === "record-refund") return recordTicketRefund(client, command.id, manager.id, command.amount, command.reference);
       if (command.action === "record-payment") return recordBookingPayment(client, command.id, command.cashAmount);

@@ -1,3 +1,4 @@
+import { getStaffPool } from "../../../lib/server/db/staff-pool";
 import type { Metadata } from "next";
 import { readTicketCatalog } from "../../../lib/server/db/relational-workspace-state";
 import { requireStaffPage } from "../../../lib/supabase/server";
@@ -10,7 +11,7 @@ export const metadata: Metadata = { title: "Chi tiết trong ca" };
 
 export default async function ShiftOverviewPage() {
   await requireStaffPage("timetable:manage");
-  const { trips, routes } = await readTicketCatalog();
+  const { trips, routes } = await readTicketCatalog(getStaffPool());
   const today = operatingDate();
   const todaysTrips = trips.filter((trip) => trip.date === today);
   return <PortalRecordPage activePath="/quan-tri" title="Lịch chạy còn lại hôm nay"

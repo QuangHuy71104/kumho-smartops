@@ -1,3 +1,4 @@
+import { scopeStaff, getStaffPool, staffIdentity } from "./staff-pool.ts";
 import "server-only";
 
 import { randomBytes } from "node:crypto";
@@ -35,14 +36,14 @@ const attendanceInput = z.strictObject({
 });
 
 export async function listDrivers(): Promise<Driver[]> {
-  return await readDrivers(getWorkspacePool()) as Driver[];
+  return await readDrivers(getStaffPool()) as Driver[];
 }
 
 export async function listDriversWithCompliance(now = new Date()) {
   const month = monthWindow(operatingDate(now).slice(0, 7));
   const [drivers, shifts, { rows: licenses }] = await Promise.all([
     listDrivers(), listDriverShifts(month.first, month.until),
-    getWorkspacePool().query<{ id: string; hasLicenseDetails: boolean; licenseDate: string }>(
+    getStaffPool().query<{ id: string; hasLicenseDetails: boolean; licenseDate: string }>(
       `SELECT id, coalesce(btrim(license_number), '') <> '' AND btrim(license_class) <> '' AS "hasLicenseDetails",
               license_expiry::text AS "licenseDate" FROM public.drivers WHERE organization_id = $1`, [customerOrganization],
     ),
@@ -58,9 +59,9 @@ export async function listDriversWithCompliance(now = new Date()) {
 
 export async function getDriverProfile(id: string): Promise<DriverProfile | null> {
   if (!DRIVER_ID.test(id)) return null;
-  const pool = getWorkspacePool();
+  const pool = getStaffPool();
   const [{ rows: [personal] }, records] = await Promise.all([
-    pool.query(`SELECT coalesce(phone,'') AS phone, coalesce(email,'') AS email,
+    pool.query<Pick<DriverProfile,"phone"|"email"|"birthDate"|"address"|"licenseNumber"|"licenseDate">>(`SELECT coalesce(phone,'') AS phone, coalesce(email,'') AS email,
        coalesce(birth_date::text,'') AS "birthDate", coalesce(address,'') AS address,
        coalesce(license_number,'') AS "licenseNumber", license_expiry::text AS "licenseDate"
        FROM public.drivers WHERE id = $1 AND organization_id = $2`, [id, customerOrganization]),
@@ -80,9 +81,11 @@ export async function saveDriverProfile(body: unknown, id?: string) {
     d.licenseNumber, d.licenseClass, d.licenseDate, d.homeBase, d.availability, d.shift, d.shiftWindow || "Theo điều phối"];
   const documents = COMPLIANCE_DOCUMENTS.flatMap(({ field, label, order }) =>
     d[field] ? [{ label, state: d[field], position: order }] : []);
+  const actor=await staffIdentity();
   const client = await getWorkspacePool().connect();
   try {
     await client.query("BEGIN");
+    await scopeStaff(client,actor);
     const result = id ? await client.query(`UPDATE public.drivers SET full_name=$3, phone=$4, email=$5, birth_date=$6, address=$7,
       license_number=$8, license_class=$9, license_expiry=$10, home_base=$11, availability=$12, shift=$13, shift_window=$14, updated_at=now()
       WHERE id=$1 AND organization_id=$2`, values)
@@ -127,7 +130,7 @@ function formatRow(row: ShiftRow): WorkShift {
 }
 
 export async function listDriverShifts(first: string, until: string, driverId?: string) {
-  const { rows } = await getWorkspacePool().query<ShiftRow>(`${shiftSelect}
+  const { rows } = await getStaffPool().query<ShiftRow>(`${shiftSelect}
     AND shifts.ends_at > $2::timestamptz AND shifts.starts_at < $3::timestamptz AND ($4::text IS NULL OR driver.id = $4)
     ORDER BY shifts.starts_at, driver.full_name, shifts.id`, [customerOrganization, first + "T00:00:00+07:00", until + "T00:00:00+07:00", driverId ?? null]);
   return rows.map(formatRow);
@@ -135,7 +138,7 @@ export async function listDriverShifts(first: string, until: string, driverId?: 
 
 export async function getDriverShift(id: string) {
   if (!SHIFT_ID.test(id)) return null;
-  const { rows: [row] } = await getWorkspacePool().query<ShiftRow>(`${shiftSelect} AND shifts.id = $2`, [customerOrganization, id]);
+  const { rows: [row] } = await getStaffPool().query<ShiftRow>(`${shiftSelect} AND shifts.id = $2`, [customerOrganization, id]);
   return row ? formatRow(row) : null;
 }
 
@@ -148,7 +151,7 @@ export async function saveDriverShift(body: unknown, id?: string, version?: stri
   const duration = Date.parse(endsAt) - Date.parse(startsAt);
   if (duration <= 0 || duration > 86_400_000) throw new ApplicationError("VALIDATION_FAILED", "Giờ kết thúc phải sau giờ bắt đầu và ca tối đa 24 giờ.");
   const target = id ?? "CL-" + randomBytes(8).toString("hex").toUpperCase();
-  const pool = getWorkspacePool();
+  const pool = getStaffPool();
   const args = [target, d.driverId, d.shift, startsAt, endsAt, d.location, d.duties, d.note, customerOrganization];
   try {
     const result = id
@@ -183,7 +186,7 @@ export async function recordDriverAttendance(id: string, version: string, manage
     throw new ApplicationError("VALIDATION_FAILED", "Giờ vào phải gần ca đã chọn. Giờ ra sau giờ vào và giờ chấm công không được ở tương lai.");
   }
   if (attendance === "absent" && Date.parse(shift.endsAt) > now) throw new ApplicationError("INVALID_TRANSITION", "Chỉ ghi vắng sau khi ca kết thúc.");
-  const result = await getWorkspacePool().query(`UPDATE public.driver_shifts SET attendance=$2, checked_in_at=$3, checked_out_at=$4,
+  const result = await getStaffPool().query(`UPDATE public.driver_shifts SET attendance=$2, checked_in_at=$3, checked_out_at=$4,
     attendance_note=$5, attendance_by=$6, attendance_updated_at=now(), updated_at=now() WHERE id=$1 AND updated_at=$7::timestamptz`,
   [id, attendance, checkIn, checkOut, attendanceNote, managerId, version]);
   if (!result.rowCount) throw new ApplicationError("VERSION_MISMATCH", "Ca vừa thay đổi. Hãy tải lại trước khi lưu.");

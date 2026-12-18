@@ -1,3 +1,4 @@
+import { getStaffPool } from "../../../lib/server/db/staff-pool";
 import { readFleet } from "../../../lib/server/db/relational-workspace-state";
 import { requireStaffPage } from "../../../lib/supabase/server";
 import PortalPageLink from "../../../app/_components/PortalPageLink";
@@ -19,7 +20,7 @@ const statusClass: Record<VehicleStatus, string> = {
 export default async function VehiclePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   await requireStaffPage("vehicle:read");
-  const selectedVehicle = (await readFleet()).find((vehicle) => vehicle.id === id);
+  const selectedVehicle = (await readFleet(getStaffPool())).find((vehicle) => vehicle.id === id);
   if (!selectedVehicle) notFound();
 
   return <PortalRecordPage activePath="/doi-xe" title="Chi tiết phương tiện" actions={<PortalPageLink href={`/doi-xe/cap-nhat?xe=${encodeURIComponent(id)}`}>Cập nhật xe</PortalPageLink>}>

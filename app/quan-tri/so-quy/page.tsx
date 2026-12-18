@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { requireStaffPage } from "../../../lib/supabase/server";
 import { demand, id, localTime, money, runOperation, text } from "../../../lib/server/db/ops";
-import { getWorkspacePool } from "../../../lib/server/db/workspace-pool";
+import { getStaffPool } from "../../../lib/server/db/staff-pool";
 import PortalRecordPage from "../../_components/PortalRecordPage";
 import { Fields, Grid, Panel, Result, Select, type Query } from "../Operations";
 import { formatCurrency as vnd } from "../../tai-chinh/_lib/finance";
@@ -66,7 +66,7 @@ async function save(form: FormData) {
 }
 export default async function Cash({ searchParams }: { searchParams: Promise<Query> }) {
   const actor = await requireStaffPage("cash:operate");
-  const db = getWorkspacePool();
+  const db = getStaffPool();
   const viewAll = actor.role !== "ticket_agent";
   const { rows } = await db.query(
     `SELECT c.*,p.display_name,c.opening+coalesce(sum(m.amount),0) AS expected FROM public.cash_sessions c

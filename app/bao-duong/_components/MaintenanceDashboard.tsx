@@ -73,13 +73,13 @@ export function MaintenanceDetails({ selectedOrder, workOrders, today }: {
 }) {
   const router = useRouter();
   const { can } = useStaffAccess();
-  const canUpdateChecklist = can("maintenance:update-checklist");
-  const [checklistStore, setChecklistStore] = useWorkspaceState({
+  const [checklistStore, setChecklistStore,,loaded,loadError] = useWorkspaceState({
     stateKey: "maintenance-checklists",
     cacheKey: CHECKLIST_STORAGE_KEY,
     initialValue: EMPTY_CHECKLIST_STORE,
     decode: decodeChecklistStore,
   });
+  const canUpdateChecklist = loaded && can("maintenance:update-checklist");
   const selectedChecklist = effectiveChecklist(selectedOrder, checklistStore);
   const completedItems = selectedChecklist.filter((item) => item.done).length;
   const completion = selectedChecklist.length ? Math.round(completedItems / selectedChecklist.length * 100) : 0;
@@ -101,6 +101,7 @@ export function MaintenanceDetails({ selectedOrder, workOrders, today }: {
 
   return (
     <div className={styles.page}>
+      {loadError && <p role="alert">{loadError}</p>}
       <VehicleInspector key={selectedOrder.vehicleCode} order={selectedOrder} orders={workOrders}
         checklist={checklistStore} today={today} selectOrder={(id) => router.push(`/bao-duong/${encodeURIComponent(id)}`)} />
         <section className={styles.detail} aria-labelledby="order-detail-title">

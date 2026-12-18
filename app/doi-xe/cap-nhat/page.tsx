@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { notFound } from "next/navigation";
 import { branches, demand, money, runOperation, text } from "../../../lib/server/db/ops";
-import { getWorkspacePool } from "../../../lib/server/db/workspace-pool";
+import { getStaffPool } from "../../../lib/server/db/staff-pool";
 import { requireStaffPage } from "../../../lib/supabase/server";
 import PortalRecordPage from "../../_components/PortalRecordPage";
 import { Fields, Panel, Result, Select, type Query } from "../../quan-tri/Operations";
@@ -26,7 +26,7 @@ export default async function VehicleEditor({ searchParams }: { searchParams: Pr
   const query = await searchParams;
   const key = query.xe;
   const item = key
-    ? (await getWorkspacePool().query("SELECT * FROM public.vehicles WHERE id=$1 AND retired_at IS NULL", [key]))
+    ? (await getStaffPool().query("SELECT * FROM public.vehicles WHERE id=$1 AND retired_at IS NULL", [key]))
         .rows[0]
     : null;
   if (key && !item) notFound();

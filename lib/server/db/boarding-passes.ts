@@ -1,3 +1,4 @@
+import { scopeStaff, staffIdentity } from "./staff-pool.ts";
 import "server-only";
 
 import { OPERATING_TIME_ZONE } from "../../../app/_lib/operating-time.ts";
@@ -30,8 +31,9 @@ export async function readBoardingPasses(userId: string, bookingIds?: string[]) 
 }
 
 export async function scanBoardingPass(token: string, managerId: string, activate: boolean, ownTripsOnly = false): Promise<BoardingScan> {
+  const actor=await staffIdentity();
   return bookingTransaction(async (client) => {
-    await client.query("SELECT set_config('ksops.actor',$1,true)", [managerId]);
+    await scopeStaff(client,actor);
     if (ownTripsOnly) {
       const assigned = await client.query(`SELECT 1 FROM public.booking_seats seat JOIN public.ticket_bookings b ON b.id=seat.booking_id
         JOIN public.ticket_trips t ON t.id=b.trip_id JOIN public.driver_shifts s ON s.id=t.crew_shift_id
@@ -61,11 +63,11 @@ export async function scanBoardingPass(token: string, managerId: string, activat
          FROM public.booking_seats AS seat
          JOIN public.ticket_bookings AS booking ON booking.id = seat.booking_id
          JOIN public.ticket_trips AS trip ON trip.id = booking.trip_id
-        WHERE seat.boarding_token = $1 FOR UPDATE OF seat, booking`,
+        WHERE seat.boarding_token = $1 AND seat.absent_at IS NULL FOR UPDATE OF seat, booking, trip`,
       [token, OPERATING_TIME_ZONE],
     );
     if (!pass || pass.bookingStatus !== "Đã giữ chỗ" || pass.tripStatus === "cancelled") {
-      throw new ApplicationError("INVALID_TRANSITION", "Vé hoặc chuyến đã bị hủy.");
+      throw new ApplicationError("INVALID_TRANSITION", "Vé đã hủy hoặc đang được đánh dấu vắng. Kiểm tra lại danh sách lên xe.");
     }
     if (pass.paymentStatus !== "Đã thanh toán") {
       throw new ApplicationError("INVALID_TRANSITION", "Vé chưa thanh toán. Ghi nhận thanh toán trước khi xác nhận lên xe.");

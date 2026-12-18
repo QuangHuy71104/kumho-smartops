@@ -2,7 +2,7 @@ import { isTravelDate } from "../../dat-ve/_lib/booking-search";
 import { notFound } from "next/navigation";
 import { requireStaffPage } from "../../../lib/supabase/server";
 import { branches, localTime, runOperation } from "../../../lib/server/db/ops";
-import { getWorkspacePool } from "../../../lib/server/db/workspace-pool";
+import { getStaffPool } from "../../../lib/server/db/staff-pool";
 import {
   assignment,
   assignTrip,
@@ -50,7 +50,7 @@ export default async function Operations({
   const actor = await requireStaffPage("trip:operate");
   const query = await searchParams;
   const driver = actor.role === "driver";
-  const db = getWorkspacePool();
+  const db = getStaffPool();
   const day = isTravelDate(query.ngay) ? query.ngay : operatingDate();
   const { rows: trips } = await db.query(
     `SELECT t.*,t.service_date::text AS day, to_char(t.departure_time,'HH24:MI') AS dep,
@@ -108,12 +108,25 @@ export default async function Operations({
       : (
           await db.query(
             `SELECT b.id,b.customer_name,b.customer_phone,b.transfer_address,b.shuttle_status,b.pickup_at,b.shuttle_vehicle,b.shuttle_driver,
-    b.payment_status,string_agg(s.seat_code||CASE WHEN s.checked_in_at IS NULL THEN '' ELSE ' ✓' END,', ' ORDER BY s.seat_code) AS seats
+    b.payment_status,b.customer_order_id,
+    json_agg(json_build_object('seat',s.seat_code,'boarded',s.checked_in_at IS NOT NULL,'absent',s.absent_at IS NOT NULL) ORDER BY s.seat_code) AS manifest,
+    string_agg(s.seat_code||CASE WHEN s.absent_at IS NOT NULL THEN ' (vắng)' WHEN s.checked_in_at IS NULL THEN '' ELSE ' ✓' END,', ' ORDER BY s.seat_code) AS seats
     FROM public.ticket_bookings b JOIN public.booking_seats s ON s.booking_id=b.id WHERE b.trip_id=$1 AND b.status='Đã giữ chỗ'
     GROUP BY b.id ORDER BY b.transfer_address,b.customer_name`,
             [t.id],
           )
         ).rows;
+  const manifest = tickets.flatMap((b) =>
+    (b.manifest as { seat: string; boarded: boolean; absent: boolean }[]).map((s) => ({ ...s, b })),
+  );
+  const pending = manifest.filter((s) => !s.absent && !s.boarded);
+  const absent = manifest.filter((s) => s.absent);
+  const parcels =
+    t?.status === "boarding"
+      ? (await db.query("SELECT code,stage FROM public.parcel_waybills WHERE trip_id=$1 ORDER BY code", [t.id]))
+          .rows
+      : [];
+  const unloaded = parcels.filter((w) => w.stage === "received");
   const incidents = t
     ? (await db.query("SELECT * FROM public.trip_incidents WHERE trip_id=$1 ORDER BY id DESC", [t.id])).rows
     : [];
@@ -181,9 +194,9 @@ export default async function Operations({
         </>
       )}
       {(t || plan) && (
-        <Panel title={(t ?? plan).route}>
+        <Panel title={(t ?? plan)?.route}>
           <p>
-            {date} · {(t ?? plan).dep} {t && " · " + status[t.status]}
+            {date} · {(t ?? plan)?.dep} {t && " · " + status[t.status]}
           </p>
           {t && (
             <p>
@@ -217,7 +230,60 @@ export default async function Operations({
               <p>
                 <a href={bookingPath("/ve-xe/quet-ve")}>Quét QR lên xe</a>
               </p>
-              <Fields save={change} hidden={{ trip: t.id, action: "departed" }} button="Xác nhận khởi hành" />
+              <h3>Kiểm tra trước khi xuất bến</h3>
+              <p>
+                <strong>
+                  {manifest.length - pending.length - absent.length}/{manifest.length} khách đã lên
+                </strong>{" "}
+                · {pending.length} ghế chưa kiểm tra · {absent.length} vắng
+              </p>
+              <p>
+                {parcels.length - unloaded.length}/{parcels.length} vận đơn đã lên xe
+              </p>
+              {!!unloaded.length && (
+                <p role="alert">
+                  Chưa đưa lên xe · {unloaded.map((x) => x.code).join(", ")}. Liên hệ quầy để xác nhận hoặc chuyển
+                  kiện sang chuyến khác.
+                </p>
+              )}
+              {(pending.length > 0 || absent.length > 0) && (
+                <Grid
+                  names={["Ghế", "Khách", "Trạng thái", "Xác nhận"]}
+                  rows={[...pending, ...absent].map(({ seat, b, absent: away }) => [
+                    seat,
+                    b.customer_name,
+                    away ? "Vắng" : b.payment_status,
+                    <form key={seat} action={change}>
+                      <input type="hidden" name="action" value="presence" />
+                      <input type="hidden" name="trip" value={t.id} />
+                      <input type="hidden" name="booking" value={b.id} />
+                      <input type="hidden" name="seat" value={seat} />
+                      {away ? (
+                        <button name="presence" value="reset">
+                          Bỏ dấu vắng
+                        </button>
+                      ) : (
+                        <>
+                          {!b.customer_order_id && b.payment_status === "Đã thanh toán" && (
+                            <button name="presence" value="present">
+                              Đã lên xe
+                            </button>
+                          )}
+                          <button name="presence" value="absent">
+                            Ghi vắng
+                          </button>
+                        </>
+                      )}
+                    </form>,
+                  ])}
+                />
+              )}
+              <small>Vé online cần quét QR. Ghi vắng không hủy vé hoặc hoàn tiền.</small>
+              {!pending.length && !unloaded.length ? (
+                <Fields save={change} hidden={{ trip: t.id, action: "departed" }} button="Xác nhận khởi hành" />
+              ) : (
+                <p role="status">Hoàn tất kiểm tra ghế và hàng trước khi khởi hành.</p>
+              )}
             </>
           )}
           {active && t.status === "departed" && (
@@ -238,7 +304,7 @@ export default async function Operations({
           <Fields
             save={assign}
             button={plan ? "Xác nhận và mở bán" : "Lưu phân công"}
-            hidden={plan ? { calendar: plan.id, day: date } : { trip: t.id, day: date }}
+            hidden={plan ? { calendar: plan.id, day: date } : { trip: t!.id, day: date }}
           >
             {plan && (
               <>
@@ -279,6 +345,22 @@ export default async function Operations({
       {t && (
         <>
           <Panel title="Hành khách và trung chuyển">
+            {!driver && (
+              <p>
+                Tải danh sách khách ·{" "}
+                {["xlsx", "pdf"].map((ext) => (
+                  <a
+                    key={ext}
+                    style={{ padding: ".55rem" }}
+                    href={bookingPath(
+                      "/api/manager/export?loai=hanh-khach&chuyen=" + encodeURIComponent(t.id) + "&tep=" + ext,
+                    )}
+                  >
+                    {ext === "pdf" ? "PDF" : "Excel"}
+                  </a>
+                ))}
+              </p>
+            )}
             <Grid
               names={["Hành khách", "Ghế · ✓ đã lên", "Thanh toán", "Điểm đón"]}
               rows={tickets.map((b) => [

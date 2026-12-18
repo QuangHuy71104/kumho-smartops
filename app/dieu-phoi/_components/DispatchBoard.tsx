@@ -10,9 +10,6 @@ import {
   DISPATCH_SHIFTS,
   DISPATCH_STATUSES,
   DISPATCH_TYPES,
-  demoDispatchTasks,
-  demoDrivers,
-  demoVehicles,
   decodeStoredDispatchTasks,
   deriveLiveDispatchTasks,
   filterDispatchTasks,
@@ -25,6 +22,7 @@ import {
   type DispatchTask,
   type RiskLevel,
 } from "../_lib/dispatch";
+import type {dispatchResources} from "../_lib/resources";
 import styles from "../page.module.css";
 
 const initialFilters: DispatchFilters = {
@@ -75,23 +73,35 @@ function Utilization({ task, compact = false }: { task: DispatchTask; compact?: 
   );
 }
 
+type Resources=Awaited<ReturnType<typeof dispatchResources>>;
+const emptyTasks:DispatchTask[]=[];
+function decodeTasks(data:unknown){return Array.isArray(data)&&data.length===0?emptyTasks:decodeStoredDispatchTasks(data);}
+function options(resources:Resources,task:DispatchTask){
+ return {
+ vehicles:resources.vehicles.filter(v=>v.branch===task.branch).map(v=>v.label),
+ drivers:resources.drivers.filter(d=>d.branch===task.branch&&d.expiry&&d.expiry>=task.date).map(d=>d.label),
+ };
+}
 function AssignmentPanel({
+  resources,
   task,
   canAssign,
   onDenied,
   onAssign,
 }: {
+  resources: Resources;
   task: DispatchTask;
   canAssign: boolean;
   onDenied: () => void;
   onAssign: (task: DispatchTask, vehicle: string, driver: string) => void;
 }) {
-  const vehicleDefault = demoVehicles.includes(task.vehicleAlias as (typeof demoVehicles)[number])
+  const {vehicles,drivers}=options(resources,task);
+  const vehicleDefault = vehicles.includes(task.vehicleAlias as (typeof vehicles)[number])
     ? task.vehicleAlias
-    : demoVehicles[0];
-  const driverDefault = demoDrivers.includes(task.driverAlias as (typeof demoDrivers)[number])
+    : vehicles[0];
+  const driverDefault = drivers.includes(task.driverAlias as (typeof drivers)[number])
     ? task.driverAlias
-    : demoDrivers[0];
+    : drivers[0];
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -152,13 +162,13 @@ function AssignmentPanel({
         <label>
           <span>Phương tiện</span>
           <select name="vehicle" defaultValue={vehicleDefault}>
-            {demoVehicles.map((vehicle) => <option key={vehicle}>{vehicle}</option>)}
+            {vehicles.map((vehicle) => <option key={vehicle}>{vehicle}</option>)}
           </select>
         </label>
         <label>
           <span>Tài xế</span>
           <select name="driver" defaultValue={driverDefault}>
-            {demoDrivers.map((driver) => <option key={driver}>{driver}</option>)}
+            {drivers.map((driver) => <option key={driver}>{driver}</option>)}
           </select>
         </label>
         <button
@@ -177,15 +187,15 @@ function AssignmentPanel({
   );
 }
 
-export default function DispatchBoard({ taskId }: { taskId?: string }) {
+export default function DispatchBoard({ taskId,resources }: { taskId?: string;resources:Resources }) {
   const { can } = useStaffAccess();
   const canAssign = can("dispatch:assign");
   const canAutoAssign = can("dispatch:auto-assign");
-  const [tasks, setTasks, resetTasks, loaded] = useWorkspaceState({
+  const [tasks, setTasks, resetTasks, loaded, loadError] = useWorkspaceState({
     stateKey: "dispatch",
     cacheKey: "ksops:transport:dispatch:v1",
-    initialValue: demoDispatchTasks,
-    decode: decodeStoredDispatchTasks,
+    initialValue: emptyTasks,
+    decode: decodeTasks,
   });
   const [filters, setFilters] = useState(initialFilters);
   const [announcement, setAnnouncement] = useState("");
@@ -206,7 +216,7 @@ export default function DispatchBoard({ taskId }: { taskId?: string }) {
       setAnnouncement("Vai trò hiện tại không có quyền gán xe và tài xế.");
       return;
     }
-    const result = simulateAssignment(tasks, task.id, vehicle, driver);
+    const result = simulateAssignment(tasks, task.id, vehicle, driver,resources);
     setTasks(result.tasks);
     setAnnouncement(result.message);
   }
@@ -223,8 +233,10 @@ export default function DispatchBoard({ taskId }: { taskId?: string }) {
     }
     const usedVehicles = new Set(tasks.filter((task) => task.date === waiting.date && task.shift === waiting.shift).map((task) => task.vehicleAlias));
     const usedDrivers = new Set(tasks.filter((task) => task.date === waiting.date && task.shift === waiting.shift).map((task) => task.driverAlias));
-    const vehicle = demoVehicles.find((item) => !usedVehicles.has(item)) ?? demoVehicles[0];
-    const driver = demoDrivers.find((item) => !usedDrivers.has(item)) ?? demoDrivers[0];
+    const {vehicles,drivers}=options(resources,waiting);
+    const vehicle = vehicles.find((item) => !usedVehicles.has(item));
+    const driver = drivers.find((item) => !usedDrivers.has(item));
+    if(!vehicle||!driver){setAnnouncement("Không đủ xe hoặc tài xế sẵn sàng trong chi nhánh.");return;}
     assignTask(waiting, vehicle, driver);
   }
 
@@ -234,12 +246,13 @@ export default function DispatchBoard({ taskId }: { taskId?: string }) {
     setAnnouncement("Đã tải lại kế hoạch điều phối mới nhất.");
   }
 
+  if(loadError)return <p role="alert">{loadError} <button type="button" onClick={resetTasks}>Tải lại</button></p>;
   if (taskId) {
     return <div className={styles.page}>
       <p role="status" aria-live="polite">{announcement}</p>
-      {selectedTask ? <AssignmentPanel
+      {selectedTask ? <AssignmentPanel resources={resources}
         task={selectedTask}
-        canAssign={canAssign}
+        canAssign={canAssign && !!options(resources,selectedTask).vehicles.length && !!options(resources,selectedTask).drivers.length}
         onAssign={assignTask}
         onDenied={() => setAnnouncement("Vai trò hiện tại không có quyền gán xe và tài xế.")}
       /> : <p role="status">{loaded ? "Không tìm thấy lệnh điều phối." : "Đang tải lệnh điều phối…"}</p>}

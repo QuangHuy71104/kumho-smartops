@@ -49,7 +49,7 @@ export async function profileRole(user: Pick<User, "id">): Promise<AppUserRole> 
   if (bookingBasePath) return "customer";
   const result = await getWorkspacePool().query(
     `SELECT p.role FROM public.app_user_profiles p LEFT JOIN public.staff_members m ON p.auth_user_id=m.user_id
-       WHERE p.auth_user_id=$1 AND (p.role='manager' OR m.enabled IS DISTINCT FROM false)`,
+       WHERE p.auth_user_id=$1 AND (p.role='manager' OR (m.enabled AND EXISTS(SELECT FROM public.branches b WHERE b.id=m.branch_id AND b.status='active')))`,
     [user.id],
   );
   return storedAppRole(result.rows[0]?.role);

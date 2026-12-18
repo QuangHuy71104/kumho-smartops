@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import PortalRecordPage from "../../../_components/PortalRecordPage";
 import styles from "../../../_components/PortalRecords.module.css";
-import { getWorkspacePool } from "../../../../lib/server/db/workspace-pool.ts";
+import { getStaffPool } from "../../../../lib/server/db/staff-pool.ts";
 import { requireStaffPage, requireManager } from "../../../../lib/supabase/server.ts";
 import { phoneLink } from "../../../../lib/passenger-contact";
 import { supportStatus, supportTopicLabel } from "../../../../lib/support-request";
@@ -17,7 +17,7 @@ export default async function SupportRequestPage({ params, searchParams }: {
   const { id } = await params;
   const { loi } = await searchParams;
   if (!/^\d{1,18}$/u.test(id)) notFound();
-  const { rows: [request] } = await getWorkspacePool().query(
+  const { rows: [request] } = await getStaffPool().query(
     `SELECT request.subject, request.message, request.topic, request.contact_mode,
             request.order_reference, to_char(request.travel_date, 'DD/MM/YYYY') AS travel_date,
             request.started_at, request.resolved_at, request.reply,
@@ -42,7 +42,7 @@ export default async function SupportRequestPage({ params, searchParams }: {
     if (reply.length > 2000 || (resolve && !reply)) {
       redirect(`/quan-tri/ho-tro/${id}?loi=phan-hoi`);
     }
-    await getWorkspacePool().query(
+    await getStaffPool().query(
       `UPDATE public.customer_support_requests
           SET started_at = coalesce(started_at, now()),
               reply = coalesce(nullif($3, ''), reply),

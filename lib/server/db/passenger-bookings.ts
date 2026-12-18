@@ -36,6 +36,9 @@ export async function bookingTransaction<T>(run: (client: PoolClient) => Promise
     return result;
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
+    if ((error as { code?: string }).code === "P4104") {
+      throw new ApplicationError("INVALID_TRANSITION", "Còn ghế chưa kiểm tra hoặc kiện hàng chưa lên xe.");
+    }
     if ((error as { code?: string }).code === "P4102") {
       throw new ApplicationError("INVALID_TRANSITION", "Chuyến này đã chốt đối soát.");
     }
@@ -199,6 +202,10 @@ async function lockBookingOrder(client: PoolClient, id: string, customerId?: str
   if (!booking.rows[0]) throw new ApplicationError("NOT_FOUND", "Không tìm thấy vé.");
   const orderId = booking.rows[0].customer_order_id;
   if (orderId) {
+    if(!bookingBasePath && !customerId){
+      const {rows:[access]}=await client.query("SELECT CASE WHEN current_user='ksops_branch' THEN public.ksops_whole_order($1) ELSE true END AS allowed",[orderId]);
+      if(!access.allowed) throw new ApplicationError("FORBIDDEN","Đơn liên chi nhánh cần quản lý tổng xử lý.");
+    }
     await client.query("SELECT id FROM public.passenger_booking_orders WHERE id = $1 FOR UPDATE", [orderId]);
     const { rowCount } = await client.query(
       `SELECT 1 FROM public.passenger_order_payments WHERE order_id = $1 AND status IN ('pending', 'review')

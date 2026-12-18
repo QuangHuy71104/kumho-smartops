@@ -1,3 +1,4 @@
+import { scopeStaff, getStaffPool, staffIdentity } from "./staff-pool.ts";
 import { bookingBasePath } from "../../booking-demo-path.ts";
 import "server-only";
 
@@ -80,17 +81,19 @@ async function readOrders(queryable: Queryable) {
 
 async function readDispatch(queryable: Queryable) {
   return (await rows(queryable, `
-    SELECT id, service_date, shift, time_range, dispatch_type, route_code, origin,
+    SELECT id, branch_id, service_date, shift, time_range, dispatch_type, route_code, origin,
            destination, vehicle_id, driver_id, vehicle_display, driver_display,
            capacity_label, used_capacity, total_capacity, capacity_unit, status,
            risk_level, warnings, note
       FROM public.dispatch_tasks
+     WHERE service_date BETWEEN (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AND (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date+6
      ORDER BY service_date, time_range, id
   `)).map((row) => ({
     id: row.id,
     date: isoDate(row.service_date),
     shift: row.shift,
     time: row.time_range,
+    branch: row.branch_id,
     type: row.dispatch_type,
     routeCode: row.route_code,
     origin: row.origin,
@@ -309,7 +312,7 @@ async function readContracts(queryable: Queryable, source: "catalog" | "operator
   )).map(contractFromRow);
 }
 
-export async function readMaintenance(queryable: Queryable = getWorkspacePool()): Promise<MaintenanceSnapshot> {
+export async function readMaintenance(queryable: Queryable = getStaffPool()): Promise<MaintenanceSnapshot> {
   const [orderRows, checklistRows, scheduleRows] = await Promise.all([
     rows(queryable, "SELECT * FROM public.maintenance_orders ORDER BY due_date, id"),
     rows(queryable, "SELECT * FROM public.maintenance_checklist_items ORDER BY maintenance_order_id, sort_order"),
@@ -439,7 +442,7 @@ async function readReports(queryable: Queryable) {
 
 export async function readRelationalWorkspaceState(
   key: WorkspaceStateKey,
-  queryable: Queryable = getWorkspacePool(),
+  queryable: Queryable = getStaffPool(),
 ): Promise<unknown> {
   switch (key) {
     case "orders": return readOrders(queryable);
@@ -493,29 +496,21 @@ async function writeDispatch(client: PoolClient, data: unknown) {
   const tasks = decodeStoredDispatchTasks(data);
   if (!tasks) throw new ApplicationError("BAD_REQUEST", "Danh sách điều phối không hợp lệ.");
   for (const task of tasks) {
-    await client.query(
-      `INSERT INTO public.dispatch_tasks
-         (id, organization_id, service_date, shift, time_range, dispatch_type, route_code,
-          origin, destination, vehicle_id, driver_id, vehicle_display, driver_display,
-          capacity_label, used_capacity, total_capacity, capacity_unit, status, risk_level, warnings, note)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
-       ON CONFLICT (id) DO UPDATE SET
-         service_date = EXCLUDED.service_date, shift = EXCLUDED.shift, time_range = EXCLUDED.time_range,
-         dispatch_type = EXCLUDED.dispatch_type, route_code = EXCLUDED.route_code,
-         origin = EXCLUDED.origin, destination = EXCLUDED.destination,
-         vehicle_id = EXCLUDED.vehicle_id, driver_id = EXCLUDED.driver_id,
-         vehicle_display = EXCLUDED.vehicle_display, driver_display = EXCLUDED.driver_display,
-         capacity_label = EXCLUDED.capacity_label, used_capacity = EXCLUDED.used_capacity,
-         total_capacity = EXCLUDED.total_capacity, capacity_unit = EXCLUDED.capacity_unit,
-         status = EXCLUDED.status, risk_level = EXCLUDED.risk_level,
-         warnings = EXCLUDED.warnings, note = EXCLUDED.note, updated_at = now()`,
-      [task.id, ORGANIZATION_ID, task.date, task.shift, task.time, task.type, task.routeCode,
-        task.origin, task.destination, task.vehicleId, task.driverId, task.vehicleAlias,
-        task.driverAlias, task.capacityLabel, task.usedCapacity, task.totalCapacity,
-        task.capacityUnit, task.status, task.risk, task.warnings, task.note],
-    );
+    const current = await client.query("SELECT vehicle_id,driver_id FROM public.dispatch_tasks WHERE id=$1 FOR UPDATE",[task.id]);
+    const row=current.rows[0];
+    if(!row)throw new ApplicationError("NOT_FOUND","Không tìm thấy lệnh điều phối trong chi nhánh.");
+    if(row.vehicle_id===task.vehicleId && row.driver_id===task.driverId)continue;
+    const updated=await client.query(`UPDATE public.dispatch_tasks t SET
+      vehicle_id=v.id,driver_id=d.id,vehicle_display=v.id||' · '||v.capacity_label,
+      driver_display=d.full_name||' · '||d.id,status=$4,risk_level=$5,warnings=$6,updated_at=now()
+      FROM public.vehicles v,public.drivers d
+      WHERE t.id=$1 AND v.id=$2 AND d.id=$3 AND t.branch_id=v.branch_id AND t.branch_id=d.branch_id
+      AND v.retired_at IS NULL AND v.operational_status='Sẵn sàng' AND d.availability='Sẵn sàng'
+      AND d.license_expiry>=t.service_date AND t.service_date>=(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+      AND t.status NOT IN ('Đang chạy','Hoàn tất')`,
+      [task.id,task.vehicleId,task.driverId,task.status,task.risk,task.warnings]);
+    if(!updated.rowCount)throw new ApplicationError("INVALID_TRANSITION","Kiểm tra trạng thái lệnh, xe và tài xế cùng chi nhánh.");
   }
-  await client.query("DELETE FROM public.dispatch_tasks WHERE NOT (id = ANY($1::varchar[]))", [tasks.map((task) => task.id)]);
 }
 
 async function writeContracts(client: PoolClient, data: unknown) {
@@ -571,9 +566,11 @@ async function writePaidInvoices(client: PoolClient, data: unknown) {
 }
 
 export async function writeRelationalWorkspaceState(key: WorkspaceStateKey, data: unknown) {
+  const actor=await staffIdentity();
   const client = await getWorkspacePool().connect();
   try {
     await client.query("BEGIN");
+    await scopeStaff(client,actor);
     switch (key) {
       case "orders": await writeOrders(client, data); break;
       case "dispatch": await writeDispatch(client, data); break;

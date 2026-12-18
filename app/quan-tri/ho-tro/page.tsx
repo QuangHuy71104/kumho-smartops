@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import PortalShell from "../../_components/PortalShell";
 import PortalPageLink from "../../_components/PortalPageLink";
-import { getWorkspacePool } from "../../../lib/server/db/workspace-pool.ts";
+import { getStaffPool } from "../../../lib/server/db/staff-pool.ts";
 import { requireStaffPage } from "../../../lib/supabase/server.ts";
 import { supportStatus, supportTopicLabel } from "../../../lib/support-request";
 import styles from "../../_components/PortalRecords.module.css";
@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Hỗ trợ khách hàng" };
 
 export default async function CustomerSupportPage() {
   await requireStaffPage("customer:read");
-  const result = await getWorkspacePool().query(
+  const result = await getStaffPool().query(
     `SELECT request.id, request.subject, request.topic, request.started_at, request.resolved_at, request.contact_mode,
             CASE WHEN request.contact_mode <> 'anonymous'
               THEN coalesce(profile.preferred_name, profile.display_name, request.contact_name) END AS display_name

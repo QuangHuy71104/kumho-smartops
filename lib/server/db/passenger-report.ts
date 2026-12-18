@@ -1,7 +1,7 @@
 import "server-only";
 
 import { OPERATING_TIME_ZONE } from "../../../app/_lib/operating-time.ts";
-import { getWorkspacePool } from "./workspace-pool.ts";
+import { getStaffPool } from "./staff-pool.ts";
 
 export function reportDays(value: unknown) {
   return value === "7" ? 7 : value === "90" ? 90 : 30;
@@ -12,7 +12,7 @@ export type PassengerReportRow = {
 };
 
 export async function readPassengerReport(days: number) {
-  const result = await getWorkspacePool().query<PassengerReportRow>(`
+  const result = await getStaffPool().query<PassengerReportRow>(`
     WITH trip_totals AS (
       SELECT trip.id, trip.route_id, trip.service_date, trip.seat_capacity,
         coalesce(sum(ticket.total_amount) FILTER (WHERE ticket.payment_status = 'Đã thanh toán'), 0) AS gross,

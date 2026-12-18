@@ -35,6 +35,11 @@ export default async function LivePassengerReport({ view = "summary", initialPer
       </nav>
       <a href={bookingPath(`/api/manager/passenger-report?ky=${days}`)}>Tải CSV</a>
     </div>
+    <form action={bookingPath("/api/manager/export")} className={styles.exports}>
+      <input type="hidden" name="ky" value={days}/>
+      <label>Báo cáo · {days} ngày<select name="loai"><option value="doanh-thu">Doanh thu vé</option><option value="chi-phi">Chi phí theo chuyến</option><option value="doi-soat">Đối soát chuyến</option></select></label>
+      <button name="tep" value="xlsx">Tải Excel</button><button name="tep" value="pdf">Tải PDF</button>
+    </form>
     <p>Doanh thu vé được tổng hợp theo ngày chạy của chuyến đã công bố, gồm vé đã thanh toán và khoản hoàn đã ghi nhận.</p>
     <section className={styles.metricGrid} aria-label="Chỉ số vé">
       <article><span>Đã thu</span><strong>{formatDemoPrice(summary.gross)}</strong></article>

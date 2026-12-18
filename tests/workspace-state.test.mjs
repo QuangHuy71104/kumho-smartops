@@ -29,7 +29,8 @@ test("workspace clients persist through the same-origin server API", async () =>
   assert.match(route, /readRelationalWorkspaceState/);
   assert.match(route, /writeRelationalWorkspaceState/);
   assert.match(hook, /writeQueues/);
-  assert.match(hook, /useLocalStorageState/);
+  assert.doesNotMatch(hook, /useLocalStorageState|localStorage\.(getItem|setItem)/);
+  assert.match(hook, /localStorage\.removeItem/);
   assert.match(pool, /process\.env\.DATABASE_URL/);
   assert.doesNotMatch([route, hook, pool].join("\n"), /NEXT_PUBLIC_SUPABASE|service_role/i);
 });

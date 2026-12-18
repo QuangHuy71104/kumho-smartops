@@ -12,6 +12,7 @@ export type DispatchDate = string;
 export type RiskLevel = "Ổn định" | "Theo dõi" | "Cao";
 
 export type DispatchTask = {
+  branch?: string;
   id: string;
   date: DispatchDate;
   shift: DispatchShift;
@@ -401,12 +402,13 @@ export function simulateAssignment(
   taskId: string,
   vehicleAlias: string,
   driverAlias: string,
+  resources:{vehicles:readonly {id:string;label:string}[];drivers:readonly {id:string;label:string}[]}={vehicles:demoVehicleOptions,drivers:demoDriverOptions},
 ): SimulateAssignmentResult {
   const target = tasks.find((task) => task.id === taskId);
   if (!target) return { tasks, hasConflict: true, message: "Không tìm thấy lệnh điều phối." };
 
-  const vehicleId = resourceIdForAlias(demoVehicleOptions, vehicleAlias);
-  const driverId = resourceIdForAlias(demoDriverOptions, driverAlias);
+  const vehicleId = resourceIdForAlias(resources.vehicles, vehicleAlias);
+  const driverId = resourceIdForAlias(resources.drivers, driverAlias);
   if (!vehicleId || !driverId) {
     return {
       tasks,

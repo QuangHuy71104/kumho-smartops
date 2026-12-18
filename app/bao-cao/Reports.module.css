@@ -19,3 +19,9 @@
 
 .toolbar > button { min-height: 44px; padding: .55rem .85rem; border: 1px solid #ab1223; border-radius: .55rem; background: #ab1223; color: white; font: inherit; font-weight: 750; cursor: pointer; }
 .toolbar > button:disabled { opacity: .6; cursor: not-allowed; }
+
+.exports {display:flex;flex-wrap:wrap;gap:.7rem;align-items:end;background:#fff;padding:1rem;border:1px solid #e3e8ef;border-radius:1rem}
+.exports label {display:grid;gap:.4rem;color:#42536b;font-weight:600;flex:1;min-width:min(15rem,100%)}
+.exports select,.exports button {font:inherit;border:1px solid #d1d9e5;padding:.65rem 1rem;border-radius:.6rem;background:#fff;min-height:44px;color:#1d304b}
+.exports button {cursor:pointer;color:#fff;background:#88203b;border-color:#88203b;font-weight:650}
+.exports button:hover {background:#69172c}

@@ -1,3 +1,4 @@
+import { scopeStaff, staffIdentity } from "./staff-pool.ts";
 import "server-only";
 
 import { randomBytes } from "node:crypto";
@@ -15,7 +16,7 @@ export async function lockCustomerRegistry(client: PoolClient) {
   await client.query("SELECT pg_advisory_xact_lock(hashtext('kumhogo-customer-phones'))");
 }
 
-type Db = Pick<PoolClient, "query">;
+type Db = { query<T extends import("pg").QueryResultRow>(text:string,params:unknown[]):Promise<import("pg").QueryResult<T>> };
 
 const contactColumns = `
   customer.id, coalesce(account.preferred_name, account.display_name, customer.display_name) AS name,
@@ -117,9 +118,11 @@ export async function getOrCreateCounterContact(client: PoolClient, input: { cus
 }
 
 export async function changeCustomerPhone(id: string, phone: string) {
+  const actor=await staffIdentity();
   const client = await getWorkspacePool().connect();
   try {
     await client.query("BEGIN");
+    await scopeStaff(client,actor);
     await lockCustomerRegistry(client);
     const { rows: [customer] } = await client.query<{ auth_user_id: string | null; contact_phone: string }>(
       "SELECT auth_user_id, contact_phone FROM public.customers WHERE id = $1 AND organization_id = $2",

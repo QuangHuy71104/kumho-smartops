@@ -1,3 +1,4 @@
+import { scopeStaff, getStaffPool, staffIdentity } from "./staff-pool.ts";
 import "server-only";
 
 import { createHash, randomBytes } from "node:crypto";
@@ -72,8 +73,8 @@ const ledger = `
      WHERE booking.customer_order_id IS NULL AND booking.booking_channel <> 'Website'
   )`;
 
-async function readMainTransactions(id?: string): Promise<TransactionRow[]> {
-  const { rows } = await getWorkspacePool().query<Omit<TransactionRow, "value"> & { value: string }>(
+async function readMainTransactions(id?: string, survey=false): Promise<TransactionRow[]> {
+  const { rows } = await (survey?getWorkspacePool():getStaffPool()).query<Omit<TransactionRow, "value"> & { value: string }>(
     `${ledger}
      SELECT activity.customer_id AS "customerId", activity.key, activity.id, service_date::text AS date,
             service_name AS service, route_label AS route, order_value::text AS value, status, feedback.rating
@@ -84,9 +85,9 @@ async function readMainTransactions(id?: string): Promise<TransactionRow[]> {
   return rows.map((row) => ({ ...row, value: Number(row.value) }));
 }
 
-async function readVNPayTransactions(id?: string): Promise<TransactionRow[]> {
-  if (!primaryVNPayCheckoutEnabled()) return [];
-  const pool = getWorkspacePool();
+async function readVNPayTransactions(id?: string,survey=false): Promise<TransactionRow[]> {
+  if (!primaryVNPayCheckoutEnabled() || (!survey && (await staffIdentity()).role!=="manager")) return [];
+  const pool = survey?getWorkspacePool():getStaffPool();
   const { rows: owners } = await pool.query<{ id: string; auth_user_id: string }>(
     "SELECT id, auth_user_id FROM public.customers WHERE organization_id = $1 AND ($2::text IS NULL OR id = $2) AND auth_user_id IS NOT NULL",
     [organizationId, id ?? null],
@@ -120,13 +121,13 @@ async function readVNPayTransactions(id?: string): Promise<TransactionRow[]> {
   });
 }
 
-async function readTransactions(id?: string) {
-  const [main, online] = await Promise.all([readMainTransactions(id), readVNPayTransactions(id)]);
+async function readTransactions(id?: string,survey=false) {
+  const [main, online] = await Promise.all([readMainTransactions(id,survey), readVNPayTransactions(id,survey)]);
   return [...main, ...online].sort((left, right) => right.date.localeCompare(left.date) || right.key.localeCompare(left.key));
 }
 
 async function readProfiles(id?: string): Promise<CustomerProfile[]> {
-  const pool = getWorkspacePool();
+  const pool = getStaffPool();
   const args = [organizationId, id ?? null];
   const [profileRows, orders, invoiceRows, feedbackRows] = await Promise.all([
     pool.query<CustomerRow>(`SELECT customer.id,
@@ -178,10 +179,12 @@ export async function getCustomerProfile(id: string) {
 }
 
 export async function saveCustomerProfile(fields: CustomerFields, existingId?: string) {
+  const actor=await staffIdentity();
   const client = await getWorkspacePool().connect();
   const id = existingId ?? newCustomerId();
   try {
     await client.query("BEGIN");
+    await scopeStaff(client,actor);
     await lockCustomerRegistry(client);
     const values = [id, organizationId, fields.displayName, fields.type, fields.email, fields.phone,
       fields.address, fields.owner, fields.servicePreference, fields.note];
@@ -226,7 +229,7 @@ export async function inviteCustomerFeedback(id: string, transaction: string, ma
     throw new ApplicationError("INVALID_TRANSITION", "Chỉ tạo khảo sát cho giao dịch đã hoàn tất của khách hàng này.");
   }
   const token = randomBytes(32).toString("hex");
-  const result = await getWorkspacePool().query(`INSERT INTO public.customer_service_feedback
+  const result = await getStaffPool().query(`INSERT INTO public.customer_service_feedback
     (customer_id, transaction_key, token_hash, issued_by, expires_at)
     VALUES ($1, $2, $3, $4, now() + $5 * interval '1 day')
     ON CONFLICT (transaction_key) DO UPDATE SET token_hash = EXCLUDED.token_hash, issued_by = EXCLUDED.issued_by,
@@ -250,7 +253,7 @@ export async function submitCustomerFeedback(token: string, rating: number) {
     `SELECT customer_id, transaction_key FROM public.customer_service_feedback
      WHERE token_hash = $1 AND rating IS NULL AND expires_at > now()`, [surveyHash(token)],
   );
-  const order = survey && (await readTransactions(survey.customer_id)).find(({ key }) => key === survey.transaction_key);
+  const order = survey && (await readTransactions(survey.customer_id,true)).find(({ key }) => key === survey.transaction_key);
   if (order?.status !== "Hoàn tất") return false;
   const result = await getWorkspacePool().query(`UPDATE public.customer_service_feedback SET rating = $2, rated_at = now()
     WHERE token_hash = $1 AND rating IS NULL AND expires_at > now()`, [surveyHash(token), rating]);

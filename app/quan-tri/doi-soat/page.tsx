@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { requireStaffPage } from "../../../lib/supabase/server";
 import { demand, money, runOperation, text } from "../../../lib/server/db/ops";
-import { getWorkspacePool } from "../../../lib/server/db/workspace-pool";
+import { getStaffPool } from "../../../lib/server/db/staff-pool";
 import PortalRecordPage from "../../_components/PortalRecordPage";
 import PortalPageLink from "../../_components/PortalPageLink";
 import { Fields, Grid, Panel, Result, Select, type Query } from "../Operations";
@@ -75,7 +75,7 @@ export default async function Settlement({
 }) {
   await requireStaffPage("report:read");
   const query = await searchParams;
-  const db = getWorkspacePool();
+  const db = getStaffPool();
   const { rows } = await db.query(
     `SELECT t.id,t.settled_at,t.service_date::text AS day, to_char(t.departure_time,'HH24:MI') AS dep,r.origin||' → '||r.destination AS route,
       coalesce((SELECT sum(b.total_amount-coalesce(b.refund_amount,0)) FROM public.ticket_bookings b WHERE trip_id=t.id AND payment_status='Đã thanh toán'
@@ -103,6 +103,7 @@ export default async function Settlement({
       subtitle="Thu vé gồm phí trung chuyển, đã trừ tiền thực hoàn. Cước hàng loại trừ tiền thu hộ."
     >
       <Result query={query} />
+      {t&&<Panel title="Xuất số liệu chuyến">{["chi-phi","doi-soat"].map(loai=><p key={loai}>{loai==="chi-phi"?"Chi phí":"Đối soát"} · {["xlsx","pdf"].map(ext=><a key={ext} style={{padding:".55rem"}} href={"/api/manager/export?loai="+loai+"&chuyen="+encodeURIComponent(t.id)+"&tep="+ext}>{ext==="pdf"?"PDF":"Excel"}</a>)}</p>)}</Panel>}
       <Panel title="Hiệu quả theo chuyến">
         <Grid
           names={["Chuyến", "Thu vé", "Cước hàng", "Chi phí", "Còn lại", "Trạng thái"]}

@@ -1,3 +1,4 @@
+import { scopeStaff, getStaffPool } from "./staff-pool.ts";
 import "server-only";
 
 import { randomBytes } from "node:crypto";
@@ -10,7 +11,6 @@ import { ApplicationError } from "../../../modules/shared/application/errors.ts"
 import { timetableCsv } from "../../timetable-csv.ts";
 import { bookingTransaction } from "./passenger-bookings.ts";
 import { requireManager } from "../../supabase/server.ts";
-import { getWorkspacePool } from "./workspace-pool.ts";
 
 const textField = (max: number) => z.string().trim().min(2).max(max);
 const timeField = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/u);
@@ -46,7 +46,7 @@ type TimetableRow = {
 
 export async function managedTimetable(id?: string) {
   const actor=await requireManager("timetable:manage");
-  const pool = getWorkspacePool();
+  const pool = getStaffPool();
   const [routes, trips, affected] = await Promise.all([
     pool.query<{ id: string; origin: string; destination: string; duration_label: string }>(
       "SELECT id, origin, destination, duration_label FROM public.ticket_routes WHERE status = 'active' ORDER BY origin, destination",
@@ -79,7 +79,7 @@ export async function createManagedRoute(raw: unknown) {
   const route = routeFields.safeParse(raw);
   if (!route.success) throw new ApplicationError("VALIDATION_FAILED", "Kiểm tra điểm đi, điểm đến và thời lượng.");
   const { origin, destination, duration } = route.data;
-  await getWorkspacePool().query(
+  await getStaffPool().query(
     "INSERT INTO public.ticket_routes (id, origin, destination, duration_label) VALUES ($1, $2, $3, $4)",
     ["RT-" + randomBytes(9).toString("hex").toUpperCase(), origin, destination, duration],
   );
@@ -90,7 +90,7 @@ export async function saveManagedTrip(raw: unknown, id?: string, version?: strin
   if (!parsed.success) throw new ApplicationError("VALIDATION_FAILED", "Kiểm tra ngày giờ, phương tiện, số chỗ và giá vé.");
   const actor=await requireManager("timetable:manage");
   return bookingTransaction(async(client) => {
-    await client.query("SELECT set_config('ksops.actor',$1,true)",[actor.id]);
+    await scopeStaff(client,actor);
     return writeManagedTrip(client, parsed.data, id, version);
   });
 }
@@ -106,7 +106,7 @@ export async function importManagedTimetable(input: string) {
   });
   const actor=await requireManager("timetable:manage");
   await bookingTransaction(async (client) => {
-    await client.query("SELECT set_config('ksops.actor',$1,true)",[actor.id]);
+    await scopeStaff(client,actor);
     for (const [index, trip] of trips.entries()) {
       try { await writeManagedTrip(client, trip); }
       catch (error) {
@@ -162,7 +162,7 @@ async function writeManagedTrip(client: PoolClient, trip: z.infer<typeof tripInp
 export async function changeTripAvailability(id: string, version: string, action: z.infer<typeof timetableAction>, note: string) {
   const actor=await requireManager("timetable:manage");
   await bookingTransaction(async (client) => {
-    await client.query("SELECT set_config('ksops.actor',$1,true)",[actor.id]);
+    await scopeStaff(client,actor);
     const { rowCount } = await client.query(`SELECT 1 FROM public.ticket_trips
       WHERE id = $1 AND coalesce(changed_at::text, '') = $2 AND status IN ('scheduled', 'boarding')
         AND ($4 OR EXISTS(SELECT FROM public.staff_members m WHERE m.user_id=$5 AND m.enabled AND (ticket_trips.branch_id IS NULL OR m.branch_id=ticket_trips.branch_id)))
