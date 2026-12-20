@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { requireStaffPage } from "../../../lib/supabase/server";
 import { branches, demand, runOperation, text } from "../../../lib/server/db/ops";
-import { getWorkspacePool } from "../../../lib/server/db/workspace-pool";
+import { getStaffPool } from "../../../lib/server/db/staff-pool";
 import { customerPhoneInput } from "../../../lib/server/http/passenger-booking-input";
 import PortalRecordPage from "../../_components/PortalRecordPage";
 import PortalPageLink from "../../_components/PortalPageLink";
@@ -79,7 +79,7 @@ async function member(form: FormData) {
 }
 export default async function StaffPage({ searchParams }: { searchParams: Promise<Query> }) {
   await requireStaffPage("staff:manage");
-  const db = getWorkspacePool();
+  const db = getStaffPool();
   const [locations, staff, all, drivers] = await Promise.all([
     branches(),
     db.query(`SELECT p.auth_user_id AS id,p.display_name,p.email,p.role,m.*,b.name AS office

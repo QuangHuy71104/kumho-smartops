@@ -44,7 +44,7 @@ type TimetableRow = {
   version: string; held: number;
 };
 
-export async function managedTimetable(id?: string) {
+export async function managedTimetable(id?: string, day?: string) {
   const actor=await requireManager("timetable:manage");
   const pool = getStaffPool();
   const [routes, trips, affected] = await Promise.all([
@@ -65,8 +65,9 @@ export async function managedTimetable(id?: string) {
           SELECT 1 FROM public.ticket_bookings ticket
           LEFT JOIN public.passenger_booking_orders orders ON orders.id = ticket.customer_order_id
           WHERE ticket.trip_id = trip.id AND ticket.status = 'Đã giữ chỗ' AND orders.automatic_slot IS NULL))
-        AND trip.service_date >= (clock_timestamp() AT TIME ZONE $2)::date))
-      ORDER BY trip.service_date, trip.departure_time, trip.id LIMIT 100`, [id ?? null, OPERATING_TIME_ZONE, actor.id, actor.role==="manager"]),
+        AND trip.service_date >= (clock_timestamp() AT TIME ZONE $2)::date
+        AND ($5::date IS NULL OR trip.service_date=$5::date)))
+      ORDER BY trip.service_date, trip.departure_time, trip.id LIMIT 100`, [id ?? null, OPERATING_TIME_ZONE, actor.id, actor.role==="manager", day ?? null]),
     id ? pool.query<{ id: string; customer_name: string; customer_phone: string; payment_status: string }>(
       `SELECT id, customer_name, customer_phone, payment_status FROM public.ticket_bookings
         WHERE trip_id = $1 AND status = 'Đã giữ chỗ' ORDER BY created_at DESC`, [id],

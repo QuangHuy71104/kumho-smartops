@@ -7,6 +7,7 @@ import { type PortalPath } from "../../lib/access-control";
 import { getCurrentAppUser } from "../../lib/supabase/server.ts";
 import DemoNavigation from "./access/DemoNavigation";
 import PilotNavigation from "./access/PilotNavigation";
+import { practiceSelected } from "../../lib/server/db/practice";
 import ManagerAccountMenu from "./ManagerAccountMenu";
 import QuickSearch from "./QuickSearch";
 import styles from "./PortalShell.module.css";
@@ -35,6 +36,7 @@ export default async function PortalShell({
   }
 
   const role = appUser.role;
+  const practice = role === "manager" && await practiceSelected();
   if (!canOpenPortal(role, activePath)) redirect("/quan-tri?loi=phan-quyen");
 
   return (
@@ -84,14 +86,14 @@ export default async function PortalShell({
           <div className={styles.topbarActions}>
             {pilotMode ? null : <QuickSearch />}
             <span className={pilotMode ? styles.pilotFlag : styles.demoFlag}>
-              <i aria-hidden="true" /> {pilotMode ? "Đã kết nối" : "Trực tuyến"}
+              <i aria-hidden="true" /> {practice ? "Thực hành · Chỉ xem" : pilotMode ? "Đã kết nối" : "Trực tuyến"}
             </span>
             {pilotMode && activePath === "/don-hang" ? (
               <nav className={styles.pilotSessionControls} aria-label="Điều khiển phiên đăng nhập">
                 <a href={`/auth/login?returnTo=${encodeURIComponent(activePath)}`}>Kết nối Cargo</a>
               </nav>
             ) : null}
-            <ManagerAccountMenu roleLabel={roleLabels[role]} name={appUser.displayName} />
+            <ManagerAccountMenu canSwitch={role === "manager"} practice={practice} roleLabel={roleLabels[role]} name={appUser.displayName} />
           </div>
         </header>
 

@@ -10,6 +10,7 @@ import { MAX_TIMETABLE_CSV_BYTES, MAX_TIMETABLE_CSV_ROWS } from "../../../lib/ti
 import PortalRecordPage from "../../_components/PortalRecordPage";
 import PortalPageLink from "../../_components/PortalPageLink";
 import records from "../../_components/PortalRecords.module.css";
+import { isTravelDate } from "../../dat-ve/_lib/booking-search";
 import { operatingDate } from "../../_lib/operating-time";
 import { SEAT_LAYOUTS } from "../_lib/seat-layout";
 import { formatDemoPrice, formatTravelDate } from "../_lib/ticket-data";
@@ -27,12 +28,13 @@ function errorMessage(error: unknown) {
 }
 
 export default async function TimetablePage({ searchParams }: {
-  searchParams: Promise<{ chuyen?: string; tao?: string; loi?: string; thanhcong?: string }>;
+  searchParams: Promise<{ ngay?: string; chuyen?: string; tao?: string; loi?: string; thanhcong?: string }>;
 }) {
   await requireStaffPage("timetable:manage");
-  const { chuyen, tao, loi, thanhcong } = await searchParams;
+  const { ngay, chuyen, tao, loi, thanhcong } = await searchParams;
+  const day = isTravelDate(ngay) && ngay >= operatingDate() ? ngay : undefined;
   if (chuyen && !MANAGED_TRIP_ID.test(chuyen)) notFound();
-  const { routes, trips, affected } = await managedTimetable(chuyen);
+  const { routes, trips, affected } = await managedTimetable(chuyen, day);
   const trip = chuyen ? trips[0] : undefined;
   if (chuyen && !trip) notFound();
   const newRoute = tao === "tuyen";
@@ -155,7 +157,12 @@ export default async function TimetablePage({ searchParams }: {
       </li>)}</ul>}
     </section>}
     {!trip && !newRoute && !newTrip && !importing && <section className={records.panel}>
-      <div className={records.panelHeader}><h2>Lịch chạy từ hôm nay</h2></div>
+      <div className={records.panelHeader}><h2>{day ? "Lịch chạy ngày " + formatTravelDate(day) : "Lịch chạy từ hôm nay"}</h2></div>
+      <form className={styles.form} method="get">
+        <label>Ngày khởi hành<input type="date" name="ngay" required min={operatingDate()} defaultValue={day ?? operatingDate()} /></label>
+        <button type="submit">Xem lịch ngày</button>
+        {day && <PortalPageLink href={path}>Xem các chuyến gần nhất</PortalPageLink>}
+      </form>
       {trips.length ? <div className={records.tableWrap}><table className={records.table}>
         <thead><tr><th>Tuyến và ngày</th><th>Xe</th><th>Giá mỗi chỗ</th><th>Chỗ đã giữ</th><th>Thao tác</th></tr></thead>
         <tbody>{trips.map((item) => <tr key={item.id}>

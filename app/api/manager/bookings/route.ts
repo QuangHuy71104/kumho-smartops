@@ -1,5 +1,6 @@
 import { scopeStaff, getStaffPool } from "../../../../lib/server/db/staff-pool.ts";
 import { z } from "zod";
+import { isTravelDate } from "../../../dat-ve/_lib/booking-search.ts";
 import { tripSaleState } from "../../../_lib/ticket-sale.ts";
 import { SEAT_CODE } from "../../../ve-xe/_lib/seat-layout.ts";
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from "../../../ve-xe/_lib/ticket-data.ts";
@@ -10,6 +11,7 @@ import { bookingIdInput, customerEmailInput, customerPhoneInput, editPassengerBo
   parcelNoteInput, parcelQuantityInput, transferLocationFields, validTransferLocation } from "../../../../lib/server/http/passenger-booking-input.ts";
 import { errorProblemResponse } from "../../../../lib/server/http/problem.ts";
 import { primaryVNPayCheckoutEnabled } from "../../../../lib/server/payments/vnpay-google-session.ts";
+import { practiceSelected } from "../../../../lib/server/db/practice.ts";
 import { requestVNPayBookings } from "../../../../lib/server/payments/vnpay-manager-bookings.ts";
 import { bookingCommandPermission, bookingForStaff } from "../../../../lib/staff-access.ts";
 import { requireManager } from "../../../../lib/supabase/server.ts";
@@ -31,12 +33,19 @@ const counterBooking = z.strictObject({
   paymentMethod: z.enum(PAYMENT_METHODS),
 }).refine(validTransferLocation, "Điểm trung chuyển cần có địa chỉ.");
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const { role } = await requireManager("booking:read");
+    const preview = role === "manager" && await practiceSelected();
+    const params = new URL(request.url).searchParams;
+    const day = params.get("ngay");
+    const selection = preview ? {
+      day: isTravelDate(day) ? day : undefined,
+      bookingId: bookingIdInput.safeParse(params.get("ve")).data,
+    } : undefined;
     const [catalog, mainBookings, onlineBookings] = await Promise.all([
-      readTicketCatalog(getStaffPool()), readBookings(getStaffPool()),
-      role==="manager" && primaryVNPayCheckoutEnabled() ? requestVNPayBookings({ action: "list" }).catch(() => null) : [],
+      readTicketCatalog(getStaffPool()), readBookings(getStaffPool(), false, selection),
+      !preview && role==="manager" && primaryVNPayCheckoutEnabled() ? requestVNPayBookings({ action: "list" }).catch(() => null) : [],
     ]);
     const owners = [...new Set((onlineBookings ?? []).flatMap(({ googleOwnerId }) => googleOwnerId ? [googleOwnerId] : []))];
     const currentContacts = await readGoogleCustomerContacts(owners);
@@ -47,7 +56,7 @@ export async function GET() {
     const bookings = [...mainBookings, ...linkedBookings].map((booking) => bookingForStaff(role, booking)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     const now = Date.now();
     const trips = catalog.trips.filter((trip) => tripSaleState(trip, now) === "open");
-    return Response.json({ ...catalog, trips, bookings, onlineBookingsUnavailable: onlineBookings === null }, { headers: { "cache-control": "no-store" } });
+    return Response.json({ ...catalog, trips, bookings, preview, onlineBookingsUnavailable: onlineBookings === null }, { headers: { "cache-control": "no-store" } });
   } catch (error) {
     return errorProblemResponse(error);
   }

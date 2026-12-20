@@ -1,4 +1,5 @@
 import "server-only";
+import { getStaffPool } from "./staff-pool.ts";
 
 import { z } from "zod";
 import { STAFF_ROLES, type AppUserRole } from "../../staff-access.ts";
@@ -10,7 +11,7 @@ type RoleChange = { id: string; actor: string | null; target: string | null; bef
 
 export async function staffDirectory() {
   const manager = await requireManager("staff:manage");
-  const pool = getWorkspacePool();
+  const pool = getStaffPool();
   const [accounts, history] = await Promise.all([
     pool.query<StaffAccount>(`
       SELECT auth_user_id AS id, email, display_name AS name, role

@@ -1,9 +1,9 @@
-import { getWorkspacePool } from "../../lib/server/db/workspace-pool";
+import { getStaffPool } from "../../lib/server/db/staff-pool";
 import { demandEstimate } from "../../lib/transport-rules";
 import { Grid, Panel } from "./Operations";
 import PortalPageLink from "../_components/PortalPageLink";
 export default async function Signals() {
-  const db = getWorkspacePool();
+  const db = getStaffPool();
   const [
     {
       rows: [alert],

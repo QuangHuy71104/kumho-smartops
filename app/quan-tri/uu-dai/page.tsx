@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { requireStaffPage } from "../../../lib/supabase/server";
-import { getWorkspacePool } from "../../../lib/server/db/workspace-pool";
+import { getStaffPool } from "../../../lib/server/db/staff-pool";
 import { demand, runOperation } from "../../../lib/server/db/ops";
 import PortalRecordPage from "../../_components/PortalRecordPage";
 import { Fields, Grid, Panel, Result, type Query } from "../Operations";
@@ -45,7 +45,7 @@ async function stop(form: FormData) {
 }
 export default async function Offers({ searchParams }: { searchParams: Promise<Query> }) {
   await requireStaffPage("staff:manage");
-  const { rows } = await getWorkspacePool()
+  const { rows } = await getStaffPool()
     .query(`SELECT f.*,to_char(starts,'DD/MM/YYYY') AS first,to_char(ends,'DD/MM/YYYY') AS last,
  (SELECT count(*) FROM public.fare_redemptions WHERE code=f.code) AS used FROM public.fare_offers f ORDER BY ends DESC`);
   return (

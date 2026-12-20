@@ -206,7 +206,7 @@ export async function readTicketCatalog(queryable: Queryable = getWorkspacePool(
   };
 }
 
-export async function readBookings(queryable: Queryable = getWorkspacePool(), onlineOnly = false): Promise<DemoBooking[]> {
+export async function readBookings(queryable: Queryable = getWorkspacePool(), onlineOnly = false, window?: { day?: string; bookingId?: string }): Promise<DemoBooking[]> {
   const bookingRows = await rows(queryable, `
     SELECT booking.*, coalesce(purchase.customer_email, booking.customer_email) AS contact_email,
            purchase.hold_expires_at, purchase.hold_expired_at,
@@ -237,8 +237,12 @@ export async function readBookings(queryable: Queryable = getWorkspacePool(), on
          ORDER BY (status = 'review') DESC, created_at DESC LIMIT 1
       ) AS payment ON true
      WHERE purchase.automatic_slot IS NULL
+       ${window ? `AND (CASE WHEN $3::text IS NOT NULL THEN booking.id = $3
+        WHEN $4::date IS NOT NULL THEN booking.service_date = $4
+        ELSE booking.service_date >= (now() AT TIME ZONE $2)::date END)` : ""}
        AND ($1::text IS NULL OR (purchase.id IS NOT NULL AND right(account.email, length($1)) = $1))
-     ORDER BY booking.created_at DESC, booking.id`, [onlineOnly ? ONLINE_GOOGLE_EMAIL_SUFFIX : null, OPERATING_TIME_ZONE]);
+     ORDER BY booking.created_at DESC, booking.id`, [onlineOnly ? ONLINE_GOOGLE_EMAIL_SUFFIX : null,
+      OPERATING_TIME_ZONE, ...(window ? [window.bookingId ?? null, window.day ?? null] : [])]);
   return bookingRows.map((row) => {
     const linkedGoogle = isOnlineGoogleEmail(row.account_email);
     const customerContactSource = linkedGoogle || row.crm_owner || row.identity_provider === "google" ? "google" : "staff";

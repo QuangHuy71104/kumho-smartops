@@ -1,7 +1,7 @@
 import { z } from "zod";
 import PortalRecordPage from "../../../_components/PortalRecordPage";
 import { requireStaffPage } from "../../../../lib/supabase/server";
-import { getWorkspacePool } from "../../../../lib/server/db/workspace-pool";
+import { getStaffPool } from "../../../../lib/server/db/staff-pool";
 import { branches, demand, runOperation, text } from "../../../../lib/server/db/ops";
 import { Fields, Grid, Panel, Result, Select, type Query } from "../../Operations";
 
@@ -43,7 +43,7 @@ export default async function Allocation({ searchParams }: { searchParams: Promi
   const query = await searchParams;
   const kind = kinds.catch("drivers").parse(query.loai);
   const options = await branches();
-  const rows = await getWorkspacePool()
+  const rows = await getStaffPool()
     .query(`SELECT id::text AS id,${resources[kind][1]} AS label FROM public.${kind} WHERE branch_id IS NULL
   ${kind === "ticket_trips" ? "AND published_at IS NOT NULL AND crew_shift_id IS NULL" : ""} ORDER BY label,id`);
   return (

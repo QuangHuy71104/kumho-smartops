@@ -1,5 +1,5 @@
 import { requireStaffPage } from "../../../lib/supabase/server";
-import { getWorkspacePool } from "../../../lib/server/db/workspace-pool";
+import { getStaffPool } from "../../../lib/server/db/staff-pool";
 import { localTime } from "../../../lib/server/db/ops";
 import PortalRecordPage from "../../_components/PortalRecordPage";
 import { Grid, Panel } from "../Operations";
@@ -8,7 +8,7 @@ import form from "../../ve-xe/lich-chay/timetable.module.css";
 export default async function Audit({ searchParams }: { searchParams: Promise<{ q?: string; day?: string }> }) {
   await requireStaffPage("staff:manage");
   const { q, day } = await searchParams;
-  const rows = await getWorkspacePool().query(
+  const rows = await getStaffPool().query(
     `SELECT h.*,p.email FROM public.ops_history h LEFT JOIN public.app_user_profiles p ON p.auth_user_id=h.actor
     WHERE concat_ws(' ',p.email,h.entity,h.item,h.description) ILIKE '%'||$1||'%'
     AND ($2='' OR to_char(h.happened_at AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD')=$2) ORDER BY h.id DESC LIMIT 200`,

@@ -10,6 +10,7 @@ export async function POST(request: NextRequest) {
     const routeClient = createSupabaseRouteClient(request);
     if (routeClient) await routeClient.client.auth.signOut({ scope: "local" });
     const response = new NextResponse(null, { status: 303, headers: { location: bookingPath("/") } });
+    response.cookies.delete("ksops-practice");
     return routeClient ? routeClient.applyCookies(response) : response;
   } catch (error) {
     return errorProblemResponse(error);
