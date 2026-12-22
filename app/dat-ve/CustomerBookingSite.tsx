@@ -11,7 +11,7 @@ import type { AppUser } from "../../lib/supabase/server.ts";
 import { customerLoginHref, profileSetupHref } from "../../lib/supabase/customer-return.ts";
 import type { PlannedDeparture } from "./_lib/public-booking";
 import { saving } from "../../lib/transport-rules";
-import { bookingBasePath, BOOKING_DEMO_PATH, BOOKING_SITE_ORIGIN, VNPAY_SESSION_PATH, bookingPath } from "../../lib/booking-demo-path";
+import { bookingBasePath, BOOKING_DEMO_PATH, BOOKING_SITE_ORIGIN, VNPAY_SESSION_PATH, bookingPath, isPracticeTrip } from "../../lib/booking-demo-path";
 import { PHONE_PATTERN, PROFILE_REQUIRED, validPassengerName, validPassengerPhone, validStreetAddress } from "../../lib/passenger-contact";
 import { TRANSFER_ADDRESS_MIN, TRANSFER_ADDRESS_MAX, TRANSFER_FEE } from "../../lib/passenger-services";
 import { addOperatingDays } from "../_lib/operating-time";
@@ -50,7 +50,7 @@ function TripCard({ trip, route, inCart, available, closed, scheduleOnly, locked
     : inCart ? t("Đã chọn {count} {seat}", { count: inCart, seat: nounFor(inCart) }) : t("Chọn {seat}", { seat: t(noun) });
   const arrivesTomorrow = trip.arrival < trip.departure;
   return <article className={styles.tripCard} aria-label={t("Chuyến {time}", { time: trip.departure })}>
-    <header className={styles.tripHeader}><strong>{t(trip.vehicle)}</strong><span>{t(trip.serviceClass)}</span></header>
+    <header className={styles.tripHeader}><strong>{t(trip.vehicle)}</strong><span>{t(trip.serviceClass)}{isPracticeTrip(trip.id) && " · " + t("Chuyến thực hành")}</span></header>
     <div className={styles.timeline}>
       <div><span>{t("Khởi hành")}</span><time dateTime={trip.departure}>{trip.departure}</time><strong>{t(route.origin)}</strong></div>
       <div className={styles.duration}><span>{t(route.duration)}</span><i aria-hidden="true" /></div>
@@ -115,7 +115,10 @@ export default function CustomerBookingSite({ offers=[], planned=[], user, authC
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const { cart, count: cartCount, hydrated, updateCart } = useTicketCart();
-  const [payment,setPayment]=useState(qrEnabled||demoPayments?"Ví điện tử":"Tiền mặt");
+  const [selectedPayment,setPayment]=useState(qrEnabled||demoPayments?"Ví điện tử":"Tiền mặt");
+  const practiceCart = cart.some(item => isPracticeTrip(item.tripId));
+  const mixedCart = practiceCart && cart.some(item => !isPracticeTrip(item.tripId));
+  const payment = practiceCart ? "vnpay" : selectedPayment;
   const [offerCode,setOfferCode]=useState("");
   const [sort, setSort] = useState<Sort>("departure");
   const [departureWindow, setDepartureWindow] = useState<DepartureWindow>("all");
@@ -266,7 +269,7 @@ export default function CustomerBookingSite({ offers=[], planned=[], user, authC
 
   async function checkout(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!user || needsProfile || !canBook || !cartCount || hasUnavailable || submitting) return;
+    if (!user || needsProfile || !canBook || !cartCount || hasUnavailable || submitting || mixedCart || (practiceCart && !vnPayCheckout)) return;
     const fields = new FormData(event.currentTarget);
     const customerName = String(fields.get("customerName") ?? "").trim();
     const customerPhone = String(fields.get("customerPhone") ?? "").trim();
@@ -339,7 +342,7 @@ export default function CustomerBookingSite({ offers=[], planned=[], user, authC
     {cartDetails.length ? <ul className={styles.cartList}>{cartDetails.map((item) => (
       <li key={item.tripId}>
         <strong>{item.route ? `${t(item.route.origin)} → ${t(item.route.destination)}` : scheduleOnly ? t("Chưa kiểm tra được chuyến") : t("Chuyến đã đóng bán")}</strong>
-        {item.trip ? <span>{item.trip.departure} · {formatTravelDate(item.trip.date)} · {t(item.trip.vehicle)}</span> : null}
+        {item.trip ? <span>{item.trip.departure} · {formatTravelDate(item.trip.date)} · {t(item.trip.vehicle)}{isPracticeTrip(item.tripId) && " · " + t("Chuyến thực hành")}</span> : null}
         <span>{t("Mã chỗ") + " "}{item.seats.join(", ")}{item.available ? ` · ${formatDemoPrice(item.total)}` : ""}</span>
         {cartPage ? <div className={styles.cartItemActions}>
           <div className={styles.quantity} role="group" aria-label={t("Số chỗ chuyến {time}", { time: item.trip?.departure ?? item.tripId })}>
@@ -402,15 +405,18 @@ export default function CustomerBookingSite({ offers=[], planned=[], user, authC
               <label>{t("Phương thức thanh toán")}<select name="paymentMethod" value={payment} onChange={event=>setPayment(event.target.value)}>
                 {demoPayments ? <option value="Ví điện tử">{t("Thanh toán trực tuyến")}</option> : null}
                 {vnPayCheckout ? <option value="vnpay">{t("Thanh toán qua VNPay")} (Sandbox)</option> : null}
-                {qrEnabled ? <option value="Ví điện tử">{t("Quét QR qua OnePay")}</option> : null}
-                <option value="Tiền mặt">{t("Tiền mặt tại quầy")}</option>
+                {!practiceCart && qrEnabled ? <option value="Ví điện tử">{t("Quét QR qua OnePay")}</option> : null}
+                {!practiceCart && <option value="Tiền mặt">{t("Tiền mặt tại quầy")}</option>}
+                {practiceCart && !vnPayCheckout && <option value="vnpay">{t("VNPay Sandbox chưa khả dụng")}</option>}
               </select></label>
               {canDiscount&&<label>{t("Ưu đãi")}<select value={offerCode} onChange={e=>setOfferCode(e.target.value)}>
                 <option value="">{t("Không áp dụng")}</option>
                 {offers.map(o=><option key={o.code} value={o.code}>{o.code} · −{o.percent}% · {formatDemoPrice(o.cap)} · {o.expiry}</option>)}
               </select><small>{t("Dùng một lần khi đặt, không áp dụng phí trung chuyển. Vé ưu đãi không được đổi chuyến.")}</small></label>}
-              {!vnPayCheckout && !demoPayments && !qrEnabled ? <p>{t("Thanh toán QR đang chưa khả dụng. Bạn có thể trả tiền mặt tại quầy.")}</p> : null}
-              <button className={styles.action} type="submit" disabled={submitting}>{submitting ? t("Đang giữ ghế…") : t("Xác nhận đặt vé")}</button>
+              {practiceCart && <p>{t("Chuyến thực hành dùng VNPay Sandbox. Vé chỉ có giá trị trong buổi thực hành.")}</p>}
+              {mixedCart && <p role="alert">{t("Vui lòng đặt chuyến thực hành và chuyến vận hành trong hai đơn riêng.")}</p>}
+              {!practiceCart && !vnPayCheckout && !demoPayments && !qrEnabled ? <p>{t("Thanh toán QR đang chưa khả dụng. Bạn có thể trả tiền mặt tại quầy.")}</p> : null}
+              <button className={styles.action} type="submit" disabled={submitting || mixedCart || (practiceCart && !vnPayCheckout)}>{submitting ? t("Đang giữ ghế…") : t("Xác nhận đặt vé")}</button>
               <p>{t("Đơn mới ở trạng thái chờ thanh toán.")}</p>
             </form> : canBook ? <Link className={styles.outline} href={customerLoginHref("/gio-ve")}>
               {demoPayments ? t("Tiếp tục với tư cách khách") : <><GoogleMark />{" " + t("Đăng nhập Google để đặt vé")}</>}

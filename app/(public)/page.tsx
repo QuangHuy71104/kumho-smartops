@@ -1,4 +1,4 @@
-import { bookingPath } from "../../lib/booking-demo-path";
+import { bookingPath, isPracticeTrip } from "../../lib/booking-demo-path";
 import { localizedMetadata, publicPreferences, publicTranslator } from "./_lib/preferences";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -98,7 +98,7 @@ async function TripDiscovery() {
             </div>
             <div className={styles.routeSummary}>
               {trip && catalogState === "connected" ? <>
-                <span>{t("Chuyến kế tiếp") + " "}{trip.departure} · {formatTravelDate(trip.date)}</span>
+                <span>{t(isPracticeTrip(trip.id) ? "Chuyến thực hành" : "Chuyến kế tiếp") + " "}{trip.departure} · {formatTravelDate(trip.date)}</span>
                 <strong>{formatDemoPrice(trip.price)}</strong>
               </> : <span>{t("Xem lịch chuyến")}</span>}
             </div>

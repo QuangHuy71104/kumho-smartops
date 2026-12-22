@@ -1,4 +1,4 @@
-import { bookingPath } from "../../../lib/booking-demo-path";
+import { bookingPath, isPracticeTrip } from "../../../lib/booking-demo-path";
 import { localizedMetadata, publicTranslator } from "../_lib/preferences";
 import type { Metadata } from "next";
 import Form from "next/form";
@@ -78,14 +78,14 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         <div className={styles.resultHeading}>
           <div>
             <h2 id="departures-title">{selectedRoute ? <>{t(selectedRoute.origin)}<span aria-hidden="true"> → </span><span className={shared.srOnly}>{" " + t("đến") + " "}</span>{t(selectedRoute.destination)}</> : t("Giờ khởi hành")}</h2>
-            <p><time dateTime={search.date}>{formatTravelDate(search.date)}</time> · {departures.length}{" " + t("chuyến đã công bố")}{planned.length>0 && <> · {planned.length} {t("giờ dự kiến")}</>}</p>
+            <p><time dateTime={search.date}>{formatTravelDate(search.date)}</time> · {departures.length}{" " + t(departures.some(({ trip }) => isPracticeTrip(trip.id)) ? "chuyến thực hành đã phân công" : "chuyến đã công bố")}{planned.length>0 && <> · {planned.length} {t("giờ dự kiến")}</>}</p>
           </div>
           {selectedRoute && departures.length ? <Link className={onlineBooking && hasOpenSeats ? shared.primary : shared.secondary} href={bookingSearchHref(search)}>
             {onlineBooking && hasOpenSeats ? t("Chọn chỗ và đặt vé") : t("Mở trang Đặt vé")}
           </Link> : null}
         </div>
 
-        {planned.length>0 && <div className={styles.planned}>
+        {planned.length>0 && !departures.length && <div className={styles.planned}>
           <h3>{t("Lịch dự kiến")} · {formatTravelDate(search.date)}</h3>
           <p>{planned.map(p=>p.departure).join(" · ")}</p>
           <small>{t("Nhà xe đang xác nhận xe và tài xế. Các giờ này chưa mở bán.")}</small>
@@ -110,6 +110,8 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
               </li>
             ))}
           </ul>
+          {planned.length>0 && <details className={styles.planned}><summary>{t("Lịch dự kiến")}</summary>
+            <p>{planned.map(p=>p.departure).join(" · ")}</p><small>{t("Nhà xe đang xác nhận xe và tài xế. Các giờ này chưa mở bán.")}</small></details>}
         </> : planned.length ? null : <div className={styles.empty}>
           <h3>{!selectedRoute ? t("Chưa có lịch trình để hiển thị") : search.date === today ? t("Hôm nay không còn chuyến cho tuyến này") : t("Chưa có chuyến cho ngày đã chọn")}</h3>
           {nextDate ? <Link className={shared.textLink} href={scheduleHref({ ...search, date: nextDate })}>{t("Xem lịch ngày") + " "}{formatTravelDate(nextDate)}</Link>

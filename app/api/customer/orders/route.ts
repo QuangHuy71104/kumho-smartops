@@ -1,5 +1,5 @@
 import { eligibleOffers } from "../../../../lib/server/db/loyalty.ts";
-import { bookingBasePath } from "../../../../lib/booking-demo-path.ts";
+import { bookingBasePath, isPracticeTrip } from "../../../../lib/booking-demo-path.ts";
 import { saving } from "../../../../lib/transport-rules.ts";
 import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
@@ -65,6 +65,7 @@ export async function POST(request: NextRequest) {
     }
 
     const uniqueTripIds = [...new Set(parsed.data.items.map((item) => item.tripId))];
+    if (uniqueTripIds.some(isPracticeTrip)) throw new ApplicationError("VALIDATION_FAILED", "Chuyến thực hành chỉ hỗ trợ VNPay Sandbox.");
     if (uniqueTripIds.length !== parsed.data.items.length) {
       throw new ApplicationError("VALIDATION_FAILED", "Mỗi chuyến chỉ được xuất hiện một lần trong giỏ vé.");
     }

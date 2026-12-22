@@ -166,7 +166,7 @@ export async function readDrivers(queryable: Queryable) {
 export async function readTicketCatalog(queryable: Queryable = getWorkspacePool()) {
   const [routeRows, tripRows, seatRows] = await Promise.all([
     rows(queryable, "SELECT * FROM public.ticket_routes WHERE status = 'active' ORDER BY id"),
-    rows(queryable, `SELECT trip.*, (extract(epoch FROM ((service_date + departure_time) AT TIME ZONE $1)) * 1000)::float8 AS departure_at
+    rows(queryable, `SELECT trip.*, service_date::text AS travel_day, (extract(epoch FROM ((service_date + departure_time) AT TIME ZONE $1)) * 1000)::float8 AS departure_at
       FROM public.ticket_trips trip
       WHERE status IN ('scheduled', 'boarding')
         AND published_at IS NOT NULL AND sales_suspended_at IS NULL
@@ -181,15 +181,16 @@ export async function readTicketCatalog(queryable: Queryable = getWorkspacePool(
       ORDER BY seat.trip_id, seat.seat_code`, [OPERATING_TIME_ZONE]),
   ]);
   const activeTripRoutes = new Set(tripRows.map((trip) => trip.route_id));
+  const reserved = Map.groupBy(seatRows, (seat) => seat.trip_id);
   return {
     routes: routeRows.filter((route) => activeTripRoutes.has(route.id))
       .map((row) => ({ id: row.id, origin: row.origin, destination: row.destination, duration: row.duration_label })),
     trips: tripRows.filter((row) => routeRows.some((route) => route.id === row.route_id)).map((row) => {
-      const reservations = seatRows.filter((seat) => seat.trip_id === row.id);
+      const reservations = reserved.get(row.id) ?? [];
       return {
         id: row.id,
         routeId: row.route_id,
-        date: isoDate(row.service_date),
+        date: row.travel_day as string,
         departure: timeLabel(row.departure_time),
         departureAt: Number(row.departure_at),
         arrival: timeLabel(row.arrival_time),

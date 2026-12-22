@@ -4,7 +4,7 @@ import { bookingBasePath } from "../../../lib/booking-demo-path.ts";
 import { getWorkspacePool } from "../../../lib/server/db/workspace-pool.ts";
 import type { TicketRoute } from "../../ve-xe/_lib/ticket-data.ts";
 import { connection } from "next/server";
-import { readTicketCatalog } from "../../../lib/server/db/relational-workspace-state.ts";
+import { readPassengerCatalog } from "../../../lib/server/db/passenger-catalog.ts";
 import { getCurrentAppUser } from "../../../lib/supabase/server.ts";
 import { isCustomerAuthConfigured } from "../../../lib/supabase/config.ts";
 
@@ -25,7 +25,7 @@ export async function publicBookingProps() {
   const userRequest = getCurrentAppUser().catch(() => null);
   const authConfigured = isCustomerAuthConfigured();
   try {
-    const catalog = await readTicketCatalog();
+    const catalog = await readPassengerCatalog();
     return {
       user: await userRequest,
       authConfigured,

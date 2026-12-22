@@ -5,7 +5,8 @@ import { tripSaleState } from "../../../app/_lib/ticket-sale.ts";
 import { HttpProblem } from "../http/problem.ts";
 import type { VNPayTrip } from "../payments/vnpay-google-session.ts";
 import { bookingTransaction, lockBookableTrips } from "./passenger-bookings.ts";
-import { readTicketCatalog } from "./relational-workspace-state.ts";
+import { readPassengerCatalog } from "./passenger-catalog.ts";
+import { isPracticeTrip } from "../../booking-demo-path.ts";
 
 const tripUnavailable = () => new HttpProblem({
   status: 409,
@@ -14,7 +15,10 @@ const tripUnavailable = () => new HttpProblem({
 });
 
 export async function readVNPayTrips(tripIds: string[]): Promise<VNPayTrip[]> {
-  const { routes, trips } = await readTicketCatalog();
+  if (tripIds.some(isPracticeTrip) && !tripIds.every(isPracticeTrip)) throw new HttpProblem({
+    status: 409, code: "MIXED_TRIP_CART", detail: "Vui lòng đặt chuyến thực hành và chuyến vận hành trong hai đơn riêng.",
+  });
+  const { routes, trips } = await readPassengerCatalog();
   const now = Date.now();
   return tripIds.map((id) => {
     const trip = trips.find((entry) => entry.id === id);
