@@ -4,15 +4,35 @@ import { requireSameHostMutation } from "../../../../lib/work-center";
 import { bookingPath } from "../../../../lib/booking-demo-path";
 import { errorProblemResponse } from "../../../../lib/server/http/problem";
 import { getWorkspacePool } from "../../../../lib/server/db/workspace-pool";
+import { practiceSelected } from "../../../../lib/server/db/practice";
+import { ApplicationError } from "../../../../modules/shared/application/errors";
 
 export async function POST(request: Request) {
   try {
     requireSameHostMutation(request);
     await requireManager();
-    const enabled = (await request.formData()).get("mode") === "view";
+    const form = await request.formData();
+    const mode = form.get("mode");
+    if (mode === "change-driver") {
+      if (!(await practiceSelected())) throw new ApplicationError("FORBIDDEN", "Hãy mở lịch thực hành.");
+      const trip = String(form.get("trip"));
+      const replacement = String(form.get("driver") ?? "");
+      if (!/^TRP-\d{8}-\d{2}$/.test(trip) || !replacement || replacement.length > 32)
+        return new NextResponse("Thông tin phân công không hợp lệ.", { status: 400 });
+      const result = await getWorkspacePool().query(
+        "select ksops_practice.change_roster($1,$2,$3,$4) as saved",
+        [trip, String(form.get("previous")), String(form.get("attendance")), replacement === "release" ? null : replacement],
+      );
+      const params = new URLSearchParams({ chuyen: trip });
+      if (result.rows[0].saved) params.set("luu", "1");
+      else params.set("loi", "Ca đã bắt đầu, phân công đã thay đổi hoặc tài xế không còn trống. Hãy kiểm tra lại lịch.");
+      return new NextResponse(null, { status: 303, headers: { location: bookingPath("/quan-tri/van-hanh?" + params), "cache-control": "no-store" } });
+    }
+    const enabled = mode === "view" || mode === "roster";
+    if (!enabled && mode !== "off") return new NextResponse(null, { status: 400 });
     if (enabled) await getWorkspacePool().query("SELECT ksops_practice.advance_clock()");
     const response = new NextResponse(null, {
-      status: 303, headers: { location: bookingPath("/quan-tri"), "cache-control": "no-store" },
+      status: 303, headers: { location: bookingPath(mode === "roster" ? "/quan-tri/van-hanh" : "/quan-tri"), "cache-control": "no-store" },
     });
     if (enabled) {
       response.cookies.set("ksops-practice", "view", {

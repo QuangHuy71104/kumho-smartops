@@ -35,13 +35,14 @@ try {
     await db.query(keys.rows.map(({relname,def}) =>
       `alter table ksops_practice.${relname} add ${def.replaceAll("public.", "ksops_practice.").replace(/ DEFERRABLE.*/, "")} deferrable initially deferred;`).join("\n"));
   } else {
+    await db.query("drop table if exists ksops_practice.roster_cycle");
     await db.query("truncate " + tables.map(t=>"ksops_practice."+t).join(",") + " restart identity");
   }
   await db.query("set local search_path = ksops_practice,pg_catalog");
   const { rows: [crew] } = await db.query(`select pg_get_functiondef(oid) as ddl from pg_proc
     where pronamespace='public'::regnamespace and proname='ticket_trip_crew_available' and pronargs=1`);
   await db.query(crew.ddl.replaceAll("public.", "ksops_practice.").replace("'public'", "'ksops_practice'"));
-  for (const file of ["fleet", "sales", "operations", "advance", "verify"]) {
+  for (const file of ["fleet", "sales", "operations", "advance", "verify", "rolling-roster", "roster-exceptions", "schedule-roster"]) {
     const sql = await readFile(new URL("../db/practice/"+file+".sql",import.meta.url),"utf8");
     try {
       const result = await db.query(sql);

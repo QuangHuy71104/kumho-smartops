@@ -8,17 +8,18 @@ begin
    checked_out_at=case when ends_at<=now() then ends_at end,
    attendance_updated_at=least(now(),ends_at),attendance_by=m.user_id,attendance_note='Chấm công tại điểm nhận xe'
  from staff_members m where m.driver_id=s.driver_id and s.starts_at<=now()
- and (s.attendance='pending' or (s.checked_out_at is null and s.ends_at<=now()));
+ and (s.attendance='pending' or (s.attendance='present' and s.checked_out_at is null and s.ends_at<=now()));
 
  update drivers d set availability=case when exists(select from driver_shifts s where s.driver_id=d.id
-   and now() between s.starts_at and s.ends_at) then 'Đang làm việc' else 'Sẵn sàng' end,
+   and s.attendance='present' and now() between s.starts_at and s.ends_at) then 'Đang làm việc' else 'Sẵn sàng' end,
    hours_this_week=coalesce((select round(sum(extract(epoch from least(s.ends_at,now())-s.starts_at))/3600,1)
-   from driver_shifts s where s.driver_id=d.id and s.starts_at between date_trunc('week',now()) and now()),0);
+   from driver_shifts s where s.driver_id=d.id and s.attendance='present' and s.starts_at between date_trunc('week',now()) and now()),0)
+ where d.availability in ('Đang làm việc','Sẵn sàng');
 
  with times as (
    select t.id,s.starts_at as opened,s.starts_at+interval '40 minutes' as dep,s.ends_at-interval '25 minutes' as arrival
    from ticket_trips t join driver_shifts s on t.crew_shift_id=s.id
-   where t.status<>'completed' and s.starts_at<=now()
+   where t.status in ('scheduled','boarding','departed') and s.attendance not in ('leave','absent') and s.starts_at<=now()
  )
  update ticket_trips t set accepted_at=x.opened,departed_at=case when x.dep<=now() then x.dep end,
    finished_at=case when x.arrival<=now() then x.arrival end,
@@ -34,7 +35,7 @@ begin
  update passenger_booking_orders o set status='Đã hủy' from expired e where o.id=e.customer_order_id;
  update dispatch_tasks a set used_capacity=(select count(*) from trip_reserved_seats where trip_id=t.id),status=case when t.status='departed' then 'Đang chạy'
    when t.status='completed' then 'Hoàn tất' else 'Sẵn sàng' end
- from ticket_trips t where a.id='DP-'||t.id and a.status<>'Hoàn tất';
+ from ticket_trips t where a.id='DP-'||t.id and a.status<>'Hoàn tất' and t.status<>'cancelled';
  update vehicles v set operational_status=case when exists(select from ticket_trips t where t.crew_vehicle_id=v.id
    and t.status='departed') then 'Đang chạy' else 'Sẵn sàng' end where v.operational_status<>'Bảo dưỡng';
  update ticket_bookings set shuttle_status='Đã đón' where pickup_at<=now() and shuttle_status='Đã liên hệ';

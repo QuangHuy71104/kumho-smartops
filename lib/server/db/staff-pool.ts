@@ -45,7 +45,8 @@ export function getStaffPool() {
         // Keep authentication on public. Route only application SQL, never parameter values.
         if (preview) {
           await client.query("SET LOCAL search_path TO ksops_practice,pg_catalog");
-          text = text.replaceAll("public.", "ksops_practice.");
+          text = text.replaceAll("public.driver_schedules", "ksops_practice.upcoming_driver_duties")
+            .replaceAll("public.", "ksops_practice.");
         }
         const result = await client.query<T>(text, params ? [...params] : undefined);
         await client.query("COMMIT");

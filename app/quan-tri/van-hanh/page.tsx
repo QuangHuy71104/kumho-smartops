@@ -17,6 +17,9 @@ import PortalPageLink from "../../_components/PortalPageLink";
 import PortalRecordPage from "../../_components/PortalRecordPage";
 import { Fields, Grid, Panel, Result, Select, type Query } from "../Operations";
 import Position from "./Position";
+import { practiceSelected } from "../../../lib/server/db/practice";
+import PracticeRosterEntry from "../../_components/PracticeRosterEntry";
+import formStyles from "../../ve-xe/lich-chay/timetable.module.css";
 
 const path = "/quan-tri/van-hanh";
 const status: Record<string, string> = {
@@ -50,11 +53,13 @@ export default async function Operations({
   const actor = await requireStaffPage("trip:operate");
   const query = await searchParams;
   const driver = actor.role === "driver";
+  const practice = actor.role === "manager" && await practiceSelected();
   const db = getStaffPool();
   const day = isTravelDate(query.ngay) ? query.ngay : operatingDate();
   const { rows: trips } = await db.query(
     `SELECT t.*,t.service_date::text AS day, to_char(t.departure_time,'HH24:MI') AS dep,
-    r.origin||' → '||r.destination AS route,d.full_name,s.starts_at,s.ends_at,
+    r.origin||' → '||r.destination AS route,case when s.attendance in ('absent','leave') then 'Chờ bố trí tài xế' else d.full_name end as full_name,
+    s.starts_at,s.ends_at,s.driver_id,s.attendance,
     (SELECT count(*) FROM public.trip_reserved_seats WHERE trip_id=t.id) AS seats
     FROM public.ticket_trips t JOIN public.ticket_routes r ON t.route_id=r.id LEFT JOIN public.driver_shifts s ON t.crew_shift_id=s.id
     LEFT JOIN public.drivers d ON d.id=s.driver_id LEFT JOIN public.staff_members m ON m.user_id=$1
@@ -80,6 +85,9 @@ export default async function Operations({
   if ((query.lich && !plan) || (query.chuyen && !t) || (t && plan)) notFound();
   const date = t?.day ?? plan?.day ?? day;
   const active = t && !["completed", "cancelled"].includes(t.status);
+  const canChangeDriver = practice && t?.status === "scheduled" && t.starts_at > new Date();
+  const relief = canChangeDriver ? (await db.query<{ id: string; name: string }>(
+    "select * from ksops_practice.relief_drivers($1)", [t.id])).rows : [];
   const vehicles =
     driver || (!plan && !active)
       ? []
@@ -146,6 +154,7 @@ export default async function Operations({
       actions={!driver && <PortalPageLink href="/ve-xe/lich-chay">Lịch chạy</PortalPageLink>}
     >
       <Result query={query} />
+      {actor.role === "manager" && !practice && !t && !plan && !trips.length && <PracticeRosterEntry />}
       {!t && !plan && (
         <>
           <Panel title={driver ? "Chuyến được giao" : "Lịch điều hành"}>
@@ -155,7 +164,7 @@ export default async function Operations({
               </label>{" "}
               <button>Xem lịch</button>
             </form>
-            <p>Gồm các chuyến đang đón khách hoặc đang chạy từ ngày trước.</p>
+            <p>{practice ? "Ca lái và xe được xếp tự động mỗi ngày. Chọn Xem chuyến để đổi hoặc gỡ tài xế trước giờ nhận ca." : "Gồm các chuyến đang đón khách hoặc đang chạy từ ngày trước."}</p>
             <Grid
               names={["Giờ đi", "Tuyến", "Xe và tài xế", "Trạng thái", ""]}
               rows={trips.map((x) => [
@@ -299,7 +308,22 @@ export default async function Operations({
           )}
         </Panel>
       )}
-      {!driver && (plan || (active && t.status !== "departed")) && (
+      {canChangeDriver && (
+        <Panel title="Điều chỉnh tài xế của chuyến">
+          <form method="post" action={bookingPath("/api/manager/practice")} className={formStyles.form}>
+            <input type="hidden" name="mode" value="change-driver" />
+            <input type="hidden" name="trip" value={t.id} />
+            <input type="hidden" name="previous" value={t.driver_id} />
+            <input type="hidden" name="attendance" value={t.attendance} />
+            <Select name="driver" label="Phân công mới" options={[
+              ...(t.attendance === "pending" ? [{ id: "release", name: "Gỡ tài xế, giữ chuyến chờ bố trí" }] : []),
+              ...relief
+            ]} />
+            <button type="submit">Lưu phân công</button>
+          </form>
+        </Panel>
+      )}
+      {!practice && !driver && (plan || (active && t.status !== "departed")) && (
         <Panel title={plan ? "Kiểm tra trước khi mở bán" : "Phân công hoặc thay xe cùng sức chứa"}>
           <Fields
             save={assign}
