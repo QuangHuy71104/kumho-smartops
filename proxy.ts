@@ -42,7 +42,7 @@ export async function proxy(request: NextRequest) {
   if (request.cookies.get("ksops-practice")?.value === "view" && internal &&
       !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
       !["/api/manager/practice", "/api/manager/customers/phone-lookup", "/quan-tri/dang-nhap"].includes(path)) {
-    const message = "Không gian thực hành chỉ cho phép xem. Hãy trở về vận hành để cập nhật dữ liệu.";
+    const message = "Hãy trở về vận hành để thực hiện thao tác này. Bạn có thể đổi tài xế thực hành tại Vận hành chuyến.";
     return NextResponse.json({ message, detail: message }, { status: 403 });
   }
   if (!bookingBasePath) {

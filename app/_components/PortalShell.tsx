@@ -86,7 +86,7 @@ export default async function PortalShell({
           <div className={styles.topbarActions}>
             {pilotMode ? null : <QuickSearch />}
             <span className={pilotMode ? styles.pilotFlag : styles.demoFlag}>
-              <i aria-hidden="true" /> {practice ? "Thực hành · Chỉ xem" : pilotMode ? "Đã kết nối" : "Trực tuyến"}
+              <i aria-hidden="true" /> {practice ? "Điều hành thực hành" : pilotMode ? "Đã kết nối" : "Trực tuyến"}
             </span>
             {pilotMode && activePath === "/don-hang" ? (
               <nav className={styles.pilotSessionControls} aria-label="Điều khiển phiên đăng nhập">

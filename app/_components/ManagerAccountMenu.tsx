@@ -71,9 +71,9 @@ export default function ManagerAccountMenu({ name, roleLabel, canSwitch, practic
         </div>
       </details>
 
-      {practice && <dialog className={styles.operatorDialog} ref={blocked} aria-label="Chỉ xem">
+      {practice && <dialog className={styles.operatorDialog} ref={blocked} aria-label="Thao tác trong không gian thực hành">
         <h2>Không gian thực hành</h2>
-        <p>Bạn có thể tra cứu và tải báo cáo tại đây. Để cập nhật hồ sơ vận hành, hãy chuyển không gian trong menu tài khoản.</p>
+        <p>Bạn có thể đổi tài xế tại Vận hành chuyến, tra cứu dữ liệu và tải báo cáo. Để cập nhật hồ sơ vận hành, chọn Trở về vận hành trong menu tài khoản.</p>
         <div className={styles.operatorDialogActions}>
           <button type="button" onClick={() => blocked.current?.close()}>Đã hiểu</button>
         </div>
