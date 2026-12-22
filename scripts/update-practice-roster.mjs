@@ -10,7 +10,7 @@ try {
   const { rows: [schema] } = await db.query(
     "select obj_description(oid,'pg_namespace') as marker from pg_namespace where nspname='ksops_practice'");
   if (schema?.marker !== "KSOps isolated synthetic snapshot v1") throw Error("Expected the KSOps practice workspace");
-  for (const name of ["advance", "rolling-roster", "roster-exceptions", "schedule-roster"]) {
+  for (const name of ["advance", "rolling-roster", "reference-roster", "roster-exceptions", "schedule-roster"]) {
     await db.query(await readFile(new URL(`../db/practice/${name}.sql`, import.meta.url), "utf8"));
   }
   await db.query("set constraints all immediate");

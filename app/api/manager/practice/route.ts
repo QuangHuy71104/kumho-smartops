@@ -21,7 +21,7 @@ export async function POST(request: Request) {
         return new NextResponse("Thông tin phân công không hợp lệ.", { status: 400 });
       const result = await getWorkspacePool().query(
         "select ksops_practice.change_roster($1,$2,$3,$4) as saved",
-        [trip, String(form.get("previous")), String(form.get("attendance")), replacement === "release" ? null : replacement],
+        [trip, String(form.get("previous")), String(form.get("attendance")), replacement === "auto" ? null : replacement],
       );
       const params = new URLSearchParams({ chuyen: trip });
       if (result.rows[0].saved) params.set("luu", "1");

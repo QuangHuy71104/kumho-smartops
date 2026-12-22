@@ -62,7 +62,9 @@ export async function publicTimetableProps() {
          WHERE c.trip_id IS NULL AND (c.service_date+c.departure) AT TIME ZONE 'Asia/Ho_Chi_Minh' > now()
          ORDER BY c.service_date,c.departure,r.origin LIMIT 2000`,
       );
+      const assigned = new Set(data.catalog.trips.map(trip => trip.routeId + "/" + trip.date + "/" + trip.departure));
       for (const { id, origin, destination, duration, date, departure, departureAt } of rows) {
+        if (assigned.has(id + "/" + date + "/" + departure)) continue;
         if (!routes.some((r) => r.id === id)) routes.push({ id, origin, destination, duration });
         planned.push({ routeId: id, date, departure, departureAt });
       }

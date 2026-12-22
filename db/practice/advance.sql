@@ -20,6 +20,8 @@ begin
    select t.id,s.starts_at as opened,s.starts_at+interval '40 minutes' as dep,s.ends_at-interval '25 minutes' as arrival
    from ticket_trips t join driver_shifts s on t.crew_shift_id=s.id
    where t.status in ('scheduled','boarding','departed') and s.attendance not in ('leave','absent') and s.starts_at<=now()
+   and (t.status='departed' or (ticket_trip_crew_available(t)
+    and exists(select from staff_members m where m.driver_id=s.driver_id and m.enabled)))
  )
  update ticket_trips t set accepted_at=x.opened,departed_at=case when x.dep<=now() then x.dep end,
    finished_at=case when x.arrival<=now() then x.arrival end,

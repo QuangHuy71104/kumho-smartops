@@ -164,7 +164,7 @@ export default async function Operations({
               </label>{" "}
               <button>Xem lịch</button>
             </form>
-            <p>{practice ? "Ca lái và xe được xếp tự động mỗi ngày. Chọn Xem chuyến để đổi hoặc gỡ tài xế trước giờ nhận ca." : "Gồm các chuyến đang đón khách hoặc đang chạy từ ngày trước."}</p>
+            <p>{practice ? "Ca lái và xe được xếp tự động mỗi ngày. Chọn Xem chuyến để đổi tài xế trước giờ nhận ca." : "Gồm các chuyến đang đón khách hoặc đang chạy từ ngày trước."}</p>
             <Grid
               names={["Giờ đi", "Tuyến", "Xe và tài xế", "Trạng thái", ""]}
               rows={trips.map((x) => [
@@ -316,10 +316,11 @@ export default async function Operations({
             <input type="hidden" name="previous" value={t.driver_id} />
             <input type="hidden" name="attendance" value={t.attendance} />
             <Select name="driver" label="Phân công mới" options={[
-              ...(t.attendance === "pending" ? [{ id: "release", name: "Gỡ tài xế, giữ chuyến chờ bố trí" }] : []),
+              ...(relief.length ? [{ id: "auto", name: "Tự chọn tài xế thay ca" }] : []),
               ...relief
             ]} />
-            <button type="submit">Lưu phân công</button>
+            <button type="submit" disabled={!relief.length}>Lưu phân công</button>
+            {!relief.length && <p>Chưa có tài xế thay ca đủ điều kiện. Phân công hiện tại được giữ nguyên.</p>}
           </form>
         </Panel>
       )}

@@ -9,7 +9,7 @@ from ksops_practice.ticket_trips t join ksops_practice.driver_shifts s on s.id=t
 cross join anchor where t.service_date between start_day and start_day+11 and t.id ~ '^TRP-[0-9]{8}-[0-9]{2}$';
 
 do $$ begin
- if (select count(*) from ksops_practice.roster_cycle)<>432 then raise exception 'Incomplete 12-day base roster'; end if;
+ if (select count(*) from ksops_practice.roster_cycle where slot between 1 and 36)<>432 then raise exception 'Incomplete 12-day base roster'; end if;
 end $$;
 revoke all on ksops_practice.roster_cycle from public,anon,authenticated;
 
@@ -55,6 +55,8 @@ begin
    (current_date+n+(arrival_time<departure_time)::int+arrival_time+offset_time)::timestamptz as arr
   from roster_cycle c cross join generate_series(0,59) n cross join (values(false,interval '0'),(true,interval '5 hours')) p(midday,offset_time)
   where mod(current_date+n-start_day,12)=phase and (not midday or slot in(1,2,5,6,9,10,13,14))
+  and (slot<81 or exists(select from public.service_calendar ref where ref.service_date=current_date+n
+     and ref.route_id=c.route_id and ref.departure=c.departure_time))
  ), plan as materialized (
   select s.*,'TRP-'||to_char(day,'YYYYMMDD')||'-'||lpad(bus::text,2,'0') as trip_id,
    'CL-'||to_char(day,'YYYYMMDD')||lpad(bus::text,8,'0') as shift_id
