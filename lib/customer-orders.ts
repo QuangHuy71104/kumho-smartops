@@ -4,7 +4,7 @@ import type { MapPoint } from "./passenger-contact.ts";
 export const ORDER_CODE = /^KGO-[0-9]{6}-[A-F0-9]{10}$/u;
 export const BOOKING_CODE = /^BK-[A-Z0-9-]{1,29}$/u;
 export const UNPAID_CANCELLATION_HOURS = 2;
-export const PAID_CANCELLATION_HOURS = 24;
+export const PAID_CANCELLATION_HOURS = 2;
 
 export const TICKET_STATUSES = [
   "Chưa xác định", "Đã hủy", "Giao dịch đang xử lý", "Thành công",
@@ -17,6 +17,10 @@ export function cancellationHours(paymentStatus: string | null) {
 
 export function cancellationDeadline(departureAt: number, paymentStatus: string | null) {
   return departureAt - cancellationHours(paymentStatus) * 3_600_000;
+}
+
+export function changeDeadline(departureAt: number, paymentStatus: string | null) {
+  return departureAt - (paymentStatus === "Đã thanh toán" ? 24 : UNPAID_CANCELLATION_HOURS) * 3_600_000;
 }
 
 export function ticketStatus(ticket: Pick<CustomerTicket, "refundStatus" | "holdExpired" | "status" | "paymentStatus" | "departureAt" | "holdExpiresAt">, onlineStatus: CustomerOrder["online_status"], now: number): typeof TICKET_STATUSES[number] {
@@ -57,6 +61,7 @@ export type CustomerTicket = {
   transferFee?: number | string | null;
   transferAddress?: string | null;
   transferPoint?: MapPoint | null;
+  refundedAt?: string | null;
   refundStatus: "pending" | "refunded" | null;
   refundAmount: number | string | null;
 };
@@ -85,7 +90,7 @@ export type CustomerOrder = {
 };
 export type MyTicketData = { orders: CustomerOrder[]; passes: BoardingPass[] };
 export type MyTicketSource = MyTicketData & { viaVNPaySession: boolean };
-export type MyTicketGroup = "paid" | "unpaid" | "other";
+export type MyTicketGroup = "paid" | "unpaid" | "refund" | "other";
 
 export function paymentMethod(ticket: CustomerTicket, order: CustomerOrder) {
   const method = ticket.paymentMethod ?? order.payment_method;
@@ -94,17 +99,25 @@ export function paymentMethod(ticket: CustomerTicket, order: CustomerOrder) {
   return order.online_mode === "live" || order.online_mode === "sandbox" ? "OnePay" : method;
 }
 
+export function mayCancelTicket(order: CustomerOrder, ticket: CustomerTicket) {
+  const status = ticketStatus(ticket, order.online_status, order.serverTime);
+  return !!ticket.bookingId && !order.counterChannel && (status === "Thành công" || status === "Chờ thanh toán")
+    && order.online_status !== "review" && order.online_status !== "pending"
+    && order.serverTime <= cancellationDeadline(ticket.departureAt, ticket.paymentStatus);
+}
+
 export function listMyTickets(sources: MyTicketSource[]) {
   return sources.flatMap(({ orders, passes, viaVNPaySession }) => {
     const boardingPasses = Map.groupBy(passes, ({ bookingId }) => bookingId);
     return orders.flatMap((order) => order.items.map((ticket) => {
       const status = ticketStatus(ticket, order.online_status, order.serverTime);
-      const group: MyTicketGroup = status === "Thành công" ? "paid"
+      const group: MyTicketGroup = ticket.refundStatus ? "refund" : status === "Thành công" ? "paid"
         : status === "Chờ thanh toán" || status === "Giao dịch đang xử lý" ? "unpaid" : "other";
       const canPay = group === "unpaid" && order.status === "Chờ thanh toán";
       return {
         orderId: order.id, ticket, status, group, viaVNPaySession,
         method: paymentMethod(ticket, order),
+        canCancel: mayCancelTicket(order, ticket),
         upcoming: ticket.departureAt > order.serverTime,
         detailHref: ticketDetailHref(order.id, ticket.bookingId),
         paymentHref: canPay ? `/thanh-toan?don=${encodeURIComponent(order.id)}` : null,

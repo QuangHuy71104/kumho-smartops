@@ -7,7 +7,7 @@ import { PAYMENT_METHODS, PAYMENT_STATUSES } from "../../../ve-xe/_lib/ticket-da
 import { bookingTransaction, cancelBooking, insertBooking, lockBookableTrips, priceBooking, recordBookingPayment, recordTicketRefund, updateBookingCustomer } from "../../../../lib/server/db/passenger-bookings.ts";
 import { readBookings, readTicketCatalog } from "../../../../lib/server/db/relational-workspace-state.ts";
 import { readBoundedJson } from "../../../../lib/server/http/json-body.ts";
-import { bookingIdInput, customerEmailInput, customerPhoneInput, editPassengerBookingInput,
+import { cancelBookingInput, refundBookingInput, bookingIdInput, customerEmailInput, customerPhoneInput, editPassengerBookingInput,
   parcelNoteInput, parcelQuantityInput, transferLocationFields, validTransferLocation } from "../../../../lib/server/http/passenger-booking-input.ts";
 import { errorProblemResponse } from "../../../../lib/server/http/problem.ts";
 import { primaryVNPayCheckoutEnabled } from "../../../../lib/server/payments/vnpay-google-session.ts";
@@ -101,17 +101,17 @@ export async function PATCH(request: Request) {
     await requireManager("booking:read");
     requireSameHostMutation(request);
     const result = z.discriminatedUnion("action", [
-      z.strictObject({ id: bookingIdInput, action: z.literal("cancel") }),
+      cancelBookingInput,
       z.strictObject({ id: bookingIdInput, action: z.literal("record-payment"), cashAmount: z.number().int().nonnegative().optional() }),
-      z.strictObject({ id: bookingIdInput, action: z.literal("record-refund"), amount: z.number().int().positive(), reference: z.string().trim().min(2).max(100) }),
+      refundBookingInput,
       editPassengerBookingInput,
     ]).safeParse(await readBoundedJson(request));
     if (!result.success) throw new ApplicationError("VALIDATION_FAILED", "Kiểm tra lại thông tin vé và hành khách.");
     const command = result.data;
     const manager = await requireManager(bookingCommandPermission[command.action]);
-    if (command.action === "edit-customer" && command.source === "vnpay") {
+    if (command.action !== "record-payment" && command.source === "vnpay") {
       if(manager.role!=="manager")throw new ApplicationError("FORBIDDEN","Chỉ quản lý tổng xử lý vé VNPay Sandbox.");
-      await requestVNPayBookings(command);
+      await requestVNPayBookings(command.action === "edit-customer" ? command : { ...command, source: "vnpay", actor: manager.id });
       return new Response(null, { status: 204 });
     }
     await bookingTransaction(async (client) => {

@@ -103,7 +103,8 @@ export default function CustomerOrders({ recent = false }: { recent?: boolean })
             <td>{formatTravelDate(ticket.date)}<small>{ticket.departure.slice(0, 5)}</small></td>
             <td>{ticket.seats.length}<small>{ticket.seats.join(", ")}</small></td>
             <td className={page.ticketAmount}>{formatDemoPrice(Number(ticket.lineTotal))}</td>
-            <td><TicketStatus status={currentStatus} t={t} /></td>
+            <td><TicketStatus status={currentStatus} t={t} />
+              {ticket.refundAmount != null && <small>{t("Số tiền đã hoàn")} · {formatDemoPrice(Number(ticket.refundAmount))}</small>}</td>
             <td><TicketLink className={page.textLink} viaVNPaySession={order.viaVNPaySession}
               href={ticketDetailHref(order.id, order.counterChannel ? null : ticket.bookingId)}
               label={t("Xem thêm")} ariaLabel={t("Xem thêm vé {code}", { code: ticket.bookingId ?? order.id })} /></td>

@@ -66,6 +66,7 @@ export type DemoBooking = BookingDetails & {
   refundStatus?: "pending" | "refunded";
   refundAmount?: number;
   refundReference?: string;
+  refundedAt?: string;
   providerTransaction?: string;
   id: string;
   tripId: string;

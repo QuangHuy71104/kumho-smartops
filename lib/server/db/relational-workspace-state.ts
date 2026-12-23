@@ -296,6 +296,7 @@ export async function readBookings(queryable: Queryable = getWorkspacePool(), on
         : row.online_mode === "demo" ? "QR" : row.online_mode ? "OnePay" : undefined,
       refundStatus: row.refund_status ?? undefined,
       refundAmount: row.refund_amount === null ? undefined : Number(row.refund_amount),
+      refundedAt: row.refunded_at?.toISOString(),
       refundReference: row.refund_reference ?? undefined,
       providerTransaction: row.provider_transaction ?? undefined,
     };

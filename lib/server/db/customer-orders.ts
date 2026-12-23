@@ -51,7 +51,7 @@ export async function readCustomerOrders(
               'paymentStatus', booking.payment_status, 'paymentMethod', booking.payment_method,
               'holdExpiresAt', (extract(epoch FROM orders.hold_expires_at) * 1000)::float8,
               'holdExpired', orders.hold_expired_at IS NOT NULL,
-              'refundStatus', booking.refund_status, 'refundAmount', booking.refund_amount
+              'refundedAt', booking.refunded_at, 'refundStatus', booking.refund_status, 'refundAmount', booking.refund_amount
             ) ORDER BY items.id) FILTER (WHERE items.id IS NOT NULL), '[]') AS items
        FROM public.passenger_booking_orders AS orders
        LEFT JOIN LATERAL (
@@ -93,7 +93,7 @@ export async function readCounterOrders(userId: string, id?: string) {
         'date', b.service_date, 'departure', b.departure_time,
         'departureAt', (extract(epoch FROM ((b.service_date+b.departure_time) AT TIME ZONE $2))*1000)::float8,
         'lineTotal', b.total_amount, 'status', b.status, 'paymentStatus', b.payment_status,
-        'paymentMethod', b.payment_method, 'refundStatus', b.refund_status, 'refundAmount', b.refund_amount,
+        'paymentMethod', b.payment_method, 'refundedAt', b.refunded_at, 'refundStatus', b.refund_status, 'refundAmount', b.refund_amount,
         'pickupPoint', t.pickup_point, 'dropoffPoint', t.dropoff_point, 'transferFee', b.transfer_fee,
         'seats', ARRAY(SELECT seat_code FROM public.booking_seats WHERE booking_id=b.id ORDER BY seat_code)
       )) AS items

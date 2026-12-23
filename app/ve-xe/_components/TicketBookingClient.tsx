@@ -159,7 +159,7 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
   const bookingQuery = view === "trips" ? "?view=trips" : tripId ? "?chuyen=" + encodeURIComponent(tripId)
     : bookingId ? "?ve=" + encodeURIComponent(bookingId) : historyDay ? "?ngay=" + historyDay : "";
   const [bookingSearch, setBookingSearch] = useState("");
-  const [pendingRefundsOnly, setPendingRefundsOnly] = useState(false);
+  const [refundFilter, setRefundFilter] = useState<DemoBooking["refundStatus"]>();
   const [onlineOnly, setOnlineOnly] = useState(false);
   const selectedBooking = visibleBookings.find((booking) => booking.id === bookingId && (booking.source ?? "main") === (source ?? "main"));
   const [selectedHold, setSelectedHold] = useState<HeldSeat | null>(null);
@@ -182,14 +182,14 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
   const onlineCount = visibleBookings.filter((booking) => booking.bookingChannel === "Website").length;
   const filteredBookings = useMemo(() => {
     const keyword = bookingSearch.trim().toLocaleLowerCase("vi");
-    return visibleBookings.filter((booking) => (!pendingRefundsOnly || booking.refundStatus === "pending")
+    return visibleBookings.filter((booking) => (!refundFilter || booking.refundStatus === refundFilter)
       && (!onlineOnly || booking.bookingChannel === "Website")
       && (!keyword || [
         booking.id, booking.customerName, booking.customerPhone, booking.routeLabel,
         booking.bookingChannel, bookingChannelLabel(booking), booking.customerOrderId ?? "", booking.customerEmail ?? "", paymentMethodLabel(booking),
         booking.customerContact?.name ?? "", booking.customerContact?.phone ?? "", booking.customerContact?.email ?? "",
       ].some((value) => value.toLocaleLowerCase("vi").includes(keyword))));
-  }, [bookingSearch, onlineOnly, pendingRefundsOnly, visibleBookings]);
+  }, [bookingSearch, onlineOnly, refundFilter, visibleBookings]);
 
   const pageSize = 25;
   const pages = Math.ceil(filteredBookings.length / pageSize);
@@ -296,13 +296,13 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
     setBusy(true);
     setError("");
     try {
-      await bookingRequest("PATCH", { id, action, ...details });
-      setAnnouncement(action === "cancel" ? `Đã hủy đặt chỗ ${id}.`
+      await bookingRequest("PATCH", { id, action, ...(action !== "record-payment" && { source: selectedBooking?.source }), ...details });
+      setAnnouncement(action === "cancel" ? `Đã hủy đặt chỗ ${id}.${selectedBooking?.paymentStatus === "Đã thanh toán" ? " Theo dõi yêu cầu tại mục Đang hoàn tiền." : ""}`
         : action === "record-refund" ? `Đã ghi nhận hoàn tiền cho vé ${id}.` : `Đã ghi nhận thanh toán cho vé ${id}.`);
+      await reloadBookings();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Không thể cập nhật vé.");
     } finally {
-      await reloadBookings();
       setBusy(false);
     }
   }
@@ -311,6 +311,7 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
   const transferFee = bookingDetails.transferAddress != null ? TRANSFER_FEE : 0;
   const estimate = selectedTrip && selectedSeats.length ? selectedTrip.price * selectedSeats.length + transferFee : 0;
   const unpaidCount = visibleBookings.filter((booking) => booking.status === "Đã giữ chỗ" && booking.paymentStatus === "Chưa thanh toán").length;
+  const completedRefunds = visibleBookings.filter((booking) => booking.refundStatus === "refunded").length;
   const pendingRefunds = visibleBookings.filter((booking) => booking.refundStatus === "pending").length;
 
   return (
@@ -513,7 +514,8 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
             </label>
             <label><span className="sr-only">Tìm hành khách</span><input placeholder={showLogistics ? "Tìm tên, SĐT, mã vé..." : "Tìm tên, mã vé, tuyến..."} type="search" value={bookingSearch} onChange={(event) => { setBookingSearch(event.target.value); setPage(1); }} /></label>
             <button type="button" aria-pressed={onlineOnly} onClick={() => { setOnlineOnly((active) => !active); setPage(1); }}>Đặt online ({onlineCount})</button>
-            <button type="button" aria-pressed={pendingRefundsOnly} onClick={() => { setPendingRefundsOnly((active) => !active); setPage(1); }}>Đang hoàn tiền ({pendingRefunds})</button>
+            <button type="button" aria-pressed={refundFilter === "pending"} onClick={() => { setRefundFilter((active) => active === "pending" ? undefined : "pending"); setPage(1); }}>Đang hoàn tiền ({pendingRefunds})</button>
+            <button type="button" aria-pressed={refundFilter === "refunded"} onClick={() => { setRefundFilter((active) => active === "refunded" ? undefined : "refunded"); setPage(1); }}>Đã hoàn tiền ({completedRefunds})</button>
             <button type="button" disabled={busy} onClick={reloadBookings}>Làm mới</button>
           </div>
         </div>
@@ -574,6 +576,7 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
               </>}
               {selectedBooking.providerTransaction ? <div><dt>Mã giao dịch thanh toán</dt><dd>{selectedBooking.providerTransaction}</dd></div> : null}
               {selectedBooking.refundAmount !== undefined ? <div><dt>Số tiền đã hoàn</dt><dd>{formatDemoPrice(selectedBooking.refundAmount)}</dd></div> : null}
+              {selectedBooking.refundedAt && <div><dt>Thời điểm ghi nhận hoàn tiền</dt><dd>{new Date(selectedBooking.refundedAt).toLocaleString("vi-VN", { timeZone: OPERATING_TIME_ZONE })}</dd></div>}
               {selectedBooking.refundReference ? <div><dt>Mã hoàn tiền</dt><dd>{selectedBooking.refundReference}</dd></div> : null}
             </dl>
             {editingBooking ? <form className={styles.bookingEditForm} onSubmit={savePassenger}>
@@ -595,13 +598,20 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
                 <button type="submit" disabled={busy || !passengerInputsReady(editingBooking, isCustomerContactLocked(editingBooking))}>Lưu thông tin</button>
               </div>
             </form> : null}
-            {!editingBooking && selectedBooking.source !== "vnpay" && selectedBooking.refundStatus === "pending" && canRefund ? <form className={styles.refundForm} onSubmit={(event) => {
+            {selectedBooking.refundStatus && <section className={styles.refundForm}>
+              <strong>{selectedBooking.refundStatus === "pending" ? "Đang hoàn tiền · Chờ đối soát" : "Đã ghi nhận hoàn tiền"}</strong>
+              {selectedBooking.refundStatus === "pending" && <p>Ghế đã được giải phóng. Đối chiếu khoản thu {formatDemoPrice(selectedBooking.total)} và liên hệ khách để thống nhất số tiền hoàn.</p>}
+              {selectedBooking.source === "vnpay" ? <p>VNPay Sandbox chỉ ghi nhận trạng thái hoàn tiền, không chuyển tiền thật.</p>
+                : selectedBooking.refundStatus === "pending" && selectedBooking.paymentMethod === "Tiền mặt" && <p>Mở ca tại <PortalPageLink href="/quan-tri/so-quy">Sổ quỹ</PortalPageLink> trước khi xác nhận chi tiền mặt.</p>}
+            </section>}
+            {selectedBooking.status === "Đã hủy" && selectedBooking.paymentStatus === "Chưa thanh toán" && <p>Vé chưa thanh toán nên không phát sinh hoàn tiền.</p>}
+            {!editingBooking && selectedBooking.refundStatus === "pending" && canRefund ? <form className={styles.refundForm} onSubmit={(event) => {
               event.preventDefault();
               const fields = new FormData(event.currentTarget);
               void updateBooking(selectedBooking.id, "record-refund", { amount: Number(fields.get("amount")), reference: String(fields.get("reference")) });
             }}>
-              <p>Chỉ xác nhận sau khi đã hoàn tiền. Nhập số tiền thực trả và mã giao dịch hoặc số chứng từ tại quầy.</p>
-              <label>Số tiền đã hoàn (₫)<input name="amount" type="number" min={1} max={selectedBooking.total} step={1} required /></label>
+              <p>{selectedBooking.source === "vnpay" ? "Nhập số tiền và mã đối soát của lần hoàn trên Sandbox." : "Chỉ xác nhận sau khi đã hoàn tiền. Nhập số tiền thực trả và mã giao dịch hoặc số chứng từ tại quầy."}</p>
+              <label>Số tiền đã hoàn (₫)<input name="amount" type="number" min={1} defaultValue={selectedBooking.total} max={selectedBooking.total} step={1} required /></label>
               <label>Mã giao dịch hoặc số chứng từ<input name="reference" minLength={2} maxLength={100} required /></label>
               <button disabled={busy} type="submit">Xác nhận đã hoàn tiền</button>
             </form> : null}
@@ -614,9 +624,13 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
                 && selectedBooking.onlineStatus !== "pending" && selectedBooking.onlineStatus !== "review"
                 ? <button disabled={!canRecordPayment || busy} onClick={() => updateBooking(selectedBooking.id, "record-payment", { cashAmount: cashDue })} type="button">{cashOrder ? "Xác nhận đã thu tiền mặt cả đơn" : "Ghi nhận đã thanh toán"}</button>
                 : null}
-              {!editingBooking && canCancelBooking && selectedBooking.status === "Đã giữ chỗ" && selectedBooking.source !== "vnpay"
-                ? <button disabled={!canCancelBooking || busy} onClick={() => {
-                  if (window.confirm(`Hủy vé ${selectedBooking.id}?`)) void updateBooking(selectedBooking.id, "cancel");
+              {!editingBooking && canCancelBooking && selectedBooking.status === "Đã giữ chỗ"
+                && (selectedBooking.onlineStatus === "pending" || selectedBooking.onlineStatus === "review")
+                && <p>Chờ đối soát giao dịch trước khi hủy vé này.</p>}
+              {!editingBooking && canCancelBooking && selectedBooking.status === "Đã giữ chỗ"
+                && selectedBooking.onlineStatus !== "pending" && selectedBooking.onlineStatus !== "review"
+                ? <button disabled={busy} onClick={() => {
+                  if (window.confirm(`Hủy vé ${selectedBooking.id} và giải phóng ghế ${selectedBooking.seats.join(", ")}? ${selectedBooking.paymentStatus === "Đã thanh toán" ? "Vé sẽ chuyển sang Đang hoàn tiền để đối soát." : "Vé chưa thanh toán, không cần hoàn tiền."}`)) void updateBooking(selectedBooking.id, "cancel");
                 }} type="button">Hủy vé</button> : null}
             </div>
           </section>

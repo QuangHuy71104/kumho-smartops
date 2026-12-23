@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { bookingBasePath, BOOKING_SITE_ORIGIN } from "../../../../lib/booking-demo-path";
-import { BOOKING_CODE, ORDER_CODE, paymentMethod, cancellationDeadline, cancellationHours, ticketDetailHref, ticketStatus } from "../../../../lib/customer-orders";
+import { BOOKING_CODE, ORDER_CODE, paymentMethod, mayCancelTicket, changeDeadline, cancellationDeadline, cancellationHours, ticketDetailHref, ticketStatus } from "../../../../lib/customer-orders";
 import { mapPointHref } from "../../../../lib/passenger-contact";
 import { readCounterOrders, readCustomerOrders } from "../../../../lib/server/db/customer-orders";
 import { readBoardingPasses } from "../../../../lib/server/db/boarding-passes";
@@ -70,7 +70,7 @@ export default async function TicketDetailPage({ params, searchParams }: {
           const paid = ticket.paymentStatus === "Đã thanh toán";
           const cutoff = cancellationDeadline(ticket.departureAt, ticket.paymentStatus);
           const canShowDeadline = !counter && ticket.status === "Đã giữ chỗ" && !!ticket.bookingId && Number.isFinite(cutoff);
-          const canCancel = canShowDeadline && status !== "Giao dịch đang xử lý" && order.serverTime <= cutoff;
+          const canCancel = canShowDeadline && mayCancelTicket(order, ticket);
           const rebook = ticket.routeId ? bookingSearchHref({ routeId: ticket.routeId, date: ticket.date >= today ? ticket.date : today }) : null;
           return <article key={ticket.tripId} className={page.orderCard}>
             <header className={page.orderHeading}>
@@ -90,7 +90,8 @@ export default async function TicketDetailPage({ params, searchParams }: {
                     : ticket.transferAddress}
                 </dd></div> : null}
                 <div><dt>{t("Phương thức thanh toán")}</dt><dd>{t(paymentMethod(ticket, order))}</dd></div>
-                {ticket.refundAmount !== null ? <div><dt>{t("Số tiền đã hoàn")}</dt><dd>{formatDemoPrice(Number(ticket.refundAmount))}</dd></div> : null}
+                {ticket.refundedAt && <div><dt>{t("Thời điểm ghi nhận hoàn tiền")}</dt><dd>{new Date(ticket.refundedAt).toLocaleString("vi-VN", { timeZone: OPERATING_TIME_ZONE })}</dd></div>}
+                {ticket.refundAmount != null ? <div><dt>{t("Số tiền đã hoàn")}</dt><dd>{formatDemoPrice(Number(ticket.refundAmount))}</dd></div> : null}
               </dl>
               {!counter && paid && ticket.bookingId ? <BoardingPasses passes={passes.filter((pass) => pass.bookingId === ticket.bookingId)} /> : null}
               {canShowDeadline ? <p className={page.ticketPolicy}>
@@ -101,12 +102,15 @@ export default async function TicketDetailPage({ params, searchParams }: {
                     date: formatTravelDate(operatingDate(new Date(cutoff))),
                   }) : t("Vé đã qua hạn tự hủy. Vui lòng liên hệ hỗ trợ.")}
               </p> : null}
+              {counter && ticket.status === "Đã giữ chỗ" && <p className={page.ticketPolicy}>{t("Vé do nhân viên đặt. Liên hệ quầy vé để yêu cầu hủy và đối soát.")}</p>}
+              {ticket.refundStatus && order.online_mode === "vnpay_sandbox" && <p className={page.ticketPolicy}>{t("VNPay Sandbox chỉ ghi nhận trạng thái hoàn tiền, không chuyển tiền thật.")}</p>}
+              {ticket.status === "Đã hủy" && !paid && <p className={page.ticketPolicy}>{t("Vé chưa thanh toán nên không phát sinh hoàn tiền.")}</p>}
               {ticket.refundStatus === "pending" ? <p className={page.ticketPolicy}>{t("Nhân viên đang kiểm tra điều kiện và số tiền hoàn. Bạn có thể theo dõi kết quả tại đây.")}</p> : null}
               <div className={page.ticketActions}>
-                {ticket.bookingId && canCancel && ticket.routeId && <Link className={styles.secondary}
+                {ticket.bookingId && canCancel && order.serverTime <= changeDeadline(ticket.departureAt, ticket.paymentStatus) && ticket.routeId && <Link className={styles.secondary}
                   href={`/lich-su-mua-ve/${order.id}/doi-chuyen?ve=${ticket.bookingId}`}>{t("Đổi chuyến")}</Link>}
                 {rebook ? <Link href={rebook} className={styles.primary}>{t("Đặt lại vé") + " →"}</Link> : null}
-                {ticket.bookingId && canCancel ? <CancelTicket bookingId={ticket.bookingId} paid={paid} seatCount={ticket.seats.length} /> : null}
+                {ticket.bookingId && canCancel ? <CancelTicket sandbox={order.online_mode === "vnpay_sandbox"} bookingId={ticket.bookingId} paid={paid} seatCount={ticket.seats.length} /> : null}
               </div>
             </div>
           </article>;

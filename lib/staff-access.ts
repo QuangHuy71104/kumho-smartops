@@ -101,7 +101,7 @@ export function bookingForStaff(role: AppUserRole, booking: DemoBooking): DemoBo
       parcelQuantity: booking.parcelQuantity, parcelNote: booking.parcelNote,
     }),
     ...(finance && {
-      refundAmount: booking.refundAmount, refundReference: booking.refundReference,
+      refundAmount: booking.refundAmount, refundReference: booking.refundReference, refundedAt: booking.refundedAt,
       providerTransaction: booking.providerTransaction,
     }),
   };

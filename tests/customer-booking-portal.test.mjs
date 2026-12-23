@@ -45,7 +45,7 @@ test("My Tickets combines the account's sources by payment status and keeps thei
     ["paid", "Tiền mặt", "Thành công"],
     ["unpaid", "Tiền mặt", "Chờ thanh toán"],
     ["paid", "VNPay", "Thành công"],
-    ["other", "VNPay", "Vé đã hoàn tiền"],
+    ["refund", "VNPay", "Vé đã hoàn tiền"],
     ["unpaid", "VNPay", "Giao dịch đang xử lý"],
     ["unpaid", "Tiền mặt", "Giao dịch đang xử lý"],
     ["other", "Tiền mặt", "Hết hạn"],

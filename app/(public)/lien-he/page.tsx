@@ -120,7 +120,7 @@ export default async function SupportPage() {
           <details><summary>{t("Khi nào KumhoGo ngừng nhận đặt vé?")}</summary><p>{t("KumhoGo ngừng nhận đặt vé trực tuyến") + " "}{BOOKING_CUTOFF_MINUTES}{" " + t("phút trước giờ khởi hành. Bạn có thể gọi tổng đài để hỏi thêm lựa chọn nếu sát giờ đi.")}</p></details>
           <details><summary>{t("Đơn của tôi đang chờ thanh toán. Tôi cần làm gì?")}</summary><p>{t("Mở") + " "}<Link className={page.textLink} href="/tra-cuu-ve">{t("Tra cứu vé")}</Link>{" " + t("để lấy mã đơn, sau đó") + " "}<a className={page.textLink} href="#request-heading">{t("gửi yêu cầu hỗ trợ")}</a>{" " + t("hoặc gọi tổng đài để được hướng dẫn xác nhận đơn.")}</p></details>
           <details><summary>{t("Tôi muốn đổi chuyến hoặc hủy vé")}</summary>
-            <p>{t("Đăng nhập Google và mở chi tiết vé trong lịch sử mua vé. Hạn tự hủy là 2 giờ trước giờ đi với vé chưa thanh toán và 24 giờ với vé đã thanh toán.")}{" "}<Link className={page.textLink} href="/lich-su-mua-ve">{t("Lịch sử mua vé")}</Link></p>
+            <p>{t("Mở Vé của tôi để hủy vé trực tuyến trước giờ đi ít nhất 2 giờ. Với vé đã thanh toán, theo dõi kết quả hoàn tiền trong Chi tiết vé.")}{" "}<Link className={page.textLink} href="/lich-su-mua-ve">{t("Lịch sử mua vé")}</Link></p>
           </details>
           <details><summary>{t("Yêu cầu hóa đơn ở đâu?")}</summary><p>{t("Mở") + " "}<Link className={page.textLink} href="/hoa-don">{t("Hóa đơn")}</Link>{" " + t("để gửi yêu cầu cho đơn vé KumhoGo của bạn.")}</p></details>
         </div>

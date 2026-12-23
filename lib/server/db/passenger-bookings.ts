@@ -4,7 +4,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import type { PoolClient } from "pg";
 import { ApplicationError } from "../../../modules/shared/application/errors.ts";
-import { cancellationDeadline } from "../../customer-orders.ts";
+import { cancellationDeadline, changeDeadline } from "../../customer-orders.ts";
 import { TRANSFER_FEE } from "../../passenger-services.ts";
 import type { MapPoint } from "../../passenger-contact.ts";
 import type { BookingDetails } from "../../../app/ve-xe/_lib/ticket-data.ts";
@@ -254,7 +254,7 @@ export async function changePassengerTrip(client: PoolClient, input: {
   const item = priceBooking(trips.get(input.tripId), input.seats, old.transfer_address, old.transfer_point);
   const { rows: [target] } = await client.query<{ route_id: string }>("SELECT route_id FROM public.ticket_trips WHERE id = $1", [input.tripId]);
   if (old.route_id !== target.route_id) throw new ApplicationError("VALIDATION_FAILED", "Hãy chọn chuyến trên cùng tuyến.");
-  if (!old.cancelled && Date.now() > cancellationDeadline(old.departure, old.payment_status)) {
+  if (!old.cancelled && Date.now() > changeDeadline(old.departure, old.payment_status)) {
     throw new ApplicationError("INVALID_TRANSITION", "Vé đã quá hạn đổi trực tuyến. Hãy liên hệ hỗ trợ.");
   }
   const duplicate = await client.query("SELECT 1 FROM public.ticket_bookings WHERE customer_order_id = $1 AND trip_id = $2", [orderId, input.tripId]);
@@ -336,8 +336,9 @@ export async function recordTicketRefund(client: PoolClient, id: string, manager
   const updated = await client.query(
     `UPDATE public.ticket_bookings
         SET refund_status = 'refunded', refund_amount = $2, refund_reference = $3,
-            refunded_at = now(), refunded_by = $4, updated_at = now()
-      WHERE id = $1 AND refund_status = 'pending' AND $2 <= total_amount`,
+            refunded_at = now(), ${bookingBasePath ? "primary_refunded_by" : "refunded_by"} = $4, updated_at = now()
+      WHERE id = $1 AND status = 'Đã hủy' AND payment_status = 'Đã thanh toán'
+        AND refund_status = 'pending' AND $2::bigint > 0 AND $2 <= total_amount`,
     [id, amount, reference, managerId],
   );
   if (!updated.rowCount) throw new ApplicationError("INVALID_TRANSITION", "Kiểm tra trạng thái vé và số tiền thực tế đã hoàn.");

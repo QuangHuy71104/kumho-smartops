@@ -1,5 +1,6 @@
 "use client";
 
+import CancelTicket from "./CancelTicket";
 import TicketLink from "./TicketLink";
 import { useState } from "react";
 import type { listMyTickets, MyTicketGroup } from "../../../lib/customer-orders";
@@ -14,6 +15,7 @@ import TicketStatus from "./TicketStatus";
 const groups = [
   { id: "paid", label: "Đã thanh toán" },
   { id: "unpaid", label: "Chưa thanh toán" },
+  { id: "refund", label: "Hoàn tiền" },
   { id: "other", label: "Vé khác" },
 ] as const satisfies { id: MyTicketGroup; label: string }[];
 
@@ -33,7 +35,12 @@ function MyTicketCard({ entry, t }: { entry: Ticket; t: ReturnType<typeof transl
         <div><dt>{t("Ghế")}</dt><dd>{ticket.seats.join(", ")}</dd></div>
         <div><dt>{t("Phương thức thanh toán")}</dt><dd>{t(method)}</dd></div>
         <div><dt>{t("Số tiền")}</dt><dd>{formatDemoPrice(Number(ticket.lineTotal))}</dd></div>
+        {ticket.refundAmount != null && <div><dt>{t("Số tiền đã hoàn")}</dt><dd>{formatDemoPrice(Number(ticket.refundAmount))}</dd></div>}
       </dl>
+      {entry.upcoming && !entry.canCancel && (status === "Thành công" || status === "Chờ thanh toán") &&
+        <p className={page.ticketPolicy}>{t("Vé này không thể tự hủy. Mở Chi tiết vé để xem điều kiện và liên hệ hỗ trợ.")}</p>}
+      {ticket.refundStatus === "pending" && <p className={page.ticketPolicy}>{t("Vé đã hủy. Nhân viên đang đối soát số tiền hoàn. Xem kết quả tại Chi tiết vé.")}</p>}
+      {ticket.refundStatus && method === "VNPay" && <p className={page.ticketPolicy}>{t("VNPay Sandbox chỉ ghi nhận trạng thái hoàn tiền, không chuyển tiền thật.")}</p>}
       <div className={page.ticketActions}>
         {passes.length ? <button type="button" className={styles.primary} aria-expanded={showPasses} onClick={() => setShowPasses(!showPasses)}>
           {t(showPasses ? "Ẩn mã QR" : "Mở vé lên xe")}
@@ -41,6 +48,8 @@ function MyTicketCard({ entry, t }: { entry: Ticket; t: ReturnType<typeof transl
         {paymentHref ? <TicketLink href={paymentHref} viaVNPaySession={viaVNPaySession}
           label={t(status === "Giao dịch đang xử lý" ? "Kiểm tra giao dịch" : "Xem và thanh toán")} /> : null}
         <TicketLink href={detailHref} viaVNPaySession={viaVNPaySession} label={t("Chi tiết vé")} />
+        {entry.canCancel && ticket.bookingId && <CancelTicket bookingId={ticket.bookingId} paid={status === "Thành công"}
+          viaVNPaySession={viaVNPaySession} sandbox={method === "VNPay"} seatCount={ticket.seats.length} />}
       </div>
       {showPasses ? <BoardingPasses passes={passes} /> : null}
     </div>

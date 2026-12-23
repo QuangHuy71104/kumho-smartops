@@ -21,10 +21,17 @@ export const parcelQuantityInput = z.number().int().min(0).max(PARCEL_QUANTITY_M
 export const parcelNoteInput = z.string().trim().max(PARCEL_NOTE_MAX).optional();
 export const bookingIdInput = z.string().regex(/^[A-Z0-9-]{1,32}$/u);
 
+const bookingSource = z.enum(["main", "vnpay"]).optional();
+export const cancelBookingInput = z.strictObject({ id: bookingIdInput, action: z.literal("cancel"), source: bookingSource });
+export const refundBookingInput = z.strictObject({
+  id: bookingIdInput, action: z.literal("record-refund"), source: bookingSource,
+  amount: z.number().int().positive(), reference: z.string().trim().min(2).max(100),
+});
+
 export const editPassengerBookingInput = z.strictObject({
   id: bookingIdInput,
   action: z.literal("edit-customer"),
-  source: z.enum(["main", "vnpay"]).optional(),
+  source: bookingSource,
   customerName: customerNameInput.optional(),
   customerPhone: customerPhoneInput.optional(),
   customerEmail: customerEmailInput,

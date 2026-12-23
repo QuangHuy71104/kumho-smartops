@@ -2,7 +2,7 @@ import { isPracticeTrip } from "../../../../../lib/booking-demo-path";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { BOOKING_CODE, ORDER_CODE, cancellationDeadline, ticketDetailHref } from "../../../../../lib/customer-orders";
+import { BOOKING_CODE, ORDER_CODE, changeDeadline, ticketDetailHref } from "../../../../../lib/customer-orders";
 import { readCustomerOrders } from "../../../../../lib/server/db/customer-orders";
 import { readTicketCatalog } from "../../../../../lib/server/db/relational-workspace-state";
 import { customerLoginHref } from "../../../../../lib/supabase/customer-return";
@@ -26,7 +26,7 @@ export default async function ChangeTicketPage({ params, searchParams }: {
   const item = order?.items.find((entry) => entry.bookingId === ve);
   if (!item) notFound();
   const eligible = item.status === "Đã giữ chỗ" && !order.expired && !["pending", "review"].includes(order.online_status ?? "") &&
-    order.serverTime <= cancellationDeadline(item.departureAt, item.paymentStatus);
+    order.serverTime <= changeDeadline(item.departureAt, item.paymentStatus);
   const trips = eligible ? (await readTicketCatalog()).trips.filter((trip) => !isPracticeTrip(trip.id) && trip.id !== item.tripId
     && trip.routeId === item.routeId && tripSaleState(trip, order.serverTime) === "open"
     && trip.capacity - trip.reservedSeats.length >= item.seats.length) : [];

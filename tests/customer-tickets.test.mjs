@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cancellationDeadline, ticketDetailHref, ticketStatus, TICKET_STATUSES } from "../lib/customer-orders.ts";
+import { listMyTickets, changeDeadline, cancellationDeadline, ticketDetailHref, ticketStatus, TICKET_STATUSES } from "../lib/customer-orders.ts";
 import { customerReturn } from "../lib/supabase/customer-return.ts";
 
 const departureAt = Date.parse("2026-12-09T17:00:00+07:00");
 const ticket = { departureAt, status: "Đã giữ chỗ", paymentStatus: "Chưa thanh toán", refundStatus: null };
 
-test("ticket cancellation has distinct deadlines for paid reservations and unpaid holds", () => {
+test("ticket cancellation is available until two hours before departure for both paid and unpaid tickets", () => {
   assert.equal(cancellationDeadline(departureAt, "Chưa thanh toán"), Date.parse("2026-12-09T15:00:00+07:00"));
-  assert.equal(cancellationDeadline(departureAt, "Đã thanh toán"), Date.parse("2026-12-08T17:00:00+07:00"));
+  assert.equal(cancellationDeadline(departureAt, "Đã thanh toán"), Date.parse("2026-12-09T15:00:00+07:00"));
 });
 
 test("ticket history displays distinct booking, transaction and refund states", () => {
@@ -44,4 +44,23 @@ test("a timed website hold expires independently of its departure", () => {
   assert.equal(ticketStatus({ ...reservation, status: "Đã hủy", holdExpired: true }, null, holdExpiresAt), "Hết hạn");
   assert.equal(ticketStatus({ ...reservation, status: "Đã hủy" }, null, holdExpiresAt), "Đã hủy");
   assert.equal(ticketStatus({ ...reservation, paymentStatus: "Đã thanh toán" }, null, holdExpiresAt), "Thành công");
+});
+
+test("My Tickets uses the server clock for online cancellations and hides obsolete passes", () => {
+  const paid = { ...ticket, bookingId: "BK-1", paymentStatus: "Đã thanh toán" };
+  const deadline = cancellationDeadline(departureAt, paid.paymentStatus);
+  assert.equal(changeDeadline(departureAt, paid.paymentStatus), departureAt - 24 * 3600000);
+  const entry = (item, overrides = {}) => listMyTickets([{
+    viaVNPaySession: true, passes: [{ bookingId: "BK-1" }],
+    orders: [{ id: "KGO-261209-AA00000000", items: [item], serverTime: deadline, ...overrides }],
+  }])[0];
+  assert.equal(entry(paid).canCancel, true);
+  assert.equal(entry(paid, { serverTime: deadline + 1 }).canCancel, false);
+  assert.equal(entry(paid, { counterChannel: "Tại quầy" }).canCancel, false);
+  assert.equal(entry({ ...ticket, bookingId: "BK-1" }, { online_status: "review" }).canCancel, false);
+  for (const refundStatus of ["pending", "refunded"]) {
+    const cancelled = entry({ ...paid, status: "Đã hủy", refundStatus });
+    assert.equal(cancelled.canCancel, false);
+    assert.deepEqual(cancelled.passes, []);
+  }
 });

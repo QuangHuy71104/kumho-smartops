@@ -143,7 +143,8 @@
 .bookingDetailWide { grid-column: 1/-1; }
 .bookingDialogActions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 18px; }
 .bookingDialogActions a,.bookingDialogActions button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 16px; border: 1px solid #dce1e7; border-radius: 9px; background: #fff; color: #344054; font-size: 0.8125rem; font-weight: 800; cursor: pointer; }
-.bookingDialogActions a { border-color: #c91524; background: #c91524; color: #fff; }
+.bookingDialogActions a[href^="tel:"] { border-color: #c91524; background: #c91524; color: #fff; }
+.bookingDialogActions a:not([href^="tel:"]):is(:hover, :focus-visible) { background: #fff5f5; color: #971221; border-color: #971221; }
 .refundForm,.bookingEditForm { display: grid; gap: 10px; margin-top: 16px; padding: 14px; border: 1px solid #e7eaee; border-radius: 10px; }
 .bookingEditForm .bookingDialogActions { margin-top: 2px; }
 .bookingEditForm button[type="submit"] { border-color: #c91524; background: #c91524; color: #fff; }
