@@ -6,6 +6,8 @@ import { SEAT_CODE } from "../../../ve-xe/_lib/seat-layout.ts";
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from "../../../ve-xe/_lib/ticket-data.ts";
 import { bookingTransaction, cancelBooking, insertBooking, lockBookableTrips, priceBooking, recordBookingPayment, recordTicketRefund, updateBookingCustomer } from "../../../../lib/server/db/passenger-bookings.ts";
 import { readBookings, readTicketCatalog } from "../../../../lib/server/db/relational-workspace-state.ts";
+import { readPracticeTicketCatalog } from "../../../../lib/server/db/passenger-catalog.ts";
+import { bookingBasePath } from "../../../../lib/booking-demo-path.ts";
 import { readBoundedJson } from "../../../../lib/server/http/json-body.ts";
 import { bookingIdInput, customerEmailInput, customerPhoneInput, editPassengerBookingInput,
   parcelNoteInput, parcelQuantityInput, transferLocationFields, validTransferLocation } from "../../../../lib/server/http/passenger-booking-input.ts";
@@ -38,14 +40,32 @@ export async function GET(request: Request) {
     const { role } = await requireManager("booking:read");
     const preview = role === "manager" && await practiceSelected();
     const params = new URL(request.url).searchParams;
+    if (params.get("view") === "trips") {
+      let catalog = await readTicketCatalog(getStaffPool());
+      const now = Date.now();
+      const isOpen = (trip: typeof catalog.trips[number]) => tripSaleState(trip, now) === "open";
+      let trips = catalog.trips.filter(isOpen);
+      let practiceListing = false;
+      if (!trips.length && role === "manager" && !preview && !bookingBasePath) {
+        catalog = await readPracticeTicketCatalog();
+        trips = catalog.trips.filter(isOpen);
+        practiceListing = trips.length > 0;
+      }
+      const routes = new Set(trips.map(trip => trip.routeId));
+      return Response.json({ trips, routes: catalog.routes.filter(route => routes.has(route.id)), bookings: [], preview, practiceListing },
+        { headers: { "cache-control": "no-store" } });
+    }
     const day = params.get("ngay");
-    const selection = preview ? {
+    const trip = params.get("chuyen");
+    const selectedTrip = trip && /^TRP-[A-Z0-9-]{5,22}$/.test(trip) ? trip : undefined;
+    const selection = preview || selectedTrip ? {
       day: isTravelDate(day) ? day : undefined,
       bookingId: bookingIdInput.safeParse(params.get("ve")).data,
+      tripId: selectedTrip,
     } : undefined;
     const [catalog, mainBookings, onlineBookings] = await Promise.all([
       readTicketCatalog(getStaffPool()), readBookings(getStaffPool(), false, selection),
-      !preview && role==="manager" && primaryVNPayCheckoutEnabled() ? requestVNPayBookings({ action: "list" }).catch(() => null) : [],
+      !preview && !selectedTrip && role==="manager" && primaryVNPayCheckoutEnabled() ? requestVNPayBookings({ action: "list" }).catch(() => null) : [],
     ]);
     const owners = [...new Set((onlineBookings ?? []).flatMap(({ googleOwnerId }) => googleOwnerId ? [googleOwnerId] : []))];
     const currentContacts = await readGoogleCustomerContacts(owners);

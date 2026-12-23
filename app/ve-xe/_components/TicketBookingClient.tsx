@@ -11,14 +11,13 @@ import { PARCEL_NOTE_MAX, PARCEL_QUANTITY_MAX, TRANSFER_ADDRESS_MAX, TRANSFER_AD
 import { PHONE_PATTERN, mapPointHref, phoneLink, validPassengerName, validPassengerPhone, validStreetAddress } from "../../../lib/passenger-contact";
 import { isCustomerContactLocked } from "../../../lib/customer-identity";
 import { useStaffAccess } from "../../_components/access/StaffAccessProvider";
-import { OPERATING_TIME_ZONE } from "../../_lib/operating-time";
+import { operatingDate, OPERATING_TIME_ZONE } from "../../_lib/operating-time";
 import { SEAT_LAYOUTS, seatLayout } from "../_lib/seat-layout";
 import SeatDeckPicker from "./SeatDeckPicker";
 import {
   availableSeatCount,
   bookingForSeat,
   BOOKING_CHANNELS,
-  DEFAULT_TRAVEL_DATE,
   formatDemoPrice,
   formatTravelDate,
   PAYMENT_METHODS,
@@ -42,7 +41,7 @@ const INITIAL_BOOKING_DETAILS: BookingDetails = {
 };
 
 type HeldSeat = { code: string; trip: TicketTrip };
-type BookingWorkspace = { preview?: boolean; bookings: DemoBooking[]; routes: TicketRoute[]; trips: TicketTrip[]; onlineBookingsUnavailable?: boolean };
+type BookingWorkspace = { preview?: boolean; practiceListing?: boolean; bookings: DemoBooking[]; routes: TicketRoute[]; trips: TicketTrip[]; onlineBookingsUnavailable?: boolean };
 const EMPTY_WORKSPACE: BookingWorkspace = { bookings: [], routes: [], trips: [] };
 
 async function bookingRequest(method = "GET", data?: unknown, query = "") {
@@ -138,12 +137,12 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
 }) {
   const router = useRouter();
   const { can } = useStaffAccess();
-  const canCreateBooking = can("booking:create");
-  const canCancelBooking = can("booking:cancel");
-  const canRecordPayment = can("booking:collect");
-  const canRefund = can("booking:refund");
-  const showLogistics = can("customer:read") || can("boarding:scan");
   const [workspace, setWorkspace] = useState(EMPTY_WORKSPACE);
+  const canCreateBooking = !workspace.preview && can("booking:create");
+  const canCancelBooking = !workspace.preview && can("booking:cancel");
+  const canRecordPayment = !workspace.preview && can("booking:collect");
+  const canRefund = !workspace.preview && can("booking:refund");
+  const showLogistics = can("customer:read") || can("boarding:scan");
   const { bookings: visibleBookings, routes: ticketRoutes, trips: ticketTrips } = workspace;
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -157,7 +156,8 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
   const [counterAddress, setCounterAddress] = useState<AddressSelection | null>(null);
   const [page, setPage] = useState(1);
   const [historyDay, setHistoryDay] = useState("");
-  const bookingQuery = bookingId ? "?ve=" + encodeURIComponent(bookingId) : historyDay ? "?ngay=" + historyDay : "";
+  const bookingQuery = view === "trips" ? "?view=trips" : tripId ? "?chuyen=" + encodeURIComponent(tripId)
+    : bookingId ? "?ve=" + encodeURIComponent(bookingId) : historyDay ? "?ngay=" + historyDay : "";
   const [bookingSearch, setBookingSearch] = useState("");
   const [pendingRefundsOnly, setPendingRefundsOnly] = useState(false);
   const [onlineOnly, setOnlineOnly] = useState(false);
@@ -171,7 +171,7 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
   const [announcement, setAnnouncement] = useState("");
   const bookingDialogRef = useRef<HTMLDialogElement>(null);
   const defaultRoute = ticketTrips[0]?.routeId ?? ticketRoutes[0]?.id ?? "";
-  const activeSearch = search ?? { routeId: defaultRoute, date: ticketTrips[0]?.date ?? DEFAULT_TRAVEL_DATE };
+  const activeSearch = search ?? { routeId: defaultRoute, date: ticketTrips[0]?.date ?? operatingDate() };
   const matchingTrips = ticketTrips.filter((trip) => trip.routeId === activeSearch.routeId && trip.date === activeSearch.date);
   const selectedTrip = ticketTrips.find((trip) => trip.id === tripId);
   const selectedLayout = seatLayout(selectedTrip?.seatLayout);
@@ -205,10 +205,14 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
   }, [bookingQuery]);
 
   async function reloadBookings() {
+    setError("");
+    setLoading(true);
     try {
       setWorkspace(await bookingRequest("GET", undefined, bookingQuery));
     } catch {
       setError("Không thể cập nhật danh sách vé. Hãy thử làm mới.");
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -314,10 +318,13 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
       {error ? <p role="alert">{error}</p> : <p role="status">{announcement}</p>}
 
       {view === "trips" && <>
+      {workspace.practiceListing && <p>Lịch vận hành hiện chưa có chuyến mở bán. Bên dưới là lịch thực hành đã phân công. Chọn một chuyến để mở sơ đồ ghế trong không gian thực hành.</p>}
       <form className={styles.searchPanel} onSubmit={submitSearch}>
-        <label><span>Tuyến hành trình</span><select value={routeDraft || activeSearch.routeId} onChange={(event) => setRouteDraft(event.target.value)}>{ticketRoutes.map((route) => <option key={route.id} value={route.id}>{routeLabel(route)}</option>)}</select></label>
+        <label><span>Tuyến hành trình</span><select disabled={loading || !ticketRoutes.length} value={routeDraft || activeSearch.routeId} onChange={(event) => setRouteDraft(event.target.value)}>
+          {!ticketRoutes.length && <option value="">{loading ? "Đang tải tuyến…" : error ? "Chưa tải được tuyến" : "Chưa có tuyến mở bán"}</option>}
+          {ticketRoutes.map((route) => <option key={route.id} value={route.id}>{routeLabel(route)}</option>)}</select></label>
         <label><span>Ngày khởi hành</span><input required type="date" value={dateDraft || activeSearch.date} onChange={(event) => setDateDraft(event.target.value)} /></label>
-        <button type="submit">Tra cứu chuyến</button>
+        <button type="submit" disabled={loading || !ticketRoutes.length}>Tra cứu chuyến</button>
       </form>
         <section className={recordStyles.panel} aria-labelledby="trip-list-title">
           <div className={recordStyles.panelHeader}>
@@ -332,10 +339,18 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
                 <td>{trip.vehicle}<small>{trip.serviceClass}</small></td>
                 <td>{availableSeatCount(trip)} {SEAT_LAYOUTS[seatLayout(trip.seatLayout)].noun}</td>
                 <td>{formatDemoPrice(trip.price)}</td>
-                <td><PortalPageLink href={`/ve-xe/chuyen/${encodeURIComponent(trip.id)}?${new URLSearchParams({ tuyen: trip.routeId, ngay: trip.date })}`} label={`Chọn ghế chuyến ${trip.id}`}>Chọn ghế</PortalPageLink></td>
+                <td>{workspace.practiceListing ? <form method="post" action={bookingPath("/api/manager/practice")}>
+                  <input type="hidden" name="mode" value="counter-trip" />
+                  <input type="hidden" name="trip" value={trip.id} />
+                  <input type="hidden" name="tuyen" value={trip.routeId} />
+                  <input type="hidden" name="ngay" value={trip.date} />
+                  <button type="submit" className={recordStyles.link}>Xem sơ đồ thực hành</button>
+                </form> : <PortalPageLink href={`/ve-xe/chuyen/${encodeURIComponent(trip.id)}?${new URLSearchParams({ tuyen: trip.routeId, ngay: trip.date })}`}
+                  label={`${workspace.preview ? "Xem sơ đồ" : "Chọn ghế"} chuyến ${trip.id}`}>{workspace.preview ? "Xem sơ đồ" : "Chọn ghế"}</PortalPageLink>}</td>
               </tr>)}</tbody>
             </table>
-          </div> : <p className={recordStyles.empty}>{loading ? "Đang tải lịch chuyến…" : "Chưa có chuyến cho ngày và tuyến đã chọn."}</p>}
+          </div> : <div className={recordStyles.empty}>{loading ? "Đang tải lịch chuyến…" : error ? <button type="button" onClick={reloadBookings}>Tải lại danh sách tuyến</button>
+            : ticketRoutes.length ? "Chưa có chuyến cho ngày và tuyến đã chọn." : "Chưa có chuyến mở bán trong lịch của bạn."}</div>}
         </section>
       </>}
 
@@ -376,6 +391,7 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
                               aria-haspopup={seat.reserved && !reservation ? "dialog" : undefined}
                               aria-label={`${selectedNoun} ${seat.code}: ${stateLabel}${hasTransfer ? ", có trung chuyển" : ""}`}
                               aria-pressed={seat.reserved ? undefined : selected}
+                              disabled={workspace.preview && !seat.reserved}
                               className={styles.seat}
                               data-state={seat.reserved ? "reserved" : selected ? "selected" : "available"}
                               data-payment={payment}
@@ -410,6 +426,7 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
               </div>
               )}</SeatDeckPicker>
               <div className={styles.tripFacts}><div><span>Điểm đón</span><strong>{selectedTrip.pickupPoint}</strong></div><div><span>Điểm trả</span><strong>{selectedTrip.dropoffPoint}</strong></div></div>
+              {workspace.preview ? <p>Chế độ thực hành. Chọn chỗ đã giữ để xem thông tin vé và trạng thái thanh toán.</p> : <>
               <div className={styles.customerForm}>
                 <div className={styles.customerFormHeading}>
                   <div><span>Thông tin hành khách</span><strong>Liên hệ & thanh toán</strong></div>
@@ -486,6 +503,7 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
                 </button>
                 <p>Thông tin liên hệ và thanh toán sẽ xuất hiện ngay trong danh sách khách đã đặt.</p>
               </div>
+              </>}
             </>
           ) : <p className={recordStyles.empty}>{loading ? "Đang tải sơ đồ chỗ…" : "Chuyến đã đóng bán hoặc không còn trên lịch."}</p>}
         </section>
