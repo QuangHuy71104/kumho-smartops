@@ -1,4 +1,4 @@
-import { bookingBasePath } from "../../booking-demo-path.ts";
+import { bookingBasePath, isPracticeTrip } from "../../booking-demo-path.ts";
 import "server-only";
 
 import { randomBytes } from "node:crypto";
@@ -249,6 +249,7 @@ export async function changePassengerTrip(client: PoolClient, input: {
   if (reserved.rowCount !== old.old_seats.length) {
     throw new ApplicationError("INVALID_TRANSITION", "Chỗ của vé cũ đã hết hiệu lực.");
   }
+  if (isPracticeTrip(input.tripId)) throw new ApplicationError("INVALID_TRANSITION", "Hãy chọn chuyến cùng loại với vé đã mua.");
   const trips = await lockBookableTrips(client, [input.tripId]);
   const item = priceBooking(trips.get(input.tripId), input.seats, old.transfer_address, old.transfer_point);
   const { rows: [target] } = await client.query<{ route_id: string }>("SELECT route_id FROM public.ticket_trips WHERE id = $1", [input.tripId]);

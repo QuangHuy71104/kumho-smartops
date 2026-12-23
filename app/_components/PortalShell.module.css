@@ -247,6 +247,26 @@
   backdrop-filter: blur(18px) saturate(140%);
 }
 
+.functionSwitcher {
+  width: 228px;
+  min-width: 190px;
+  min-height: 44px;
+  border: 1px solid #e6c6cb;
+  border-radius: 10px;
+  padding: 0 12px;
+  background: #fff7f7;
+  color: #9a1424;
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.functionSwitcher:focus-visible {
+  outline: 2px solid var(--shell-brand);
+  outline-offset: 3px;
+}
+
 .workspaceLabel {
   min-width: 190px;
   display: flex;
@@ -626,6 +646,7 @@
 }
 
 @media (max-width: 620px) {
+  .functionSwitcher { width: 100%; }
   .topbar { position: relative; align-items: stretch; flex-direction: column; gap: 10px; }
   .workspaceLabel { min-width: 0; }
   .pageHeader { align-items: flex-start; flex-direction: column; gap: 14px; margin-bottom: 18px; }

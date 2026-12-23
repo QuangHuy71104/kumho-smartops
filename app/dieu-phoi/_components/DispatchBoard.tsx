@@ -155,7 +155,11 @@ function AssignmentPanel({
         )}
       </section>
 
-      <form className={styles.assignmentForm} key={`${task.id}-${task.vehicleAlias}-${task.driverAlias}`} onSubmit={handleSubmit}>
+      {task.id.startsWith("DP-TRP-TH-") ? (
+        <PortalPageLink href={"/quan-tri/van-hanh?chuyen=" + encodeURIComponent(task.id.slice(3))}>
+          Xem chuyến và điều chỉnh phân công
+        </PortalPageLink>
+      ) : <form className={styles.assignmentForm} key={`${task.id}-${task.vehicleAlias}-${task.driverAlias}`} onSubmit={handleSubmit}>
         <div className={styles.sectionHeading}>
           <div><h3>Gán nguồn lực</h3><p>Hệ thống sẽ kiểm tra trùng xe/tài xế trong cùng ngày và ca.</p></div>
         </div>
@@ -180,7 +184,7 @@ function AssignmentPanel({
           Xác nhận điều phối vận hành
         </button>
         <small>Lệnh được ghi nhận vào kế hoạch nguồn lực của ca vận hành.</small>
-      </form>
+      </form>}
 
       <div className={styles.detailNote}><strong>Ghi chú lệnh</strong><p>{task.note}</p></div>
     </aside>

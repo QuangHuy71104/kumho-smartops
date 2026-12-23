@@ -1,4 +1,3 @@
-import { practiceSelected } from "../../../../lib/server/db/practice";
 import { z } from "zod";
 import { requireManager } from "../../../../lib/supabase/server";
 import { getStaffPool } from "../../../../lib/server/db/staff-pool";
@@ -21,8 +20,7 @@ async function collect({ loai, ky, chuyen }: z.infer<typeof input>): Promise<Rep
   await requireManager(loai === "hanh-khach" ? "timetable:manage" : "report:export");
   const days = reportDays(ky);
   const db = getStaffPool();
-  const source = await practiceSelected() ? "Thực hành · " : "";
-  const caption = source + (chuyen ? chuyen : days + " ngày theo ngày chạy") + "  ·  " + operatingDate() + "  ·  VND";
+  const caption = (chuyen ? chuyen : days + " ngày theo ngày chạy") + "  ·  " + operatingDate() + "  ·  VND";
   if (loai === "doanh-thu") {
     const data = await readPassengerReport(days);
     return {
@@ -61,7 +59,7 @@ async function collect({ loai, ky, chuyen }: z.infer<typeof input>): Promise<Rep
     );
     return {
       title: "Danh sách hành khách",
-      caption: source + [chuyen, t.day, t.dep, t.route].join("  ·  "),
+      caption: [chuyen, t.day, t.dep, t.route].join("  ·  "),
       columns: ["Ghế", "Hành khách", "Điện thoại", "Thanh toán", "Trạng thái", "Trung chuyển"],
       amounts: [],
       wide: 5,

@@ -1,3 +1,4 @@
+import { isPracticeTrip } from "../../../../../lib/booking-demo-path";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -26,7 +27,7 @@ export default async function ChangeTicketPage({ params, searchParams }: {
   if (!item) notFound();
   const eligible = item.status === "Đã giữ chỗ" && !order.expired && !["pending", "review"].includes(order.online_status ?? "") &&
     order.serverTime <= cancellationDeadline(item.departureAt, item.paymentStatus);
-  const trips = eligible ? (await readTicketCatalog()).trips.filter((trip) => trip.id !== item.tripId
+  const trips = eligible ? (await readTicketCatalog()).trips.filter((trip) => !isPracticeTrip(trip.id) && trip.id !== item.tripId
     && trip.routeId === item.routeId && tripSaleState(trip, order.serverTime) === "open"
     && trip.capacity - trip.reservedSeats.length >= item.seats.length) : [];
 

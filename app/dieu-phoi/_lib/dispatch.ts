@@ -334,7 +334,7 @@ function decodeDispatchTask(value: unknown): DispatchTask | null {
 }
 
 export function decodeStoredDispatchTasks(value: unknown): DispatchTask[] | null {
-  if (!Array.isArray(value) || value.length === 0 || value.length > 100) return null;
+  if (!Array.isArray(value) || value.length === 0 || value.length > 100 * DISPATCH_DATES.length) return null;
   const tasks = value.map(decodeDispatchTask);
   if (tasks.some((task) => task === null)) return null;
   const decoded = tasks as DispatchTask[];
@@ -346,8 +346,9 @@ export function deriveLiveDispatchTasks(tasks: DispatchTask[], now = new Date())
   const currentMinutes = operatingMinutes(now);
   return tasks.map((task) => {
     const [startLabel = "00:00", endLabel = "23:59"] = task.time.split("–");
-    const startMinutes = clockToMinutes(startLabel);
-    const endMinutes = clockToMinutes(endLabel);
+    const startMinutes = clockToMinutes(startLabel.trim());
+    const arrival = clockToMinutes(endLabel.trim());
+    const endMinutes = arrival < startMinutes ? arrival + 24 * 60 : arrival;
     const hasResources = Boolean(task.vehicleId && task.driverId);
 
     if (task.status === "Có xung đột") return task;

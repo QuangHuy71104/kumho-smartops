@@ -1,5 +1,4 @@
 import "server-only";
-import { practiceSelected } from "./practice.ts";
 import type { PoolClient, QueryResultRow } from "pg";
 import { ApplicationError } from "../../../modules/shared/application/errors.ts";
 import { getWorkspacePool } from "./workspace-pool.ts";
@@ -37,17 +36,10 @@ export function getStaffPool() {
   return {
     async query<T extends QueryResultRow = QueryResultRow>(text: string, params?: readonly unknown[]) {
       const user = await staffIdentity();
-      const preview = user.role === "manager" && await practiceSelected();
       const client = await getWorkspacePool().connect();
       try {
-        await client.query(preview ? "BEGIN READ ONLY" : "BEGIN");
+        await client.query("BEGIN");
         await scopeStaff(client, user);
-        // Keep authentication on public. Route only application SQL, never parameter values.
-        if (preview) {
-          await client.query("SET LOCAL search_path TO ksops_practice,pg_catalog");
-          text = text.replaceAll("public.driver_schedules", "ksops_practice.upcoming_driver_duties")
-            .replaceAll("public.", "ksops_practice.");
-        }
         const result = await client.query<T>(text, params ? [...params] : undefined);
         await client.query("COMMIT");
         return result;

@@ -3,6 +3,7 @@ import "server-only";
 import { newsArticles } from "../../../app/(public)/tin-tuc/articles.ts";
 import { operatingClock, operatingDate } from "../../../app/_lib/operating-time.ts";
 import { readTicketCatalog } from "../db/relational-workspace-state.ts";
+import { isPracticeTrip } from "../../booking-demo-path.ts";
 import { availableSeatCount } from "../../../app/ve-xe/_lib/ticket-data.ts";
 import { BOOKING_CUTOFF_MINUTES, tripSaleState } from "../../../app/_lib/ticket-sale.ts";
 import { ticketRoutes } from "../../../app/ve-xe/_lib/ticket-data.ts";
@@ -109,7 +110,7 @@ const sources = publicKnowledge.map(({ id, title, href }) => ({ id, title, href 
 
 export async function getChatbotKnowledge(now = new Date()) {
   const catalog=await readTicketCatalog().catch(()=>null);
-  const snapshot=catalog?.trips.filter(trip=>tripSaleState(trip,now.getTime())==="open")
+  const snapshot=catalog?.trips.filter(trip=>!isPracticeTrip(trip.id) && tripSaleState(trip,now.getTime())==="open")
     .slice(0,30).map(trip=>{
       const route=catalog.routes.find(r=>r.id===trip.routeId);
       return [route?.origin,route?.destination,trip.date,trip.departure,trip.price,availableSeatCount(trip)];

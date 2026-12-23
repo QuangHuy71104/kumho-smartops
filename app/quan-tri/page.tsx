@@ -1,6 +1,4 @@
 import Signals from "./Signals";
-import PracticeRosterEntry from "../_components/PracticeRosterEntry";
-import { practiceSelected } from "../../lib/server/db/practice";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { readTicketCatalog } from "../../lib/server/db/relational-workspace-state";
@@ -38,7 +36,6 @@ export default async function ManagerDashboardPage({ searchParams }: { searchPar
         {staffCan(role, "staff:manage") && <PortalPageLink href="/quan-tri/phan-quyen" primary>Phân quyền nhân viên</PortalPageLink>}
       </div>}>
       {loi === "phan-quyen" && <p role="alert">Bạn chưa được cấp quyền vào mục này. Hãy liên hệ quản lý tổng nếu cần truy cập.</p>}
-      {role === "manager" && !(await practiceSelected()) && <PracticeRosterEntry />}
       <section className={reports.metricGrid} aria-label="Tổng quan từ dữ liệu vận hành">
         <article><span>Chuyến còn mở lịch hôm nay</span><strong>{tripsToday.length}</strong></article>
         <article><span>Chỗ đã giữ trên các chuyến này</span><strong>{seatsHeld}</strong></article>

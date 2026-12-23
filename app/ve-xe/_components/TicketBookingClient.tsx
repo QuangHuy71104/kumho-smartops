@@ -41,7 +41,7 @@ const INITIAL_BOOKING_DETAILS: BookingDetails = {
 };
 
 type HeldSeat = { code: string; trip: TicketTrip };
-type BookingWorkspace = { preview?: boolean; practiceListing?: boolean; bookings: DemoBooking[]; routes: TicketRoute[]; trips: TicketTrip[]; onlineBookingsUnavailable?: boolean };
+type BookingWorkspace = { bookings: DemoBooking[]; routes: TicketRoute[]; trips: TicketTrip[]; onlineBookingsUnavailable?: boolean };
 const EMPTY_WORKSPACE: BookingWorkspace = { bookings: [], routes: [], trips: [] };
 
 async function bookingRequest(method = "GET", data?: unknown, query = "") {
@@ -138,10 +138,10 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
   const router = useRouter();
   const { can } = useStaffAccess();
   const [workspace, setWorkspace] = useState(EMPTY_WORKSPACE);
-  const canCreateBooking = !workspace.preview && can("booking:create");
-  const canCancelBooking = !workspace.preview && can("booking:cancel");
-  const canRecordPayment = !workspace.preview && can("booking:collect");
-  const canRefund = !workspace.preview && can("booking:refund");
+  const canCreateBooking = can("booking:create");
+  const canCancelBooking = can("booking:cancel");
+  const canRecordPayment = can("booking:collect");
+  const canRefund = can("booking:refund");
   const showLogistics = can("customer:read") || can("boarding:scan");
   const { bookings: visibleBookings, routes: ticketRoutes, trips: ticketTrips } = workspace;
   const [busy, setBusy] = useState(false);
@@ -318,7 +318,6 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
       {error ? <p role="alert">{error}</p> : <p role="status">{announcement}</p>}
 
       {view === "trips" && <>
-      {workspace.practiceListing && <p>Lịch vận hành hiện chưa có chuyến mở bán. Bên dưới là lịch thực hành đã phân công. Chọn một chuyến để mở sơ đồ ghế trong không gian thực hành.</p>}
       <form className={styles.searchPanel} onSubmit={submitSearch}>
         <label><span>Tuyến hành trình</span><select disabled={loading || !ticketRoutes.length} value={routeDraft || activeSearch.routeId} onChange={(event) => setRouteDraft(event.target.value)}>
           {!ticketRoutes.length && <option value="">{loading ? "Đang tải tuyến…" : error ? "Chưa tải được tuyến" : "Chưa có tuyến mở bán"}</option>}
@@ -339,14 +338,8 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
                 <td>{trip.vehicle}<small>{trip.serviceClass}</small></td>
                 <td>{availableSeatCount(trip)} {SEAT_LAYOUTS[seatLayout(trip.seatLayout)].noun}</td>
                 <td>{formatDemoPrice(trip.price)}</td>
-                <td>{workspace.practiceListing ? <form method="post" action={bookingPath("/api/manager/practice")}>
-                  <input type="hidden" name="mode" value="counter-trip" />
-                  <input type="hidden" name="trip" value={trip.id} />
-                  <input type="hidden" name="tuyen" value={trip.routeId} />
-                  <input type="hidden" name="ngay" value={trip.date} />
-                  <button type="submit" className={recordStyles.link}>Xem sơ đồ thực hành</button>
-                </form> : <PortalPageLink href={`/ve-xe/chuyen/${encodeURIComponent(trip.id)}?${new URLSearchParams({ tuyen: trip.routeId, ngay: trip.date })}`}
-                  label={`${workspace.preview ? "Xem sơ đồ" : "Chọn ghế"} chuyến ${trip.id}`}>{workspace.preview ? "Xem sơ đồ" : "Chọn ghế"}</PortalPageLink>}</td>
+                <td><PortalPageLink href={`/ve-xe/chuyen/${encodeURIComponent(trip.id)}?${new URLSearchParams({ tuyen: trip.routeId, ngay: trip.date })}`}
+                  label={`Chọn ghế chuyến ${trip.id}`}>Chọn ghế</PortalPageLink></td>
               </tr>)}</tbody>
             </table>
           </div> : <div className={recordStyles.empty}>{loading ? "Đang tải lịch chuyến…" : error ? <button type="button" onClick={reloadBookings}>Tải lại danh sách tuyến</button>
@@ -391,7 +384,6 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
                               aria-haspopup={seat.reserved && !reservation ? "dialog" : undefined}
                               aria-label={`${selectedNoun} ${seat.code}: ${stateLabel}${hasTransfer ? ", có trung chuyển" : ""}`}
                               aria-pressed={seat.reserved ? undefined : selected}
-                              disabled={workspace.preview && !seat.reserved}
                               className={styles.seat}
                               data-state={seat.reserved ? "reserved" : selected ? "selected" : "available"}
                               data-payment={payment}
@@ -426,7 +418,6 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
               </div>
               )}</SeatDeckPicker>
               <div className={styles.tripFacts}><div><span>Điểm đón</span><strong>{selectedTrip.pickupPoint}</strong></div><div><span>Điểm trả</span><strong>{selectedTrip.dropoffPoint}</strong></div></div>
-              {workspace.preview ? <p>Chế độ thực hành. Chọn chỗ đã giữ để xem thông tin vé và trạng thái thanh toán.</p> : <>
               <div className={styles.customerForm}>
                 <div className={styles.customerFormHeading}>
                   <div><span>Thông tin hành khách</span><strong>Liên hệ & thanh toán</strong></div>
@@ -503,7 +494,6 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
                 </button>
                 <p>Thông tin liên hệ và thanh toán sẽ xuất hiện ngay trong danh sách khách đã đặt.</p>
               </div>
-              </>}
             </>
           ) : <p className={recordStyles.empty}>{loading ? "Đang tải sơ đồ chỗ…" : "Chuyến đã đóng bán hoặc không còn trên lịch."}</p>}
         </section>
@@ -513,14 +503,14 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
         <div className={styles.historyHeading}>
           <div><h2 id="booking-history-title">Hành khách đã đặt vé</h2><p>{visibleBookings.length} đặt chỗ · {unpaidCount} chưa thanh toán</p></div>
           <div className={styles.historyControls}>
-            {workspace.preview && <label>Ngày đi
+            <label>Ngày đi
               <input type="date" value={historyDay} onChange={(event) => {
                 setHistoryDay(event.target.value);
                 setPage(1);
                 setLoading(true);
-                setWorkspace({ ...EMPTY_WORKSPACE, preview: true });
+                setWorkspace(EMPTY_WORKSPACE);
               }} />
-            </label>}
+            </label>
             <label><span className="sr-only">Tìm hành khách</span><input placeholder={showLogistics ? "Tìm tên, SĐT, mã vé..." : "Tìm tên, mã vé, tuyến..."} type="search" value={bookingSearch} onChange={(event) => { setBookingSearch(event.target.value); setPage(1); }} /></label>
             <button type="button" aria-pressed={onlineOnly} onClick={() => { setOnlineOnly((active) => !active); setPage(1); }}>Đặt online ({onlineCount})</button>
             <button type="button" aria-pressed={pendingRefundsOnly} onClick={() => { setPendingRefundsOnly((active) => !active); setPage(1); }}>Đang hoàn tiền ({pendingRefunds})</button>
@@ -528,7 +518,6 @@ export default function TicketBookingClient({ view = "trips", tripId, bookingId,
           </div>
         </div>
         {workspace.onlineBookingsUnavailable ? <p className={styles.historyNotice} role="status">Chưa tải được vé VNPay. Bạn có thể bấm Làm mới để thử lại.</p> : null}
-        {workspace.preview && !historyDay && <p>Đang xem các chuyến từ hôm nay. Chọn ngày đi để tra cứu vé cũ.</p>}
         {pages > 1 && <nav className={styles.historyControls} aria-label="Phân trang vé">
           <button type="button" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Trang trước</button>
           <span aria-live="polite">{filteredBookings.length} vé · Trang {currentPage}/{pages}</span>

@@ -36,15 +36,6 @@ async function refreshSupabaseSession(request: NextRequest) {
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
-  // Include server actions and legacy workspace APIs, even if a stale tab submits a form.
-  const internal = path.startsWith("/api/manager/") || path.startsWith("/api/v1/") ||
-    request.headers.has("next-action") || PORTAL_ROUTES.some(({ path: root }) => path === root || path.startsWith(root + "/"));
-  if (request.cookies.get("ksops-practice")?.value === "view" && internal &&
-      !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
-      !["/api/manager/practice", "/api/manager/customers/phone-lookup", "/quan-tri/dang-nhap"].includes(path)) {
-    const message = "Hãy trở về vận hành để thực hiện thao tác này. Bạn có thể đổi tài xế thực hành tại Vận hành chuyến.";
-    return NextResponse.json({ message, detail: message }, { status: 403 });
-  }
   if (!bookingBasePath) {
     if (path === BOOKING_DEMO_PATH || path.startsWith(`${BOOKING_DEMO_PATH}/`) ||
         path === `${VNPAY_CALLBACK_PATH}/ipn` || path === `${VNPAY_CALLBACK_PATH}/return` ||

@@ -81,13 +81,25 @@ async function readOrders(queryable: Queryable) {
 
 async function readDispatch(queryable: Queryable) {
   return (await rows(queryable, `
-    SELECT id, branch_id, service_date, shift, time_range, dispatch_type, route_code, origin,
-           destination, vehicle_id, driver_id, vehicle_display, driver_display,
-           capacity_label, used_capacity, total_capacity, capacity_unit, status,
-           risk_level, warnings, note
-      FROM public.dispatch_tasks
-     WHERE service_date BETWEEN (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AND (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date+6
-     ORDER BY service_date, time_range, id
+    SELECT a.id, a.branch_id, coalesce(t.service_date,a.service_date) AS service_date, a.shift,
+           CASE WHEN t.id IS NULL THEN a.time_range ELSE to_char(t.departure_time,'HH24:MI')||' – '||to_char(t.arrival_time,'HH24:MI') END AS time_range,
+           a.dispatch_type, coalesce(t.route_id,a.route_code) AS route_code, coalesce(t.pickup_point,a.origin) AS origin,
+           coalesce(t.dropoff_point,a.destination) AS destination,
+           CASE WHEN t.id IS NULL THEN a.vehicle_id ELSE t.crew_vehicle_id END AS vehicle_id,
+           CASE WHEN t.id IS NULL THEN a.driver_id ELSE s.driver_id END AS driver_id,
+           CASE WHEN t.id IS NULL THEN a.vehicle_display ELSE coalesce(t.crew_vehicle_id,'Chưa gán xe') END AS vehicle_display,
+           CASE WHEN t.id IS NULL THEN a.driver_display ELSE coalesce(d.full_name,'Chưa gán tài xế') END AS driver_display,
+           a.capacity_label, CASE WHEN t.id IS NULL THEN a.used_capacity ELSE
+             (SELECT count(*) FROM public.trip_reserved_seats WHERE trip_id=t.id) END AS used_capacity,
+           coalesce(t.seat_capacity,a.total_capacity) AS total_capacity, a.capacity_unit, a.status,
+           a.risk_level, a.warnings, a.note
+      FROM public.dispatch_tasks a
+      LEFT JOIN public.ticket_trips t ON a.id='DP-'||t.id AND t.id LIKE 'TRP-TH-%'
+      LEFT JOIN public.driver_shifts s ON s.id=t.crew_shift_id
+      LEFT JOIN public.drivers d ON d.id=s.driver_id
+     WHERE coalesce(t.service_date,a.service_date) BETWEEN (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AND (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date+6
+       AND t.status IS DISTINCT FROM 'cancelled'
+     ORDER BY service_date, time_range, a.id
   `)).map((row) => ({
     id: row.id,
     date: isoDate(row.service_date),
@@ -502,6 +514,8 @@ async function writeDispatch(client: PoolClient, data: unknown) {
   const tasks = decodeStoredDispatchTasks(data);
   if (!tasks) throw new ApplicationError("BAD_REQUEST", "Danh sách điều phối không hợp lệ.");
   for (const task of tasks) {
+    // Linked assignments are saved through trip operations with vehicle and shift checks.
+    if (task.id.startsWith("DP-TRP-TH-")) continue;
     const current = await client.query("SELECT vehicle_id,driver_id FROM public.dispatch_tasks WHERE id=$1 FOR UPDATE",[task.id]);
     const row=current.rows[0];
     if(!row)throw new ApplicationError("NOT_FOUND","Không tìm thấy lệnh điều phối trong chi nhánh.");

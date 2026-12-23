@@ -1,6 +1,5 @@
 import { scopeStaff, getStaffPool, staffIdentity } from "./staff-pool.ts";
 import "server-only";
-import { practiceSelected } from "./practice.ts";
 
 import { createHash, randomBytes } from "node:crypto";
 import { OPERATING_TIME_ZONE, operatingDate } from "../../../app/_lib/operating-time.ts";
@@ -87,7 +86,7 @@ async function readMainTransactions(id?: string, survey=false): Promise<Transact
 }
 
 async function readVNPayTransactions(id?: string,survey=false): Promise<TransactionRow[]> {
-  if (!primaryVNPayCheckoutEnabled() || (!survey && (await practiceSelected() || (await staffIdentity()).role!=="manager"))) return [];
+  if (!primaryVNPayCheckoutEnabled() || (!survey && ((await staffIdentity()).role!=="manager"))) return [];
   const pool = survey?getWorkspacePool():getStaffPool();
   const { rows: owners } = await pool.query<{ id: string; auth_user_id: string }>(
     "SELECT id, auth_user_id FROM public.customers WHERE organization_id = $1 AND ($2::text IS NULL OR id = $2) AND auth_user_id IS NOT NULL",
