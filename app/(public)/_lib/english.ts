@@ -478,6 +478,8 @@ export const english: Record<string, string> = {
   "Liên hệ hỗ trợ": "Contact support",
   "Yêu cầu hóa đơn": "Request an invoice",
   "Đơn vé của bạn": "Your bookings",
+  "Mã đơn hoặc mã vé": "Order or ticket code",
+  "Ngày đặt": "Booking date",
   "Mã đơn": "Order code",
   "Nhập mã đơn": "Enter an order code",
   "Tra cứu": "Search",

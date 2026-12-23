@@ -67,7 +67,7 @@ export async function readCustomerOrders(
       WHERE ${where}
       GROUP BY orders.id, payment.status, payment.mode
       ORDER BY orders.created_at DESC
-      LIMIT ${byAccount && filter.orderIds ? 150 : 50}`,
+      ${byAccount && !filter.exact ? "" : "LIMIT 1"}`,
     byAccount ? [filter.userId, filter.orderIds ?? filter.code ?? null, OPERATING_TIME_ZONE] : [filter.code, filter.phone, OPERATING_TIME_ZONE],
   );
   return rows;
@@ -75,8 +75,31 @@ export async function readCustomerOrders(
 
 export async function readMyTicketData(userId: string) {
   const [orders, passes] = await Promise.all([readCustomerOrders({ userId }), readBoardingPasses(userId)]);
-  const orderIds = new Set(orders.map(({ id }) => id));
-  const olderIds = [...new Set(passes.map(({ orderId }) => orderId).filter((id) => !orderIds.has(id)))];
-  const olderOrders = olderIds.length ? await readCustomerOrders({ userId, orderIds: olderIds }) : [];
-  return { orders: [...orders, ...olderOrders], passes };
+  return { orders, passes };
+}
+
+export async function readCounterOrders(userId: string, id?: string) {
+  const { rows } = await getWorkspacePool().query<CustomerOrder>(`
+    SELECT b.id, b.booking_channel AS "counterChannel", b.payment_status, b.payment_method, b.created_at,
+      b.total_amount, CASE WHEN b.status='Đã hủy' THEN 'Đã hủy'
+        WHEN b.payment_status='Đã thanh toán' THEN 'Đã xác nhận' ELSE 'Chờ thanh toán' END AS status,
+      CASE WHEN b.status='Đã giữ chỗ' AND b.payment_status='Chưa thanh toán'
+        THEN b.total_amount ELSE 0 END::text AS balance,
+      (extract(epoch FROM statement_timestamp()) * 1000)::float8 AS "serverTime",
+      (b.status='Đã giữ chỗ' AND b.payment_status='Chưa thanh toán' AND
+        b.service_date + b.departure_time <= statement_timestamp() AT TIME ZONE $2) AS expired,
+      json_build_array(json_build_object(
+        'bookingId', b.id, 'tripId', b.trip_id, 'routeId', t.route_id, 'routeLabel', b.route_label,
+        'date', b.service_date, 'departure', b.departure_time,
+        'departureAt', (extract(epoch FROM ((b.service_date+b.departure_time) AT TIME ZONE $2))*1000)::float8,
+        'lineTotal', b.total_amount, 'status', b.status, 'paymentStatus', b.payment_status,
+        'paymentMethod', b.payment_method, 'refundStatus', b.refund_status, 'refundAmount', b.refund_amount,
+        'pickupPoint', t.pickup_point, 'dropoffPoint', t.dropoff_point, 'transferFee', b.transfer_fee,
+        'seats', ARRAY(SELECT seat_code FROM public.booking_seats WHERE booking_id=b.id ORDER BY seat_code)
+      )) AS items
+    FROM public.ticket_bookings b JOIN public.customers c ON c.id=b.customer_profile_id
+    JOIN public.ticket_trips t ON t.id=b.trip_id
+    WHERE c.auth_user_id=$1 AND b.customer_order_id IS NULL AND b.booking_channel<>'Website'
+      AND ($3::text IS NULL OR b.id=$3) ORDER BY b.created_at DESC`, [userId, OPERATING_TIME_ZONE, id ?? null]);
+  return rows;
 }

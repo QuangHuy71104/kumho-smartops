@@ -19,17 +19,18 @@ export function cancellationDeadline(departureAt: number, paymentStatus: string 
   return departureAt - cancellationHours(paymentStatus) * 3_600_000;
 }
 
-export function ticketStatus(ticket: CustomerTicket, onlineStatus: CustomerOrder["online_status"], now: number): typeof TICKET_STATUSES[number] {
+export function ticketStatus(ticket: Pick<CustomerTicket, "refundStatus" | "holdExpired" | "status" | "paymentStatus" | "departureAt" | "holdExpiresAt">, onlineStatus: CustomerOrder["online_status"], now: number): typeof TICKET_STATUSES[number] {
   if (ticket.refundStatus === "refunded") return "Vé đã hoàn tiền";
   if (ticket.refundStatus === "pending") return "Đang hoàn tiền";
   if (ticket.holdExpired) return "Hết hạn";
   if (ticket.status === "Đã hủy") return "Đã hủy";
   if (ticket.status !== "Đã giữ chỗ") return "Chưa xác định";
   if (ticket.paymentStatus === "Đã thanh toán") return "Thành công";
-  if (onlineStatus === "pending" || onlineStatus === "review") return "Giao dịch đang xử lý";
+  if (onlineStatus === "review") return "Giao dịch đang xử lý";
+  if (ticket.holdExpiresAt != null && ticket.holdExpiresAt <= now) return "Hết hạn";
+  if (onlineStatus === "pending") return "Giao dịch đang xử lý";
   if (ticket.paymentStatus !== "Chưa thanh toán" || !Number.isFinite(ticket.departureAt)) return "Chưa xác định";
-  return ticket.departureAt <= now || (ticket.holdExpiresAt != null && ticket.holdExpiresAt <= now)
-    ? "Hết hạn" : "Chờ thanh toán";
+  return ticket.departureAt <= now ? "Hết hạn" : "Chờ thanh toán";
 }
 
 export function ticketDetailHref(orderId: string, bookingId?: string | null) {
@@ -66,6 +67,8 @@ export function normalizeBookingPhone(value: string) {
 }
 
 export type CustomerOrder = {
+  viaVNPaySession?: boolean;
+  counterChannel?: string;
   id: string;
   status: "Chờ thanh toán" | "Đã xác nhận" | "Đã hủy";
   payment_status: "Chưa thanh toán" | "Thanh toán một phần" | "Đã thanh toán";
@@ -84,10 +87,10 @@ export type MyTicketData = { orders: CustomerOrder[]; passes: BoardingPass[] };
 export type MyTicketSource = MyTicketData & { viaVNPaySession: boolean };
 export type MyTicketGroup = "paid" | "unpaid" | "other";
 
-function paymentMethod(ticket: CustomerTicket, order: CustomerOrder) {
+export function paymentMethod(ticket: CustomerTicket, order: CustomerOrder) {
   const method = ticket.paymentMethod ?? order.payment_method;
   if (method !== "Ví điện tử") return method;
-  if (order.online_mode === "vnpay_sandbox") return "VNPay";
+  if (order.viaVNPaySession || order.online_mode === "vnpay_sandbox") return "VNPay";
   return order.online_mode === "live" || order.online_mode === "sandbox" ? "OnePay" : method;
 }
 
@@ -112,4 +115,15 @@ export function listMyTickets(sources: MyTicketSource[]) {
     if (left.upcoming !== right.upcoming) return left.upcoming ? -1 : 1;
     return left.upcoming ? left.ticket.departureAt - right.ticket.departureAt : right.ticket.departureAt - left.ticket.departureAt;
   });
+}
+
+export function purchaseHistory(local: CustomerOrder[], online: CustomerOrder[], code = "") {
+  const orders = new Map<string, CustomerOrder>();
+  for (const order of online) orders.set(order.id, { ...order, viaVNPaySession: true });
+  for (const order of local) orders.set(order.id, order);
+  return [...orders.values()].flatMap(order => {
+    if (!code || order.id.includes(code)) return [order];
+    const items = order.items.filter(item => item.bookingId?.includes(code));
+    return items.length ? [{ ...order, items }] : [];
+  }).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id.localeCompare(a.id));
 }

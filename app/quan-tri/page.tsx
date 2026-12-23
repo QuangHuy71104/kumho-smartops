@@ -2,7 +2,8 @@ import Signals from "./Signals";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { readTicketCatalog } from "../../lib/server/db/relational-workspace-state";
-import { readPassengerReport } from "../../lib/server/db/passenger-report";
+import { summarizeSales } from "../../lib/ticket-sales";
+import { readTicketSales } from "../../lib/server/db/passenger-report";
 import { getStaffPool } from "../../lib/server/db/staff-pool";
 import { roleLabels, staffCan } from "../../lib/staff-access";
 import { requireStaffPage } from "../../lib/supabase/server";
@@ -21,13 +22,14 @@ export default async function ManagerDashboardPage({ searchParams }: { searchPar
   const { loi } = await searchParams;
   const [catalog, revenue, support] = await Promise.all([
     readTicketCatalog(getStaffPool()),
-    staffCan(role, "report:read") ? readPassengerReport(7) : null,
+    staffCan(role, "report:read") ? readTicketSales(7) : null,
     staffCan(role, "customer:read") ? getStaffPool().query<{ count: number }>("SELECT count(*)::int AS count FROM public.customer_support_requests WHERE resolved_at IS NULL") : null,
   ]);
   const today = operatingDate();
   const tripsToday = catalog.trips.filter((trip) => trip.date === today);
   const seatsHeld = tripsToday.reduce((total, trip) => total + trip.reservedSeats.length, 0);
-  const net = revenue?.reduce((total, row) => total + Number(row.gross) - Number(row.refunded), 0);
+  const sales = revenue && summarizeSales(revenue.rows.filter(row => !row.sandbox));
+  const sandbox = revenue?.includeOnline && summarizeSales(revenue.rows.filter(row => row.sandbox));
   return (
     <PortalShell activePath="/quan-tri" eyebrow={roleLabels[role]} title="Tổng quan"
       subtitle={role === "manager" ? "Theo dõi bán vé, điều phối và công việc trong ca." : "Theo dõi chuyến xe và công việc trong ca."}
@@ -39,7 +41,12 @@ export default async function ManagerDashboardPage({ searchParams }: { searchPar
       <section className={reports.metricGrid} aria-label="Tổng quan từ dữ liệu vận hành">
         <article><span>Chuyến còn mở lịch hôm nay</span><strong>{tripsToday.length}</strong></article>
         <article><span>Chỗ đã giữ trên các chuyến này</span><strong>{seatsHeld}</strong></article>
-        {net !== undefined && <article><span>Thu sau hoàn theo ngày chạy · 7 ngày</span><strong>{formatDemoPrice(net)}</strong></article>}
+        {sales && <article><span>Thu sau hoàn · vé đặt 7 ngày qua</span><strong>{formatDemoPrice(sales.net)}</strong>
+          <small>{sales.orders} đơn · {sales.waiting} chỗ chờ thanh toán</small></article>}
+        {sandbox && <article><span>VNPay Sandbox · vé đặt 7 ngày qua</span>
+          {revenue?.unavailable ? <p role="alert">Chưa tải được vé VNPay</p> : <>
+            <strong>{formatDemoPrice(sandbox.net)}</strong><small>{sandbox.orders} đơn · {sandbox.sold} chỗ đã thanh toán</small>
+          </>}</article>}
         {support && <article><span>Yêu cầu hỗ trợ chưa hoàn tất</span><strong>{support.rows[0].count}</strong></article>}
       </section>
       {role==="manager"&&<Signals/>}

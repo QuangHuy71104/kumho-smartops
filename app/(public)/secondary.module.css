@@ -467,3 +467,5 @@
 .supportContact .supportCheck { display: flex; align-items: center; gap: .5rem; }
 .supportContact .supportCheck input { min-height: 0; width: 1.1rem; height: 1.1rem; accent-color: var(--accent-text); }
 .supportSignIn { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; padding-top: .9rem; border-top: 1px solid var(--stroke); }
+
+button.textLink { padding: 0; border: 0; background: none; font-family: inherit; font-size: inherit; cursor: pointer; white-space: nowrap; }

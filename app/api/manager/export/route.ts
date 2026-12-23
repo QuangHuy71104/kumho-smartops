@@ -1,14 +1,14 @@
 import { z } from "zod";
 import { requireManager } from "../../../../lib/supabase/server";
 import { getStaffPool } from "../../../../lib/server/db/staff-pool";
-import { readPassengerReport, reportDays } from "../../../../lib/server/db/passenger-report";
+import { readPassengerReport, reportDays, salesReport } from "../../../../lib/server/db/passenger-report";
 import { errorProblemResponse } from "../../../../lib/server/http/problem";
 import { ApplicationError } from "../../../../modules/shared/application/errors";
 import { excelFile, pdfFile, type Report } from "../../../../lib/server/reports/files";
 import { operatingDate } from "../../../_lib/operating-time";
 
 const input = z.object({
-  loai: z.enum(["doanh-thu", "chi-phi", "doi-soat", "hanh-khach"]),
+  loai: z.enum(["dat-ve", "doanh-thu", "chi-phi", "doi-soat", "hanh-khach"]),
   tep: z.enum(["xlsx", "pdf"]),
   ky: z.enum(["7", "30", "90"]).optional(),
   chuyen: z
@@ -19,6 +19,7 @@ const input = z.object({
 async function collect({ loai, ky, chuyen }: z.infer<typeof input>): Promise<Report> {
   await requireManager(loai === "hanh-khach" ? "timetable:manage" : "report:export");
   const days = reportDays(ky);
+  if (loai === "dat-ve") return salesReport(days);
   const db = getStaffPool();
   const caption = (chuyen ? chuyen : days + " ngày theo ngày chạy") + "  ·  " + operatingDate() + "  ·  VND";
   if (loai === "doanh-thu") {
@@ -117,7 +118,7 @@ async function collect({ loai, ky, chuyen }: z.infer<typeof input>): Promise<Rep
 export async function GET(request: Request) {
   try {
     const parsed = input.safeParse(Object.fromEntries(new URL(request.url).searchParams));
-    if (!parsed.success || (parsed.data.loai === "doanh-thu" && parsed.data.chuyen))
+    if (!parsed.success || (["dat-ve", "doanh-thu"].includes(parsed.data.loai) && parsed.data.chuyen))
       throw new ApplicationError("VALIDATION_FAILED", "Kiểm tra loại báo cáo và kỳ báo cáo.");
     const report = await collect(parsed.data);
     const { tep, loai } = parsed.data;

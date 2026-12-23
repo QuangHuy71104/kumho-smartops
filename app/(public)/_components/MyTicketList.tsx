@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import TicketLink from "./TicketLink";
 import { useState } from "react";
-import { VNPAY_SESSION_PATH } from "../../../lib/booking-demo-path";
 import type { listMyTickets, MyTicketGroup } from "../../../lib/customer-orders";
 import { formatDemoPrice, formatTravelDate } from "../../ve-xe/_lib/ticket-data";
 import { translator } from "../_lib/language";
@@ -19,13 +18,6 @@ const groups = [
 ] as const satisfies { id: MyTicketGroup; label: string }[];
 
 type Ticket = ReturnType<typeof listMyTickets>[number];
-
-function TicketLink({ href, viaVNPaySession, label }: { href: string; viaVNPaySession: boolean; label: string }) {
-  if (!viaVNPaySession) return <Link className={styles.secondary} href={href}>{label}</Link>;
-  return <form action={`${VNPAY_SESSION_PATH}?${new URLSearchParams({ next: href })}`} method="post">
-    <button className={styles.secondary} type="submit">{label}</button>
-  </form>;
-}
 
 function MyTicketCard({ entry, t }: { entry: Ticket; t: ReturnType<typeof translator> }) {
   const [showPasses, setShowPasses] = useState(false);

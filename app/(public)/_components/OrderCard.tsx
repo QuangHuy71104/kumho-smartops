@@ -1,5 +1,5 @@
-import Link from "next/link";
-import { ticketDetailHref, ticketStatus, type CustomerOrder } from "../../../lib/customer-orders";
+import TicketLink from "./TicketLink";
+import { paymentMethod, ticketDetailHref, ticketStatus, type CustomerOrder } from "../../../lib/customer-orders";
 import { formatDemoPrice, formatTravelDate } from "../../ve-xe/_lib/ticket-data";
 import type { translator } from "../_lib/language";
 import page from "../secondary.module.css";
@@ -26,10 +26,10 @@ export default function OrderCard({ order, t, account = false }: {
       </dl>
     </li>)}</ul>
     <div className={page.orderTotal}>
-      <span>{t(order.payment_status)} · {t(order.payment_method)}</span>
+      <span>{t(order.payment_status)} · {t(order.items.length ? paymentMethod(order.items[0], order) : order.payment_method)}</span>
       <strong>{formatDemoPrice(Number(order.total_amount))}</strong>
     </div>
-    {account ? <Link className={page.textLink} href={ticketDetailHref(order.id)}>{t("Xem thêm") + " →"}</Link> : null}
-    {account && order.status === "Chờ thanh toán" && (!order.expired || order.online_status === "pending" || order.online_status === "review") ? <Link className={page.textLink} href={`/thanh-toan?don=${order.id}`}>{t("Xem và thanh toán") + " →"}</Link> : null}
+    {account ? <TicketLink className={page.textLink} viaVNPaySession={order.viaVNPaySession} href={ticketDetailHref(order.id)} label={t("Xem thêm") + " →"} /> : null}
+    {account && !order.counterChannel && order.status === "Chờ thanh toán" && (!order.expired || order.online_status === "pending" || order.online_status === "review") ? <TicketLink className={page.textLink} viaVNPaySession={order.viaVNPaySession} href={`/thanh-toan?don=${order.id}`} label={t("Xem và thanh toán") + " →"} /> : null}
   </article>;
 }

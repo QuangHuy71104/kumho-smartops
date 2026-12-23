@@ -5,7 +5,10 @@ import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { SEAT_CODE } from "../../../ve-xe/_lib/seat-layout.ts";
-import { readCustomerOrders } from "../../../../lib/server/db/customer-orders.ts";
+import { purchaseHistory } from "../../../../lib/customer-orders.ts";
+import { requestVNPayCustomerTickets } from "../../../../lib/server/payments/vnpay-customer-tickets.ts";
+import { primaryVNPayCheckoutEnabled } from "../../../../lib/server/payments/vnpay-google-session.ts";
+import { readCounterOrders, readCustomerOrders } from "../../../../lib/server/db/customer-orders.ts";
 import { bookingTransaction, insertBooking, lockBookableTrips, priceBooking } from "../../../../lib/server/db/passenger-bookings.ts";
 import { readBoundedJson } from "../../../../lib/server/http/json-body.ts";
 import { customerNameInput, customerPhoneInput, requiredEmailInput, transferLocationFields, validTransferLocation } from "../../../../lib/server/http/passenger-booking-input.ts";
@@ -43,8 +46,17 @@ export async function GET(request: NextRequest) {
     if (!user) throw new ApplicationError("AUTHENTICATION_REQUIRED", "Vui lòng đăng nhập để xem vé.");
     const code = request.nextUrl.searchParams.get("code")?.trim().toUpperCase() || null;
     if (code && !/^[A-Z0-9-]{1,48}$/u.test(code)) throw new ApplicationError("VALIDATION_FAILED", "Mã đơn chưa hợp lệ.");
-    const orders = await readCustomerOrders({ userId: user.id, code: code ?? undefined });
-    return NextResponse.json({ orders }, { headers: { "cache-control": "no-store" } });
+    const [local, counter, online] = await Promise.allSettled([
+      readCustomerOrders({ userId: user.id }),
+      !bookingBasePath ? readCounterOrders(user.id) : [],
+      user.isGoogle && primaryVNPayCheckoutEnabled() ? requestVNPayCustomerTickets(user.id) : null,
+    ]);
+    const orders = purchaseHistory([
+      ...(local.status === "fulfilled" ? local.value : []),
+      ...(counter.status === "fulfilled" ? counter.value : []),
+    ], online.status === "fulfilled" ? online.value?.orders ?? [] : [], code ?? "");
+    const partial = [local, counter, online].some(source => source.status === "rejected");
+    return NextResponse.json({ orders, partial }, { headers: { "cache-control": "private, no-store" } });
   } catch (error) {
     return errorProblemResponse(error);
   }

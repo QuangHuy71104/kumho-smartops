@@ -25,3 +25,6 @@
 .exports select,.exports button {font:inherit;border:1px solid #d1d9e5;padding:.65rem 1rem;border-radius:.6rem;background:#fff;min-height:44px;color:#1d304b}
 .exports button {cursor:pointer;color:#fff;background:#88203b;border-color:#88203b;font-weight:650}
 .exports button:hover {background:#69172c}
+
+.salesTitle { margin: 0; font-size: 1.1rem; }
+.metricGrid strong { font-size: clamp(1rem, 1.55vw, 1.5rem); overflow-wrap: anywhere; }

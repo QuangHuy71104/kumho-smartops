@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { BOOKING_CODE, ORDER_CODE, cancellationDeadline, cancellationHours, ticketDetailHref, ticketStatus } from "../../../../lib/customer-orders";
+import { bookingBasePath, BOOKING_SITE_ORIGIN } from "../../../../lib/booking-demo-path";
+import { BOOKING_CODE, ORDER_CODE, paymentMethod, cancellationDeadline, cancellationHours, ticketDetailHref, ticketStatus } from "../../../../lib/customer-orders";
 import { mapPointHref } from "../../../../lib/passenger-contact";
-import { readCustomerOrders } from "../../../../lib/server/db/customer-orders";
+import { readCounterOrders, readCustomerOrders } from "../../../../lib/server/db/customer-orders";
 import { readBoardingPasses } from "../../../../lib/server/db/boarding-passes";
 import { customerLoginHref } from "../../../../lib/supabase/customer-return";
 import { getCurrentAppUser } from "../../../../lib/supabase/server";
@@ -38,23 +39,24 @@ export default async function TicketDetailPage({ params, searchParams }: {
   searchParams: Promise<{ ve?: string | string[]; "doi-chuyen"?: string }>;
 }) {
   const [{ code }, query, t, user] = await Promise.all([params, searchParams, publicTranslator(), getCurrentAppUser().catch(() => null)]);
-  if (!ORDER_CODE.test(code)) notFound();
+  const counter = BOOKING_CODE.test(code);
+  if (!counter && !ORDER_CODE.test(code)) notFound();
   const bookingId = typeof query.ve === "string" && BOOKING_CODE.test(query.ve) ? query.ve : null;
   if (query.ve !== undefined && !bookingId) notFound();
   if (!user) redirect(customerLoginHref(ticketDetailHref(code, bookingId)));
-  const [order] = await readCustomerOrders({ userId: user.id, code, exact: true });
+  const [order] = counter ? await readCounterOrders(user.id, code) : await readCustomerOrders({ userId: user.id, code, exact: true });
   if (!order) notFound();
   const tickets = bookingId ? order.items.filter((item) => item.bookingId === bookingId) : order.items;
   if (!tickets.length) notFound();
   const paidBookings = tickets.flatMap((item) => item.bookingId && item.status === "Đã giữ chỗ" && item.paymentStatus === "Đã thanh toán" ? [item.bookingId] : []);
-  const passes = paidBookings.length ? await readBoardingPasses(user.id, paidBookings) : [];
+  const passes = !counter && paidBookings.length ? await readBoardingPasses(user.id, paidBookings) : [];
   const today = operatingDate(new Date(order.serverTime));
 
   return <>
     <section className={page.masthead}>
       <div className={`${styles.frame} ${page.mastheadInner}`}>
         <div><h1>{t("Chi tiết vé")}</h1><p>{order.id}</p></div>
-        <Link href="/lich-su-mua-ve" className={page.mastheadAction}>{"← " + t("Lịch sử mua vé")}</Link>
+        <Link href={bookingBasePath && user.isLinkedGoogle ? BOOKING_SITE_ORIGIN + "/lich-su-mua-ve" : "/lich-su-mua-ve"} className={page.mastheadAction}>{"← " + t("Lịch sử mua vé")}</Link>
       </div>
     </section>
     <div className={`${styles.frame} ${page.shell} ${page.ticketDetailShell}`}>
@@ -67,7 +69,7 @@ export default async function TicketDetailPage({ params, searchParams }: {
           const status = ticketStatus(ticket, order.online_status, order.serverTime);
           const paid = ticket.paymentStatus === "Đã thanh toán";
           const cutoff = cancellationDeadline(ticket.departureAt, ticket.paymentStatus);
-          const canShowDeadline = ticket.status === "Đã giữ chỗ" && !!ticket.bookingId && Number.isFinite(cutoff);
+          const canShowDeadline = !counter && ticket.status === "Đã giữ chỗ" && !!ticket.bookingId && Number.isFinite(cutoff);
           const canCancel = canShowDeadline && status !== "Giao dịch đang xử lý" && order.serverTime <= cutoff;
           const rebook = ticket.routeId ? bookingSearchHref({ routeId: ticket.routeId, date: ticket.date >= today ? ticket.date : today }) : null;
           return <article key={ticket.tripId} className={page.orderCard}>
@@ -87,10 +89,10 @@ export default async function TicketDetailPage({ params, searchParams }: {
                   {ticket.transferPoint ? <a className={page.textLink} href={mapPointHref(ticket.transferPoint)} target="_blank" rel="noreferrer">{ticket.transferAddress}</a>
                     : ticket.transferAddress}
                 </dd></div> : null}
-                <div><dt>{t("Phương thức thanh toán")}</dt><dd>{t(ticket.paymentMethod ?? order.payment_method)}</dd></div>
+                <div><dt>{t("Phương thức thanh toán")}</dt><dd>{t(paymentMethod(ticket, order))}</dd></div>
                 {ticket.refundAmount !== null ? <div><dt>{t("Số tiền đã hoàn")}</dt><dd>{formatDemoPrice(Number(ticket.refundAmount))}</dd></div> : null}
               </dl>
-              {paid && ticket.bookingId ? <BoardingPasses passes={passes.filter((pass) => pass.bookingId === ticket.bookingId)} /> : null}
+              {!counter && paid && ticket.bookingId ? <BoardingPasses passes={passes.filter((pass) => pass.bookingId === ticket.bookingId)} /> : null}
               {canShowDeadline ? <p className={page.ticketPolicy}>
                 {status === "Giao dịch đang xử lý" ? t("Bạn có thể hủy vé sau khi giao dịch được đối soát.")
                   : canCancel ? t("Hủy trước ít nhất {hours} giờ. Hạn hủy lúc {time} ngày {date} (giờ Việt Nam).", {
@@ -112,7 +114,7 @@ export default async function TicketDetailPage({ params, searchParams }: {
         <aside className={page.panel}>
           <h2>{t("Thông tin đặt vé")}</h2>
           <dl className={page.ticketFacts}>
-            <div><dt>{t("Mã đơn")}</dt><dd>{order.id}</dd></div>
+            <div><dt>{t(counter ? "Mã vé" : "Mã đơn")}</dt><dd>{order.id}</dd></div>
             <div><dt>{t("Tổng tiền đơn ban đầu")}</dt><dd>{formatDemoPrice(Number(order.total_amount))}</dd></div>
             {order.contact ? <>
               <div><dt>{t("Họ và tên")}</dt><dd>{order.contact.name}</dd></div>
@@ -120,7 +122,7 @@ export default async function TicketDetailPage({ params, searchParams }: {
               <div><dt>Email</dt><dd>{maskEmail(order.contact.email)}</dd></div>
             </> : null}
           </dl>
-          {order.status === "Chờ thanh toán" && (!order.expired || order.online_status === "pending" || order.online_status === "review")
+          {!counter && order.status === "Chờ thanh toán" && (!order.expired || order.online_status === "pending" || order.online_status === "review")
             ? <Link href={`/thanh-toan?don=${order.id}`} className={styles.secondary}>{t("Xem và thanh toán")}</Link> : null}
           <Link href="/lien-he#request-heading" className={page.textLink}>{t("Liên hệ hỗ trợ") + " →"}</Link>
         </aside>

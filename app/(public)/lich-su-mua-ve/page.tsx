@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { BOOKING_SITE_ORIGIN, bookingBasePath } from "../../../lib/booking-demo-path";
 import { isCustomerAuthConfigured } from "../../../lib/supabase/config.ts";
 import { getCurrentAppUser } from "../../../lib/supabase/server.ts";
 import { customerLoginHref } from "../../../lib/supabase/customer-return.ts";
@@ -22,6 +24,7 @@ export function generateMetadata() {
 
 export default async function TicketHistoryPage() {
   const [t, user] = await Promise.all([publicTranslator(), getCurrentAppUser().catch(() => null)]);
+  if (bookingBasePath && user?.isLinkedGoogle) redirect(BOOKING_SITE_ORIGIN + "/lich-su-mua-ve");
   return <>
     <section className={page.masthead} aria-labelledby="history-title">
       <div className={`${styles.frame} ${page.mastheadInner}`}>
