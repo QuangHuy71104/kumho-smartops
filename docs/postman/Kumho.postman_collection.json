@@ -1,0 +1,142 @@
+{
+  "info": {
+    "name": "Kumho SmartOps | Demo",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Kiểm tra dịch vụ",
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:3000/api/v1/health/live"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.json()).to.deep.include({\"status\":\"ok\",\"service\":\"ksops-web\"}));",
+              "pm.test(\"Request ID\", () => pm.expect(pm.response.json().requestId).to.be.a(\"string\").and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kiểm tra trạng thái sẵn sàng",
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:3000/api/v1/health/ready"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.json()).to.deep.include({\"status\":\"ready\",\"mode\":\"demo\"}));",
+              "pm.test(\"Request ID\", () => pm.expect(pm.response.json().requestId).to.be.a(\"string\").and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Đọc cấu hình hệ thống",
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:3000/api/v1/system/capabilities"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.json()).to.deep.include({\"mode\":\"demo\",\"mutationApi\":true}));",
+              "pm.test(\"Request ID\", () => pm.expect(pm.response.json().requestId).to.be.a(\"string\").and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Xem vé khi chưa đăng nhập",
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:3000/api/customer/orders"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.json()).to.deep.include({\"code\":\"AUTHENTICATION_REQUIRED\"}));",
+              "pm.test(\"Request ID\", () => pm.expect(pm.response.json().requestId).to.be.a(\"string\").and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Xem đặt vé khi chưa đăng nhập",
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:3000/api/manager/bookings"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.json()).to.deep.include({\"code\":\"AUTHENTICATION_REQUIRED\"}));",
+              "pm.test(\"Request ID\", () => pm.expect(pm.response.json().requestId).to.be.a(\"string\").and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Gửi tin nhắn trống",
+      "request": {
+        "method": "POST",
+        "url": "http://localhost:3000/api/customer/chatbot",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "http://localhost:3000"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"JSON response\", () => pm.expect(pm.response.json()).to.deep.include({\"code\":\"INVALID_CHAT_MESSAGE\"}));",
+              "pm.test(\"Request ID\", () => pm.expect(pm.response.json().requestId).to.be.a(\"string\").and.not.empty);"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
